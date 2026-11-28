@@ -11,7 +11,7 @@ try{
  assert.ok(await page.locator('#memberGoogle').isDisabled());await page.locator('#memberClose').click();
  assert.ok(await page.locator('#hero').isVisible());
  // Mock only Firebase authentication; never create a real account.
- await page.route('**/member-auth.js',r=>r.fulfill({contentType:'text/javascript',body:`export async function connectMember(onChange){window.mockMemberChange=onChange;onChange(null);return {async signIn(){if(window.blockMember){const e=new Error();e.code='auth/popup-blocked';throw e}onChange({name:'테스트 Google 프로필',photo:'https://lh3.googleusercontent.com/test-photo'})},async signOut(){onChange(null)}}}`}));
+ await page.route('**/member-auth.js',r=>r.fulfill({contentType:'text/javascript',body:`export async function connectMember(onChange){window.mockMemberChange=onChange;onChange(null);return {async signIn(){if(window.blockMember){const e=new Error();e.code='auth/popup-blocked';throw e}onChange({name:'테스트 Google 프로필',photo:'https://lh3.googleusercontent.com/test-photo'})},async signOut(){onChange(null)},async readWork(id){const items=await(await fetch('/catalog.json')).json();return items.find(w=>w.id===id)},async editWork(id,baseline,changes){window.testQuickEdit=changes;const items=await(await fetch('/catalog.json')).json();return items.map(w=>w.id===id?{...w,displayTitle:changes.displayTitle,episodes:w.episodes.map((e,i)=>({...e,displayTitle:changes.episodes[i].displayTitle}))}:w)}}}`}));
  await page.route('https://lh3.googleusercontent.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#78aaee"/></svg>'}));
  await page.reload();await page.locator('#hero').waitFor({state:'visible'});
  await page.locator('#memberAccount').click();await page.waitForFunction(()=>!document.querySelector('#memberGoogle').disabled);
@@ -24,6 +24,21 @@ try{
  for(const [width,height] of [[320,700],[390,844],[844,390],[1280,800]]){
   await page.setViewportSize({width,height});const g=await page.locator('#memberAccount').evaluate(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:innerWidth,scroll:document.documentElement.scrollWidth}});assert.ok(g.left>=0&&g.right<=g.width+1&&g.scroll<=g.width+1,JSON.stringify(g));
  }
+ await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({contentType:'application/javascript',body:'window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class{constructor(id,o){this.o=o;setTimeout(()=>o.events.onReady(),0)}getCurrentTime(){return 0}getDuration(){return 1000}getPlayerState(){return 2}destroy(){}}};window.onYouTubeIframeAPIReady();'}));
+ await page.getByRole('button',{name:/서초동 24시 바로 시청/}).click();
+ assert.ok(await page.locator('#quickEditWork').isHidden(),'normal members cannot edit');
+ await page.evaluate(()=>window.mockMemberChange({name:'관리자',admin:true}));
+ await page.locator('#quickEditWork').click();
+ await page.waitForFunction(()=>!document.querySelector('#quickEditorSave').disabled);
+ const original=await page.locator('#originalVideoTitle').textContent();
+ await page.locator('#quickEditor [name=displayTitle]').fill('짧은 작품 제목');
+ await page.locator('#quickEpisodes [name=epDisplay]').first().fill('첫 번째 회차');
+ page.once('dialog',d=>d.accept());
+ await page.locator('#quickEditorSave').click();
+ await page.waitForFunction(()=>!document.querySelector('#quickEditor').open);
+ assert.match(await page.locator('#watchTitle').textContent(),/짧은 작품 제목/);
+ assert.equal(await page.locator('#originalVideoTitle').textContent(),original);
+ await page.locator('#back').click();
  await page.evaluate(()=>window.mockMemberChange({name:'사진 없는 계정',photo:'https://googleusercontent.com.evil.invalid/photo'}));
  assert.ok(await page.locator('#memberAvatar').isHidden());assert.ok(await page.locator('#memberIcon').isVisible());assert.equal(await page.locator('#memberAvatar').getAttribute('src'),null);
  await page.locator('#memberAccount').click();await page.locator('#memberLogout').click();await page.locator('#memberGoogle').waitFor({state:'visible'});
