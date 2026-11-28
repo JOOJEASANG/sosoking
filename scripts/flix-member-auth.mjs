@@ -1,22 +1,28 @@
 import {initializeApp,getApps} from 'firebase/app';
 import {getAuth,GoogleAuthProvider,onAuthStateChanged,signInWithPopup,signOut,setPersistence,browserLocalPersistence} from 'firebase/auth';
 import {firebaseApp} from './flix-firebase-client.mjs';
+import {getFirestore,doc,getDocFromServer,runTransaction,serverTimestamp} from 'firebase/firestore';
+import {validateCatalog} from './flix-catalog-validation.mjs';
+import {editWorkPlan} from './flix-viewer-edit.mjs';
+import {cachePublicValue,CATALOG_CACHE,RECOMMENDATIONS_CACHE} from '../public/flix/data-cache.js';
 export async function connectMember(onChange){
  const base=await firebaseApp();
  // Keep optional member authentication independent of anonymous statistics,
  // submissions, notifications and the privileged administrator session.
  const app=getApps().find(a=>a.name==='sosoking-member')||initializeApp(base.options,'sosoking-member');
  const auth=getAuth(app);await setPersistence(auth,browserLocalPersistence);
- let epoch=0;
+ let epoch=0,adminUid=null;const db=getFirestore(app);
+ async function canEdit(user,token){const refs=[doc(db,'admins',user.uid),doc(db,'flixAdmins',user.uid)];if(token.claims.email_verified===true&&typeof token.claims.email==='string'&&token.claims.email&&!token.claims.email.includes('/'))refs.push(doc(db,'admins',token.claims.email));const marks=await Promise.all(refs.map(r=>getDocFromServer(r)));return marks.some(s=>s.exists()&&s.data().enabled!==false)}
+ function requireAdmin(){const u=auth.currentUser;if(!u||u.uid!==adminUid)throw Error('관리자 로그인 필요');return u.uid}
  onAuthStateChanged(auth,async user=>{
-  const version=++epoch;
+  const version=++epoch;adminUid=null;
   if(!user||user.isAnonymous){onChange(null);return}
   try{
    const token=await user.getIdTokenResult(),google=user.providerData.find(p=>p.providerId==='google.com');
    if(version!==epoch)return;
    if(token.signInProvider!=='google.com'||!google){onChange(null);return}
-   onChange({name:google.displayName||user.displayName||'Google 회원',photo:google.photoURL||user.photoURL||''});
+   const profile={name:google.displayName||user.displayName||'Google 회원',photo:google.photoURL||user.photoURL||''};onChange(profile);let allowed=false;try{allowed=await canEdit(user,token)}catch{}if(version!==epoch)return;if(allowed){adminUid=user.uid;onChange({...profile,admin:true})}
   }catch{if(version===epoch)onChange(null)}
- },()=>onChange(null));
- return {async signIn(){const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider)},async signOut(){await signOut(auth)}};
+ },()=>{adminUid=null;onChange(null)});
+ return {async signIn(){const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider)},async signOut(){adminUid=null;await signOut(auth)},async readWork(id){const uid=requireAdmin(),snap=await getDocFromServer(doc(db,'flixPublic','catalog'));if(requireAdmin()!==uid)throw Error('로그인 변경');if(!snap.exists())throw Error('공개 목록을 먼저 관리자 페이지에서 저장해주세요.');const w=validateCatalog(JSON.parse(snap.data().json)).find(x=>x.id===id);if(!w)throw Error('작품이 삭제되었거나 목록이 변경되었습니다.');return w},async editWork(id,baseline,changes){const uid=requireAdmin();const result=await runTransaction(db,async tx=>{if(requireAdmin()!==uid)throw Error('로그인 변경');const ref=doc(db,'flixPublic','catalog'),cur=doc(db,'flixAutomation','curation');const [snap,settings]=await Promise.all([tx.get(ref),tx.get(cur)]);if(!snap.exists())throw Error('공개 목록 없음');const data=snap.data(),p=editWorkPlan(JSON.parse(data.json),id,baseline,changes,settings.data()),json=JSON.stringify(p.items);if(new TextEncoder().encode(json).length>700000)throw Error('목록 저장 한도 초과');const revision=data.revision+1;tx.set(ref,{json,revision,updatedAt:serverTimestamp()});if(p.removed.length)tx.set(cur,{...p.settings,updatedAt:serverTimestamp()});tx.set(doc(db,'flixAutomation','catalogSignal'),{revision,updatedAt:serverTimestamp()});return p.items});if(requireAdmin()!==uid)throw Error('로그인 변경');cachePublicValue(CATALOG_CACHE,result);try{localStorage.removeItem(RECOMMENDATIONS_CACHE)}catch{}return result}};
 }
