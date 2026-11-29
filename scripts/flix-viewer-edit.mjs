@@ -8,7 +8,7 @@ export function editWorkPlan(items,id,baseline,changes,settings={}){
  if(changes.action==='delete')return deleteWorksPlan(items,[id],settings);
  const w=structuredClone(old);
  w.displayTitle=trim(changes.displayTitle,120);w.genre=trim(changes.genre,80);w.description=trim(changes.description,2000);
- w.status=changes.status;w.type=changes.type;
+ w.status=changes.status;w.type=changes.type;if(typeof changes.automationLocked==='boolean')w.automationLocked=changes.automationLocked;
  w.hidden=changes.hidden===true;w.featured=changes.featured===true||changes.featuredFixed===true;w.featuredFixed=changes.featuredFixed===true;
  const enabled=w.status==='연재 중'&&changes.trackingEnabled===true;
  w.tracking={enabled,autoPublish:enabled&&changes.trackingAuto===true,matchTitle:trim(changes.matchTitle,200)||old.tracking?.matchTitle||old.title};
