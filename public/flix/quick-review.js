@@ -1,4 +1,4 @@
-import {groupCandidates,batchEligible,cleanCuration,sourceEpisode} from './curation-core.js';
+import {groupCandidates,batchEligible,cleanCuration,sourceEpisode,candidateEpisodes,metadataFields,comparisonTitle,compilationRange} from './curation-core.js';
 const seconds=s=>{const m=String(s).match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);return m?Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0):0};
 const normalize=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'');
 const adult=/19\s*금|청소년\s*관람\s*불가|성인\s*전용|성인\s*인증|연령\s*제한|age[\s-]*restricted|nsfw|(?:^|[\s[(])(?:18|19)\+(?=$|[\s)\]])/i;
@@ -17,10 +17,10 @@ export function quickReviewPlan(catalog,groups,settings={},now=Date.now()){
   const feature=!target&&!series&&rows.length===1&&!sourceEpisode(first.title)&&['popular','series-compilation'].includes(first.discoveryKind)&&seconds(first.duration)>=600;
   const type=target?.type||candidateType(first)||(series?'드라마':'');
   if(!target&&(!type||(!series&&!feature)))throw Error('작품 유형 또는 연속 회차를 확인해야 합니다.');
-  const title=String(g.title||first.title).trim();if(!target&&(!title||title.length>200||next.some(w=>w.creator===first.creator&&normalize(w.tracking?.matchTitle||w.title)===normalize(title))))throw Error('같은 작품이 이미 있거나 작품명이 올바르지 않습니다.');
-  const work=target||{id:'yt-'+first.videoId.toLowerCase().replace(/_/g,'-'),title,creator:first.creator,genre:genre(title,type),type,status:series?'연재 중':'완결',language:'한국어',description:'제작자가 공개한 AI 영상입니다. 자세한 작품 정보는 원본 영상에서 확인할 수 있습니다.',addedAt:new Date(now).toISOString().slice(0,10),tracking:{enabled:series,autoPublish:series,matchTitle:series?title:''},episodes:[]};
+  const title=String((feature&&compilationRange(first.title)?.title)||g.title||first.title).trim();if(!target&&(!title||title.length>200||next.some(w=>w.creator===first.creator&&comparisonTitle(w.tracking?.matchTitle||w.title)===comparisonTitle(title))))throw Error('같은 작품이 이미 있거나 작품명이 올바르지 않습니다.');
+  const work=target||{id:'yt-'+first.videoId.toLowerCase().replace(/_/g,'-'),title,...metadataFields(first),creator:first.creator,genre:genre(title,type),type,status:series?'연재 중':'완결',language:'한국어',description:'제작자가 공개한 AI 영상입니다. 자세한 작품 정보는 원본 영상에서 확인할 수 있습니다.',addedAt:new Date(now).toISOString().slice(0,10),tracking:{enabled:series,autoPublish:series,matchTitle:series?title:''},episodes:[]};
   if(!target&&next.some(w=>w.id===work.id))throw Error('작품 ID 중복');
-  for(const c of rows){work.episodes.push({number:work.episodes.length+1,title:c.title,videoId:c.videoId,start:0,duration:seconds(c.duration),publishedAt:c.publishedAt.slice(0,10)});used.add(c.videoId)}
+  for(const c of rows){work.episodes.push(...candidateEpisodes(c,work.episodes.length+1));used.add(c.videoId)}
   if(!target)next.push(work);published.push({id:work.id,title:work.title,count:rows.length});
  }
  return {items:next,published};
