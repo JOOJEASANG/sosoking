@@ -434,12 +434,7 @@ service cloud.firestore {
    function oldTotal() { return resource == null ? 0 : resource.data.total; }
    function validRatingAggregate() {
     let d = request.resource.data;
-    return flixMember() && workId.matches('^[a-z0-9][a-z0-9-]{0,79}  // Former event/group data is retained in Firestore, not exposed by this redesigned app.
-  // Reinstatement requires the archived code and a deliberate rules migration.
-  match /{document=**} { allow read, write: if false; }
- }
-}
-)
+    return flixMember() && workId.matches('^[a-z0-9][a-z0-9-]{0,79}$')
      && d.keys().hasOnly(['count','total','updatedAt'])
      && d.count is int && d.total is int && d.count >= 0 && d.total >= d.count && d.total <= d.count * 5
      && d.updatedAt == request.time && existsAfter(ratingPath())
@@ -457,12 +452,7 @@ service cloud.firestore {
     function validVote() {
      let aggregate = /databases/$(database)/documents/flixWorkRatings/$(workId);
      let d = request.resource.data;
-     return flixMember() && request.auth.uid == uid && workId.matches('^[a-z0-9][a-z0-9-]{0,79}  // Former event/group data is retained in Firestore, not exposed by this redesigned app.
-  // Reinstatement requires the archived code and a deliberate rules migration.
-  match /{document=**} { allow read, write: if false; }
- }
-}
-)
+     return flixMember() && request.auth.uid == uid && workId.matches('^[a-z0-9][a-z0-9-]{0,79}$')
       && d.keys().hasOnly(['score','updatedAt']) && d.score is int && d.score >= 0 && d.score <= 5
       && d.updatedAt == request.time && existsAfter(aggregate) && getAfter(aggregate).data.updatedAt == request.time
       && d.score != (resource == null ? 0 : resource.data.score);
