@@ -142,9 +142,9 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  assert.ok(created,'newly saved creator work must exist by its unique ID');
  assert.equal(created.title,'강철주먹');
  assert.deepEqual(created.episodes.map(e=>[e.number,e.videoId]),[[1,'ccccccc0001'],[2,'ccccccc0002']]);
- const existing=await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(w=>w.id==='steel-fist')});
- const baseline=await page.evaluate(async()=>{const items=await(await fetch('/catalog.json')).json();return items.find(w=>w.id==='steel-fist')});
- assert.deepEqual(existing,baseline,'same-title existing work must remain unchanged');
+ const creatorBoardExistingWork=await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(w=>w.id==='steel-fist')});
+ const creatorBoardBaselineWork=await page.evaluate(async()=>{const items=await(await fetch('/catalog.json')).json();return items.find(w=>w.id==='steel-fist')});
+ assert.deepEqual(creatorBoardExistingWork,creatorBoardBaselineWork,'same-title existing work must remain unchanged');
  // Finish the independent creator-board fixture before the existing clean desktop test.
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.markCatalogPublished()});
  await page.locator('#studioNav [data-panel=links]').click();
