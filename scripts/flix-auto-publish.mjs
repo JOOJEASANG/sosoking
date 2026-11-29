@@ -42,6 +42,8 @@ export function autoPublishWorks(items,candidates,settings={},now=Date.now()){
   const id='auto-'+first.videoId.toLowerCase().replace(/_/g,'-');
   if(ids.has(id))continue;
   const work={id,title,...metadataFields(first),creator:first.creator,genre:genreFor(title,first.autoKind),type:first.autoKind,status:series?'연재 중':'완결',language:'한국어',description:'제작자가 공개한 AI 영상입니다. 작품 정보는 원본 영상에서 확인할 수 있습니다.',addedAt:new Date(now).toISOString().slice(0,10),tracking:{enabled:series,autoPublish:series,matchTitle:series?title:''},episodes:rows.flatMap((c,i)=>candidateEpisodes(c,i+1))};
+  // Reserve space for safety hides and existing manual edits; no extra reads or documents.
+  if(new TextEncoder().encode(JSON.stringify([...next,work])).length>600000)break;
   next.push(work);validateCatalog(next);ids.add(id);rows.forEach(c=>used.add(c.videoId));published.push({id,title,episodes:work.episodes.length});
  }
  return {items:next,published};
