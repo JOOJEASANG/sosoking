@@ -10,3 +10,5 @@ test('quick review baseline can upgrade without permitting unrelated changes',()
  const old=p.replace(/^  \/\/ BEGIN FLIX ADMIN RULES\n[\s\S]*?^  \/\/ END FLIX ADMIN RULES\n/m,()=>fs.readFileSync('scripts/flix-previous-quick-review-rules.txt','utf8'));
  assert.equal(checkRules(p,old),'apply');assert.throws(()=>checkRules(p,old+'\n// unrelated'),/differ/);
 });
+
+test('retire unused legacy paths only from the exact archived live baseline',()=>{const archived=fs.readFileSync('docs/archive/firestore-before-retirement-20261129.rules','utf8');assert.equal(checkRules(p,archived),'apply');assert.throws(()=>checkRules(p,archived+'\n// unrelated change'),/differ/)});

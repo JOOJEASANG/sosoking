@@ -35,12 +35,15 @@ export function autoPublishWorks(items,candidates,settings={},now=Date.now()){
   const first=rows[0],series=batchEligible(group,1)&&rows.every(c=>classifyCandidate(c)==='series')&&first.autoKind!=='영화';
   const feature=rows.length===1&&((classifyCandidate(first)==='popular'&&['영화','애니메이션'].includes(first.autoKind)&&/본편|장편|완결|full\s*(?:film|movie)|feature\s*film/i.test(first.title))||classifyCandidate(first)==='series-compilation');
   if(!series&&!feature)continue;
-  if(series&&rows.length<2&&!trusted.has(first.channelId))continue;
+  // Only explicitly trusted channels may publish unattended; others stay in review.
+  if(!trusted.has(first.channelId))continue;
   const title=String((feature&&compilationRange(first.title)?.title)||group.title||first.title).trim();
   if(!title||title.length>200||next.some(w=>sameCreator(w,{creator:first.creator,sourceChannelId:first.channelId})&&(workSeriesKeys(w).has(comparisonTitle(title))||comparisonTitle(w.tracking?.matchTitle||w.title)===comparisonTitle(title))))continue;
   const id='auto-'+first.videoId.toLowerCase().replace(/_/g,'-');
   if(ids.has(id))continue;
   const work={id,title,...metadataFields(first),creator:first.creator,genre:genreFor(title,first.autoKind),type:first.autoKind,status:series?'연재 중':'완결',language:'한국어',description:'제작자가 공개한 AI 영상입니다. 작품 정보는 원본 영상에서 확인할 수 있습니다.',addedAt:new Date(now).toISOString().slice(0,10),tracking:{enabled:series,autoPublish:series,matchTitle:series?title:''},episodes:rows.flatMap((c,i)=>candidateEpisodes(c,i+1))};
+  // Reserve space for safety hides and existing manual edits; no extra reads or documents.
+  if(new TextEncoder().encode(JSON.stringify([...next,work])).length>600000)break;
   next.push(work);validateCatalog(next);ids.add(id);rows.forEach(c=>used.add(c.videoId));published.push({id,title,episodes:work.episodes.length});
  }
  return {items:next,published};

@@ -72,17 +72,17 @@ test('shopping details do not enter shared item definitions',()=>{
  assert.deepEqual(cleaned.details['2026-11-20'].d_shopping,{types:['식료품'],note:'직접 입력'});
  assert.ok(!JSON.stringify(cleaned.sharedItems).includes('직접 입력'));
 });
-test('daily check remains available as an independent program',()=>{
+test('archived daily check source and original rules remain recoverable',()=>{
  const html=fs.readFileSync('public/daily.html','utf8');
  for(const marker of ['data-screen="today"','data-screen="explore"','data-screen="history"','data-screen="settings"','id="createDialog"','id="dayPicker"','id="dailyGrid"','id="recordedOnly"','id="goToday"'])assert.ok(html.includes(marker),marker);
- const rules=fs.readFileSync('firestore.rules','utf8');
+ const rules=fs.readFileSync('docs/archive/firestore-before-retirement-20261129.rules','utf8');
  assert.match(rules,/match \/publicItems\/\{itemId\}/);
  assert.match(rules,/getAfter\(limitPath\(request.auth.uid\)\)/);
  assert.match(rules,/match \/itemReports\/\{reportId\}/);
  assert.match(rules,/allow read, write: if false/);
 });
 
-test('life portal links to each implemented program and keeps existing daily functionality',()=>{
+test('archived life portal retains links and original rules',()=>{
  const home=fs.readFileSync('public/index.html','utf8'),catalog=fs.readFileSync('public/tools.html','utf8');
  for(const name of ['old-phone','event','ferry','orders','community','my']){
   assert.ok((home+catalog).includes('/'+name+'.html'),name+' is linked');
@@ -91,7 +91,7 @@ test('life portal links to each implemented program and keeps existing daily fun
  assert.ok(!home.includes('/loans.html')&&!home.includes('/daily.html'),'retired tools not on home');
  assert.ok(catalog.includes('id="toolSearch"'));
  assert.ok(home.includes('class="portal-links"'));
- const rules=fs.readFileSync('firestore.rules','utf8');
+ const rules=fs.readFileSync('docs/archive/firestore-before-retirement-20261129.rules','utf8');
  assert.match(rules,/match \/lifePosts\/\{id\}/);
  assert.match(rules,/request.resource.data.state=='pending'/);
  assert.match(rules,/match \/lifePolls\/\{id\}/);

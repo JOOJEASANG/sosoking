@@ -1,0 +1,24 @@
+// Raw, per-original YouTube values only. A compilation is never counted multiple times.
+export const YOUTUBE_STATS_MAX_AGE=24*3600000, YOUTUBE_STATS_REFRESH=6*3600000, YOUTUBE_STATS_LIMIT=3000;
+const videoId=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{11}$/.test(s);
+const count=n=>Number.isSafeInteger(n)&&n>=0?n:null;
+export function youtubeSnapshot(items,metadata,at=Date.now()){
+ const ids=new Set(items.filter(w=>!w.hidden).flatMap(w=>w.episodes.map(e=>e.videoId))),rows=[];
+ for(const id of ids){if(rows.length>=YOUTUBE_STATS_LIMIT)break;const c=metadata.get(id);if(!videoId(id)||!c||c.verifiedPublic!==true)continue;const views=count(c.viewCount),likes=count(c.likeCount);if(views!==null||likes!==null)rows.push([id,views,likes])}
+ return {at,rows};
+}
+export function validYoutubeSnapshot(value,now=Date.now()){
+ try{if(typeof value==='string'){if(value.length>180000)return null;value=JSON.parse(value)}if(!value||!Number.isFinite(value.at)||value.at>now||now-value.at>=YOUTUBE_STATS_MAX_AGE||!Array.isArray(value.rows)||value.rows.length>YOUTUBE_STATS_LIMIT)return null;const seen=new Set(),rows=[];for(const r of value.rows){if(!Array.isArray(r)||r.length!==3||!videoId(r[0])||seen.has(r[0]))continue;const v=count(r[1]),l=count(r[2]);if(v===null&&l===null)continue;seen.add(r[0]);rows.push([r[0],v,l])}return {at:value.at,rows}}catch{return null}
+}
+export function youtubeStatsIndex(snapshot,now=Date.now()){const x=validYoutubeSnapshot(snapshot,now);return {at:x?.at||0,byId:new Map((x?.rows||[]).map(([id,views,likes])=>[id,{views,likes}]))}}
+export function youtubeValue(index,id,now=Date.now()){if(!index?.at||index.at>now||now-index.at>=YOUTUBE_STATS_MAX_AGE)return null;return index.byId.get(id)||null}
+export function youtubeCountLabel(index,id,now=Date.now()){const s=youtubeValue(index,id,now);if(!s)return '';return 'YouTube '+[s.views===null?'':'조회 '+s.views.toLocaleString('ko-KR')+'회',s.likes===null?'':'좋아요 '+s.likes.toLocaleString('ko-KR')].filter(Boolean).join(' · ')}
+export function sortYoutubeWorks(works,field,index,now=Date.now()){
+ if(!['views','likes'].includes(field))return works;
+ return [...works].sort((a,b)=>{const x=youtubeValue(index,a.episodes[0]?.videoId,now)?.[field],y=youtubeValue(index,b.episodes[0]?.videoId,now)?.[field];return (y??-1)-(x??-1)});
+}
+// Reuse the recommendation write. Do not repeatedly write counts during forced scans.
+export function chooseYoutubeSnapshot(previous,next,now=Date.now()){
+ const old=validYoutubeSnapshot(previous,now),fresh=validYoutubeSnapshot(next,now);
+ return fresh&&(!old||fresh.at>=old.at+YOUTUBE_STATS_REFRESH)?fresh:old;
+}

@@ -163,3 +163,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 /* Keep recommendation navigation and pause/resume on one row on phones. */
 @media(max-width:600px){#hero .hero-controls{display:flex;flex-wrap:nowrap;align-items:stretch;gap:clamp(3px,1.2vw,6px);width:100%}#hero .hero-controls button{box-sizing:border-box;min-width:0;min-height:44px;margin:0;padding:4px 0;flex:1 1 0;max-width:44px;white-space:nowrap;text-align:center}#hero .hero-controls .hero-pause{flex:0 0 auto;max-width:none;margin-left:auto;padding-inline:clamp(5px,1.5vw,10px);font-size:clamp(11px,3vw,13px);letter-spacing:-.35px;white-space:nowrap}}
+
+/* Raw source metrics are visually separate from SOSOKING ratings and watch rankings. */
+.youtube-counts{display:block;font-size:11px;line-height:1.4;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.youtube-counts[hidden]{display:none!important}#youtubeOriginalStats:has(> [hidden]){display:none}#youtubeOriginalStats .youtube-counts{font-size:13px} .episode-copy .youtube-counts{font-size:11px}

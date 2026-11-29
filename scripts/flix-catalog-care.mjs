@@ -41,7 +41,9 @@ export function carePlan(items,id,metadata,found,{excluded=[],truncated=false}={
  const last=ordered.at(-1)[1],lastTitle=accepted.find(c=>c.videoId===last.videoId)?.title||metadata.get(last.videoId)?.title;
  const status=explicitlyFinal(lastTitle)?'완결':'연재 중';
  const next={...w,status,tracking:{enabled:status==='연재 중',autoPublish:status==='연재 중',matchTitle:info.id.title.slice(0,200)},episodes:ordered.map(([n,e])=>({...e,number:n}))};
- return {items:validateCatalog(items.map(x=>x.id===id?next:x)),added:accepted.length,reopened:w.status==='완결'&&status==='연재 중',review:remaining,reason:remaining.length?'gap-or-ambiguous':'ok'};
+ const proposed=validateCatalog(items.map(x=>x.id===id?next:x));
+ if(new TextEncoder().encode(JSON.stringify(proposed)).length>600000)return {items,added:0,review,reason:'catalog-capacity'};
+ return {items:proposed,added:accepted.length,reopened:w.status==='완결'&&status==='연재 중',review:remaining,reason:remaining.length?'gap-or-ambiguous':'ok'};
 }
 const permanent=new Set(['영상 없음','비공개 영상']);
 export function hideUnavailable(items,health,previous,now=Date.now()){
