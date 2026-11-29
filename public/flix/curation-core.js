@@ -68,3 +68,36 @@ export function reorganizeWorks(items,{sourceId,targetId,numbers,newTitle,newId}
  const order=new Map(items.map((w,i)=>[w.id,i]));result.sort((a,b)=>(order.get(a.id)??items.length)-(order.get(b.id)??items.length));
  return {items:result,targetId:destination.id,sourceRemoved:!left.length,locked:destination.automationLocked===true};
 }
+
+// Alternate full/partial compilations are never counted as numbered episodes.
+export const compilationItems=w=>Array.isArray(w?.compilations)?w.compilations:[];
+export const originalIds=w=>[...w.episodes,...compilationItems(w)].map(e=>e.videoId);
+export const visibleCompilations=w=>compilationItems(w).filter(c=>c.hidden!==true);
+export function compilationIdentity(title){
+ const t=String(title||'').normalize('NFKC');
+ if(!/몰아보기|통합본|모아보기|전편|전\s*회차|full\s*(?:season|series)/i.test(t))return null;
+ const ranges=[...t.matchAll(/(?:제\s*|\bEP\.?\s*)?(\d{1,3})\s*(?:화|회)?\s*[~～–—-]\s*(?:EP\.?\s*)?(\d{1,3})\s*(?:화|회|\b)/gi)];
+ if(ranges.length>1)return null;
+ const r=ranges[0],from=r?Number(r[1]):null,to=r?Number(r[2]):null;
+ if(r&&(!(from>=1)||to<=from||to>999))return null;
+ const name=(r?t.replace(r[0],''):t).replace(/몰아보기|통합본|모아보기|전편|전\s*회차|full\s*(?:season|series)/gi,'').replace(/전체\s*보기|전체\s*본편/gi,'').trim();
+ const key=seriesKey(name);
+ return usableKey(key)?{key,from,to}:null;
+}
+export function matchingCompilationWorks(items,c){
+ const identity=compilationIdentity(c.title);
+ if(!identity||!channelId(c.channelId))return [];
+ return items.filter(w=>!w.hidden&&w.type!=='영화'&&w.sourceChannelId===c.channelId&&workSeriesKeys(w).has(identity.key)&&w.episodes.length>0&&w.episodes.every(e=>!compilationIdentity(e.title)));
+}
+export function addCompilation(items,workId,c,{manual=false}={}){
+ const target=items.find(w=>w.id===workId),identity=compilationIdentity(c.title);
+ if(!target||target.hidden||target.type==='영화'||!videoId(c.videoId)||!channelId(c.channelId)||c.verifiedPublic!==true||c.nonOriginal===true||c.adultLabel===true||!c.title?.trim()||!sameCreator(target,{creator:c.creator,sourceChannelId:c.channelId}))throw Error('같은 제작자의 검증된 통합본만 연결할 수 있습니다.');
+ if(!manual&&(!identity||matchingCompilationWorks(items,c).length!==1||matchingCompilationWorks(items,c)[0].id!==target.id||target.automationLocked))throw Error('동일 작품 여부를 관리자에게 확인하세요.');
+ if(items.some(w=>originalIds(w).includes(c.videoId)))throw Error('이미 등록된 원본 영상입니다.');
+ const raw=candidateEpisodes({...c,chapters:[]},1)[0];
+ if(!raw.duration||raw.duration<600)throw Error('통합본은 10분 이상이어야 합니다.');
+ if(compilationItems(target).length>=20)throw Error('몰아보기 영상은 작품당 최대 20개입니다.');
+ const {number,start,...entry}=raw;
+ if(identity?.from&&identity?.to){entry.from=identity.from;entry.to=identity.to}
+ return items.map(w=>w.id===workId?{...w,compilations:[...compilationItems(w),entry]}:w);
+}
