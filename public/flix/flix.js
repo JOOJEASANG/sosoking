@@ -84,7 +84,7 @@ function applyCatalog(data,{authoritative=true}={}){
  const next=data.filter(w=>w&&w.hidden!==true&&typeof w.id==='string'&&typeof w.title==='string'&&typeof w.genre==='string'&&Array.isArray(w.episodes)&&w.episodes.length&&w.episodes.every(e=>e&&validId(e.videoId)&&Number.isInteger(e.number)&&typeof e.title==='string'));
  const signature=JSON.stringify(next);if(catalogReady&&signature===catalogSignature){if(authoritative){history=reconcileHistory(catalog,history);write('history',history);saveFavorites();}return true;}
  const playingWork=current?.id,playingEntry=current?episodeFingerprint(current.episodes[index]):null;
- catalog=next;catalogSignature=signature;catalogReady=true;$('catalogLoading').hidden=true;
+ catalog=next;catalogSignature=signature;catalogReady=true;const yearSelect=$('yearFilter'),oldYear=yearSelect.value;const years=[...new Set(catalog.flatMap(w=>w.episodes.map(e=>e.publishedAt||'')).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).map(x=>x.slice(0,4)))].sort().reverse();yearSelect.replaceChildren(new Option('전체',''),...years.map(y=>new Option(y,y)));yearSelect.value=years.includes(oldYear)?oldYear:'';$('catalogLoading').hidden=true;
  if($('notice').textContent.startsWith('작품 목록을 불러오지 못했습니다.'))$('notice').textContent='';
  if(authoritative){history=reconcileHistory(catalog,history);write('history',history);saveFavorites();}
  const genres=['',...new Set(catalog.map(w=>w.genre))];if(!genres.includes(genre))genre='';
