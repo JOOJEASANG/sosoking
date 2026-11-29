@@ -67,6 +67,23 @@ await page.setViewportSize({width:900,height:500});
  await delayed.locator('#refreshCatalog').click();await delayed.locator('#catalogRefreshStatus').filter({hasText:'최신 목록을 확인했습니다'}).waitFor();
  await delayed.locator('#refreshCatalog').click();assert.match(await delayed.locator('#catalogRefreshStatus').textContent(),/방금 확인/);await delayed.close();
 
+
+ // Reuse the existing public recommendations response; no per-video network reads.
+ const metricsPage=await viewer({viewport:{width:390,height:840}});
+ const metricsVideoId=first.episodes[0].videoId;
+ const metricFixture={ranked:[],popular:[],monthlyPopular:[],newWorks:[],youtubeStats:{at:Date.now(),rows:[[metricsVideoId,123456,789]]}};
+ await metricsPage.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(items)+'}export async function readRecommendations(){return '+JSON.stringify(metricFixture)+'}'}));
+ await metricsPage.goto(base);
+ await metricsPage.getByRole('button',{name:'작품',exact:true}).click();
+ const metricsCard=metricsPage.locator('#listing .work[data-work="'+first.id+'"]').first();
+ await metricsCard.locator('.youtube-counts').filter({hasText:'조회 123,456회'}).waitFor();
+ assert.match(await metricsCard.locator('.youtube-counts').textContent(),/좋아요 789/);
+ await metricsPage.locator('#sortFilter').selectOption('ytViews');
+ await metricsCard.click();
+ await metricsPage.locator('#youtubeOriginalStats').filter({hasText:'조회 123,456회'}).waitFor();
+ assert.match(await metricsPage.locator('#youtubeOriginalStats').textContent(),/좋아요 789.*기준/);
+ await metricsPage.close();
+
  const admin=await browser.newPage();await admin.route('https://**',r=>r.abort());admin.on('dialog',d=>d.accept());
  await admin.goto(base+'/admin/');await admin.locator('#authMessage').filter({hasText:'Firebase 연결 준비'}).waitFor();
  await admin.evaluate(async items=>{
