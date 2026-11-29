@@ -15,18 +15,19 @@ export function careIdentity(title){
  const clean=t.replace(finalPattern,'').trim();
  // The original grouping is safest; an explicit separator after the episode number may introduce a subtitle.
  const m=clean.match(/^(.*?)\s*(?:\bEP(?:ISODE)?\.?\s*(\d{1,3})|(?:제\s*)?(\d{1,3})\s*화)(?=\s*[:|·–—-]\s*|\s*$)(?:\s*[:|·–—-]\s*.*)?$/i);
- if(m&&m[1].trim()&&!/\bS\d{1,2}\s*$/i.test(m[1])){
+ if(m&&m[1].trim()&&!/\bS\d{1,2}\s*$/i.test(m[1])&&[...clean.matchAll(/(?:\bEP(?:ISODE)?\.?\s*\d{1,3}|\d{1,3}\s*화(?![가-힣\d]))/gi)].length===1){
   const common=m[1].replace(/[\s|:·._-]+$/g,'').trim(),key=common.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'');
   if(key.length>=3&&!/^(?:ai드라마|ai영화|ai애니메이션|드라마|영화|애니메이션|시즌\d+)$/i.test(key))return {number:Number(m[2]||m[3]),key,title:common};
  }
- return sourceEpisode(clean);
+ const id=sourceEpisode(clean);return id&&id.key.length>=3&&!/^(?:ai드라마|ai영화|ai애니메이션|드라마|영화|애니메이션|시즌\d+)$/i.test(id.key)?id:null;
 }
 export function inspectSeed(w,metadata){
  if(!careEligible(w))return {reason:'not-eligible'};
  const seed=metadata.get(w.episodes[0].videoId);
  if(!seed)return {reason:'first-video-unavailable'};
  const id=careIdentity(seed.title);
- if(!id||id.number!==1||!seed.channelId||seed.creator!==w.creator||!isFullEpisode(seed))return {reason:'seed-not-unambiguous'};
+ if(!id&&w.status==='완결'&&!/(?:\bEP(?:ISODE)?\.?\s*\d|\d+\s*화|\bS\d+E\d+)/i.test(seed.title))return {reason:'standalone'};
+ if(!id||id.title.length>200||id.number!==1||!seed.channelId||seed.creator!==w.creator||!isFullEpisode(seed))return {reason:'seed-not-unambiguous'};
  if(w.status==='완결'&&[w.title,...w.episodes.map(e=>metadata.get(e.videoId)?.title)].some(explicitlyFinal))return {reason:'explicit-finale'};
  const existing=new Map();let last=0;
  for(const e of w.episodes){const c=metadata.get(e.videoId),x=careIdentity(c?.title);if(!c||!isFullEpisode(c)||c.channelId!==seed.channelId||c.creator!==seed.creator||x?.key!==id.key||x.number<=last)return {reason:'registered-series-mismatch'};last=x.number;existing.set(x.number,e)}

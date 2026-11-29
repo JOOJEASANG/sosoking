@@ -4,7 +4,7 @@ import {cachedRecord,CATALOG_CACHE} from './data-cache.js?v=cost30';
 import {dayKey,timePicks,calendarEntries,episodeCoverage,newSavedEpisodes,episodeFingerprint,monthReport,preferencePicks,reconcileHistory} from './binge-core.js?v=stable18';
 import {submissionVideoId} from './intake-core.js?v=service17';
 import {shareUrl} from './discovery-core.js?v=discovery20';
-import {installQuickEditor} from './quick-admin.js?v=edit33';
+import {installQuickEditor} from './quick-admin.js?v=care36';
 const displayName=x=>x?.displayTitle?.trim()||x?.title||'';
 import {setVideo as setSocialVideo} from './youtube-social.js?v=studio13';
 const $=id=>document.getElementById(id);
