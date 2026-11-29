@@ -1,9 +1,9 @@
-import {cleanCuration} from '../public/flix/curation-core.js';
+import {cleanCuration,originalIds} from '../public/flix/curation-core.js';
 
 // Exclude only originals no longer present in any remaining episode/chapter.
 export function removedVideoIds(before, after) {
- const remaining=new Set(after.flatMap(w=>w.episodes.map(e=>e.videoId)));
- return [...new Set(before.flatMap(w=>w.episodes.map(e=>e.videoId)))].filter(id=>!remaining.has(id));
+ const remaining=new Set(after.flatMap(originalIds));
+ return [...new Set(before.flatMap(originalIds))].filter(id=>!remaining.has(id));
 }
 export function excludeOriginals(settings,ids) {
  const next=cleanCuration(settings);

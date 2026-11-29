@@ -1,4 +1,4 @@
-import {groupCandidates,batchEligible,cleanCuration,sourceEpisode,candidateEpisodes,metadataFields,comparisonTitle,compilationRange,workSeriesKeys,sameCreator} from './curation-core.js';
+import {groupCandidates,batchEligible,cleanCuration,sourceEpisode,candidateEpisodes,metadataFields,comparisonTitle,compilationRange,workSeriesKeys,sameCreator,originalIds,matchingCompilationWorks,addCompilation,compilationIdentity} from './curation-core.js';
 const seconds=s=>{const m=String(s).match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);return m?Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0):0};
 const normalize=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'');
 const adult=/19\s*금|청소년\s*관람\s*불가|성인\s*전용|성인\s*인증|연령\s*제한|age[\s-]*restricted|nsfw|(?:^|[\s[(])(?:18|19)\+(?=$|[\s)\]])/i;
@@ -8,9 +8,11 @@ export function candidateSafe(c,now=Date.now()){const checked=Date.parse(c.check
 export function candidateType(c){return types.includes(c.autoKind)?c.autoKind:/애니메이션|animation/i.test(c.title)?'애니메이션':/영화|film|movie/i.test(c.title)?'영화':/드라마|사극|drama/i.test(c.title)?'드라마':''}
 function genre(title,type){return /사극|역사/.test(title)?'사극':/로맨스|멜로/.test(title)?'로맨스':/판타지/.test(title)?'판타지':/스릴러|추리/.test(title)?'스릴러':/코미디|개그/.test(title)?'코미디':type==='애니메이션'?'애니메이션':'기타'}
 export function quickReviewPlan(catalog,groups,settings={},now=Date.now()){
- const next=structuredClone(catalog),clean=cleanCuration(settings),excluded=new Set(clean.excluded),held=new Set(clean.held||[]),used=new Set(next.flatMap(w=>w.episodes.map(e=>e.videoId))),published=[];
+ const next=structuredClone(catalog),clean=cleanCuration(settings),excluded=new Set(clean.excluded),held=new Set(clean.held||[]),used=new Set(next.flatMap(originalIds)),published=[];
  for(const g of groups){
   const rows=g.items||[],first=rows[0];if(!first||rows.length>40||rows.some(c=>!candidateSafe(c,now)||used.has(c.videoId)||excluded.has(c.videoId)||held.has(c.videoId)||c.channelId!==first.channelId||c.creator!==first.creator))throw Error('재생 검증 실패, 중복, 보류 또는 제외 후보입니다. 재수집하거나 상세 검토하세요.');
+  if(rows.length===1&&(first.typeHint==='compilation'||compilationIdentity(first.title))){const matches=matchingCompilationWorks(next,first);if(matches.length>1||!matches.length&&next.some(w=>sameCreator(w,{creator:first.creator,sourceChannelId:first.channelId})&&workSeriesKeys(w).has(compilationIdentity(first.title)?.key)))throw Error('기존 작품 가능성이 있습니다. 영상 관리에서 직접 연결하세요.');if(matches.length===1){const proposed=addCompilation(next,matches[0].id,first,{manual:true});next.splice(0,next.length,...proposed);used.add(first.videoId);published.push({id:matches[0].id,title:matches[0].title,count:1});continue;}}
+  if(rows.length===1&&compilationIdentity(first.title)&&!compilationRange(first.title))throw Error('통합본의 기존 작품과 범위를 직접 확인하세요.');
   const target=g.workId?next.find(w=>w.id===g.workId):null;
   if(g.workId&&(!target||target.hidden||!sameCreator(target,{creator:first.creator,sourceChannelId:first.channelId})||target.status!=='연재 중'||!batchEligible(g,target.episodes.length+1)||!rows.every(c=>workSeriesKeys(target).has(sourceEpisode(c.title)?.key))))throw Error('기존 작품과 연속 회차가 일치하지 않습니다.');
   const series=!target&&batchEligible(g,1)&&rows.every(c=>c.typeHint!=='compilation'&&sourceEpisode(c.title)?.key===sourceEpisode(first.title)?.key);

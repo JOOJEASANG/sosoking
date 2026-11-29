@@ -4,7 +4,7 @@ import {removedVideoIds,excludeOriginals} from './flix-moderation.mjs';
 export function autoJournal(before,after,maxBytes=250000){
  const old=new Map(before.map(w=>[w.id,w])),entries=[];let skipped=0,bytes=2;
  for(const next of after){const prev=old.get(next.id)||null;if(prev&&JSON.stringify(prev)===JSON.stringify(next))continue;
-  const entry={id:next.id,before:prev,after:next,protected:!!(prev&&!prev.hidden&&next.hidden)};
+  const entry={id:next.id,before:prev,after:next,protected:!!(prev&&(!prev.hidden&&next.hidden||(next.compilations||[]).some(c=>c.hidden&&!(prev.compilations||[]).find(x=>x.videoId===c.videoId)?.hidden)))};
   const size=new TextEncoder().encode(JSON.stringify(entry)).length+1;if(bytes+size>maxBytes){skipped++;continue}entries.push(entry);bytes+=size;
  }
  return {entries,skipped};
