@@ -137,7 +137,12 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  assert.equal(await page.locator('#episodes article').count(),2);
  assert.ok(await page.locator('#trackAuto').isChecked());
  await page.locator('#mobileSave').click();
-
+ await page.waitForFunction(()=>document.querySelector('#mobileDraftState').textContent==='공개 반영 대기');
+ assert.equal(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(w=>w.title==='강철주먹').episodes.length}),2);
+ // Finish the independent creator-board fixture before the existing clean desktop test.
+ await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.markCatalogPublished()});
+ await page.locator('#studioNav [data-panel=links]').click();
+ await dock.waitFor({state:'hidden'});
  assert.ok(await dock.isHidden());assert.ok(await page.locator('#studioNav [data-panel=backup]').isVisible());
  // Desktop keeps the same actions available for long episode lists.
  await page.locator('#studioNav [data-panel=works]').click();
