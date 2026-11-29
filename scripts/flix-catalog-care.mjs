@@ -5,7 +5,7 @@ const H=3600000;
 const finalPattern=/(?:[\[(]\s*(?:완결|최종화|최종회|마지막\s*회)\s*[\])]|(?:^|\s)(?:완결|최종화|최종회|마지막\s*회)\s*$)/i;
 export function explicitlyFinal(title){return finalPattern.test(String(title||'').trim())}
 export function careEligible(w){return !w.hidden&&w.automationLocked!==true&&w.type!=='영화'&&w.episodes.length>0&&new Set(w.episodes.map(e=>e.videoId)).size===w.episodes.length&&!w.episodes.some(e=>e.start>0||e.end)}
-export function careSignature(items){return items.filter(careEligible).map(w=>[w.id,w.status,w.tracking,w.seriesAliases||[],w.episodes.map(e=>e.videoId)])}
+export function careSignature(items){return items.filter(careEligible).map(w=>[w.id,w.status,w.tracking,w.seriesAliases||[],w.seriesPlaylist||'',w.episodes.map(e=>e.videoId)])}
 export function careSchedule(items,records,now=Date.now(),limit=7,force=false){
  return items.filter(careEligible).map(w=>({w,last:records[w.id]?.at||0,interval:w.status==='연재 중'&&w.tracking?.enabled?6*H:24*H})).filter(x=>force||now-x.last>=x.interval).sort((a,b)=>a.last-b.last||a.w.episodes.length-b.w.episodes.length||a.w.id.localeCompare(b.w.id)).slice(0,limit).map(x=>x.w);
 }
@@ -16,7 +16,7 @@ export function inspectSeed(w,metadata){
  if(!seed)return {reason:'first-video-unavailable'};
  const id=careIdentity(seed.title);
  if(!id&&w.status==='완결'&&!/(?:\bEP(?:ISODE)?\.?\s*\d|\d+\s*화|\bS\d+E\d+)/i.test(seed.title))return {reason:'standalone'};
- if(!id||id.title.length>200||id.number!==1||!seed.channelId||seed.creator!==w.creator||!isFullEpisode(seed))return {reason:'seed-not-unambiguous'};
+ if(!id||id.title.length>200||id.number!==1||!seed.channelId||w.sourceChannelId&&w.sourceChannelId!==seed.channelId||seed.creator!==w.creator||!isFullEpisode(seed))return {reason:'seed-not-unambiguous'};
  if(w.status==='완결'&&[w.title,...w.episodes.map(e=>metadata.get(e.videoId)?.title)].some(explicitlyFinal))return {reason:'explicit-finale'};
  const keys=new Set([id.key,...(w.seriesAliases||[]).map(seriesKey)]);const existing=new Map();let last=0;
  for(const e of w.episodes){const c=metadata.get(e.videoId),x=careIdentity(c?.title);if(!c||!isFullEpisode(c)||c.channelId!==seed.channelId||c.creator!==seed.creator||!keys.has(x?.key)||x.number<=last)return {reason:'registered-series-mismatch'};last=x.number;existing.set(x.number,e)}

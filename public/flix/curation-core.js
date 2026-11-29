@@ -3,7 +3,7 @@ export function cleanCuration(d){return {excluded:[...new Set((Array.isArray(d?.
 // Only explicit format labels and delimited subtitles are removed. No fuzzy/prefix matching.
 const promo=/^(?:AI\s*(?:드라마|영화|애니메이션|애니|사극|drama|film|movie|animation)|4K|8K|UHD|FHD|HD|본편)$/i;
 const excludedTitle=/몰아보기|통합본|모아보기|전편|전\s*회차|full\s*(?:season|series)|예고|티저|쇼츠|shorts|trailer|teaser|하이라이트|비하인드|메이킹|recap/i;
-const cleanLabel=s=>String(s||'').normalize('NFKC').trim().replace(/^(?:\s*[\[(]([^\])]+)[\])]\s*)+/u,part=>{const labels=[...part.matchAll(/[\[(]([^\])]+)[\])]/g)];return labels.every(x=>promo.test(x[1].trim()))?'':part}).replace(/(?:\s*[\[(](?:4K|8K|UHD|FHD|HD|본편)[\])]\s*)+$/i,'').replace(/^[\s|:·._-]+|[\s|:·._-]+$/g,'').trim();
+const cleanLabel=s=>String(s||'').normalize('NFKC').trim().replace(/^(?:\s*[\[(]([^\])]+)[\])]\s*)+/u,part=>{const labels=[...part.matchAll(/[\[(]([^\])]+)[\])]/g)];return labels.every(x=>promo.test(x[1].trim()))?'':part}).replace(/^(?:AI\s*(?:드라마|영화|애니메이션|애니|사극|drama|film|movie|animation))\s*[:|·–—-]?\s+(?=\S)/i,'').replace(/(?:\s*[\[(](?:4K|8K|UHD|FHD|HD|본편)[\])]\s*)+$/i,'').replace(/^[\s|:·._-]+|[\s|:·._-]+$/g,'').trim();
 export const seriesKey=title=>cleanLabel(title).replace(/(?:^|\s)season\s*0*(\d{1,2})(?!\d)/gi,' 시즌 $1').replace(/시즌\s*0*(\d{1,2})(?!\d)/g,'시즌 $1').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'');
 const usableKey=k=>k.length>=2&&!/^(?:ai(?:드라마|영화|애니메이션|애니|사극|drama|film|movie)|드라마|영화|애니메이션|시즌\d+|season\d+|4k|8k)$/i.test(k);
 export function sourceEpisode(title){
@@ -45,5 +45,26 @@ export function candidateEpisodes(c,number=1){
  return [{...base,number}];
 }
 export function authorSynopsis(description){const text=String(description||'').normalize('NFKC');const m=text.match(/(?:^|\n)\s*(?:줄거리|작품\s*소개|시놉시스|synopsis|plot)\s*[:：]?\s*([^\n]+(?:\n(?!\s*(?:#|https?:|[0-9]+:|제작|출연|구독|크레딧))[^\n]+){0,2})/i);const s=m?.[1]?.trim()||'';return s.length>=25&&!/https?:\/\/|@|#[^\s]+/.test(s)?s.slice(0,500):''}
-export function metadataFields(c){return {...(seasonOf(c.title)?{season:seasonOf(c.title)}:{}),...(c.sourceSynopsis?{sourceSynopsis:c.sourceSynopsis.slice(0,500)}:{})}}
+export function metadataFields(c){return {...(channelId(c.channelId)?{sourceChannelId:c.channelId}:{}),...(seasonOf(c.title)?{season:seasonOf(c.title)}:{}),...(c.sourceSynopsis?{sourceSynopsis:c.sourceSynopsis.slice(0,500)}:{})}}
 export function comparisonTitle(title){return seriesKey(compilationRange(title)?.title||sourceEpisode(title)?.title||String(title||''))}
+
+// A structural edit is a draft operation; every original and chapter is retained exactly once.
+export function playlistId(value){const s=String(value||'').trim();if(!s)return '';let id=s;try{const u=new URL(s);if(!['https:','http:'].includes(u.protocol)||!['youtube.com','www.youtube.com','m.youtube.com'].includes(u.hostname)||u.username||u.password||u.port||u.pathname!=='/playlist')throw Error();id=u.searchParams.get('list')||''}catch{if(s.includes('://'))throw Error('YouTube 재생목록 주소를 확인하세요.')}if(!/^(?:PL|OLAK5uy_|FL|UU)[A-Za-z0-9_-]{8,100}$/.test(id))throw Error('유효한 YouTube 재생목록 ID를 입력하세요.');return id}
+export function sameCreator(a,b){return a.sourceChannelId&&b.sourceChannelId?a.sourceChannelId===b.sourceChannelId:a.creator===b.creator}
+export function reorganizeWorks(items,{sourceId,targetId,numbers,newTitle,newId}){
+ const next=structuredClone(items),source=next.find(w=>w.id===sourceId),target=next.find(w=>w.id===targetId);
+ if(!source||source.hidden||targetId&&(!target||target.hidden||target.id===source.id||!sameCreator(source,target)))throw Error('같은 제작자의 공개 작품만 이동할 수 있습니다.');
+ const chosen=new Set(numbers);if(!chosen.size||[...chosen].some(n=>!Number.isInteger(n)||!source.episodes.some(e=>e.number===n)))throw Error('이동할 회차를 선택하세요.');
+ const moving=source.episodes.filter(e=>chosen.has(e.number)),left=source.episodes.filter(e=>!chosen.has(e.number));
+ // Do not move a subset of a compilation: the original must stay within one work.
+ if(moving.some(e=>left.some(x=>x.videoId===e.videoId)))throw Error('같은 통합본 영상의 구간은 모두 함께 이동해야 합니다.');
+ if(!target&&(!left.length||!String(newTitle||'').trim()||String(newTitle).trim().length>200||!newId||next.some(w=>w.id===newId)))throw Error('새 작품명과 분리할 일부 회차를 선택하세요.');
+ const resequence=(eps,work)=>{const identities=eps.map(e=>sourceEpisode(e.title)),keys=new Set(identities.map(x=>x?.key));const canonical=workSeriesKeys({...work,episodes:eps});const safe=identities.every(x=>x&&canonical.has(x.key))&&new Set(identities.map(x=>x.number)).size===eps.length&&identities.map(x=>x.number).sort((a,b)=>a-b).every((n,i)=>n===i+1);
+ const ordered=safe?eps.map((e,i)=>({e,n:identities[i].number})).sort((a,b)=>a.n-b.n).map(x=>x.e):eps;return {...work,automationLocked:work.automationLocked===true||!safe,episodes:ordered.map((e,i)=>({...e,number:i+1}))}};
+ let destination=target||{id:newId,title:String(newTitle).trim(),creator:source.creator,genre:source.genre,type:source.type,language:source.language,status:'연재 중',description:'제작자가 공개한 AI 영상입니다. 원본 영상에서 작품 정보를 확인할 수 있습니다.',addedAt:new Date().toISOString().slice(0,10),...(source.sourceChannelId?{sourceChannelId:source.sourceChannelId}:{}),tracking:{enabled:true,autoPublish:true,matchTitle:String(newTitle).trim()},episodes:[]};
+ destination=resequence([...destination.episodes,...moving],destination);
+ const result=next.filter(w=>w.id!==sourceId&&w.id!==destination.id);if(left.length)result.push(resequence(left,source));result.push(destination);
+ // Preserve original catalog order for existing works.
+ const order=new Map(items.map((w,i)=>[w.id,i]));result.sort((a,b)=>(order.get(a.id)??items.length)-(order.get(b.id)??items.length));
+ return {items:result,targetId:destination.id,sourceRemoved:!left.length,locked:destination.automationLocked===true};
+}
