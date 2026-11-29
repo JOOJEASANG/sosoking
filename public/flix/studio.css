@@ -160,3 +160,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #memberLibrary,#workRating{border:1px solid #42444c;border-radius:10px;padding:12px;margin:12px 0}#memberLibrary button,#workRating button{margin:4px}#workRating h3,#memberLibrary h3{margin:0 0 8px}#ratingForm label{display:inline-flex;gap:8px;align-items:center}#ratingForm select{padding:8px;background:#191b22;color:inherit;border:1px solid #42444c;border-radius:6px}
 
 #advancedFilters{width:100%;margin-top:8px}#advancedFilters summary{cursor:pointer}.advanced-filters{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0}.advanced-filters label{display:flex;flex-direction:column;gap:5px;min-width:130px;flex:1}#reportForm{padding:12px;display:grid;gap:10px}#reportForm select{max-width:100%}
+
+/* Keep recommendation navigation and pause/resume on one row on phones. */
+@media(max-width:600px){#hero .hero-controls{display:flex;flex-wrap:nowrap;align-items:stretch;gap:clamp(3px,1.2vw,6px);width:100%}#hero .hero-controls button{box-sizing:border-box;min-width:0;min-height:44px;margin:0;padding:4px 0;flex:1 1 0;max-width:44px;white-space:nowrap;text-align:center}#hero .hero-controls .hero-pause{flex:0 0 auto;max-width:none;margin-left:auto;padding-inline:clamp(5px,1.5vw,10px);font-size:clamp(11px,3vw,13px);letter-spacing:-.35px;white-space:nowrap}}
