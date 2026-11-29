@@ -329,7 +329,7 @@ service cloud.firestore {
     && request.resource.data.keys().hasOnly(['uid','day','kind','videoId','status','createdAt'])
     && request.resource.data.keys().hasAll(['uid','day','kind','videoId','status','createdAt'])
     && request.resource.data.uid == request.auth.uid && request.resource.data.day == flixDay()
-    && request.resource.data.kind in ['suggestion','creator']
+    && request.resource.data.kind in ['suggestion','creator','report_missing','report_playback','report_metadata','report_wrong']
     && request.resource.data.videoId is string && request.resource.data.videoId.matches('^[A-Za-z0-9_-]{11}$')
     && request.resource.data.status == 'pending' && request.resource.data.createdAt == request.time;
    allow update: if flixAdmin()
@@ -460,6 +460,11 @@ service cloud.firestore {
     allow create: if validVote();
     allow update: if validVote() && request.time >= resource.data.updatedAt + duration.value(10,'s');
    }
+  }
+  // Automated catalog history: only the trusted worker writes, admins read on demand.
+  match /flixAutoHistory/{revision} {
+   allow get,list: if flixAdmin();
+   allow create,update,delete: if false;
   }
   // END FLIX ADMIN RULES
   // Former event/group data is retained in Firestore, not exposed by this redesigned app.
