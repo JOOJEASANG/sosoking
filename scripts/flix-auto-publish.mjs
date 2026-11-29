@@ -37,7 +37,8 @@ export function autoPublishWorks(items,candidates,settings={},now=Date.now()){
   if(!series&&!feature)continue;
   // Only explicitly trusted channels may publish unattended; others stay in review.
   if(!trusted.has(first.channelId))continue;
-  if(first.typeHint==='compilation'||compilationIdentity(first.title)){const matches=matchingCompilationWorks(next,first);if(matches.length===1){try{const proposed=validateCatalog(addCompilation(next,matches[0].id,first));if(new TextEncoder().encode(JSON.stringify(proposed)).length<=600000){next.splice(0,next.length,...proposed);used.add(first.videoId);linked.push({id:matches[0].id,videoId:first.videoId})}}catch{}continue;}if(matches.length>1)continue;}
+  if(first.typeHint==='compilation'||compilationIdentity(first.title)){const matches=matchingCompilationWorks(next,first);if(matches.length===1){try{const proposed=validateCatalog(addCompilation(next,matches[0].id,first));if(new TextEncoder().encode(JSON.stringify(proposed)).length<=600000){next.splice(0,next.length,...proposed);used.add(first.videoId);linked.push({id:matches[0].id,videoId:first.videoId})}}catch{}continue;}if(matches.length>1||next.some(w=>sameCreator(w,{creator:first.creator,sourceChannelId:first.channelId})&&workSeriesKeys(w).has(compilationIdentity(first.title)?.key)))continue;}
+  if(compilationIdentity(first.title)&&!compilationRange(first.title))continue;
   const title=String((feature&&compilationRange(first.title)?.title)||group.title||first.title).trim();
   if(!title||title.length>200||next.some(w=>sameCreator(w,{creator:first.creator,sourceChannelId:first.channelId})&&(workSeriesKeys(w).has(comparisonTitle(title))||comparisonTitle(w.tracking?.matchTitle||w.title)===comparisonTitle(title))))continue;
   const id='auto-'+first.videoId.toLowerCase().replace(/_/g,'-');
