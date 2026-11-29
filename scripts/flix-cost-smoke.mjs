@@ -84,7 +84,7 @@ await page.setViewportSize({width:900,height:500});
  await admin.locator('#quickRegister').click();await admin.waitForFunction(()=>document.querySelector('#workspace').inert);
  await admin.evaluate(()=>window.finishPublish());await admin.waitForFunction(()=>!document.querySelector('#workspace').inert);
  assert.match(await admin.locator('#curationStatus').textContent(),/공개 완료/);assert.ok(await admin.locator('#publishProgress').isHidden());
- assert.ok(await admin.evaluate(async()=>(await import('/admin/admin.js')).getOnlineCatalog().some(w=>w.title==='AI 드라마 잠금 검증작')));
+ assert.ok(await admin.evaluate(async()=>(await import('/admin/admin.js')).getOnlineCatalog().some(w=>w.title==='잠금 검증작')));
  await admin.close();
  console.log('Cost/reliability browser regressions passed: late response, fallback race, playback, desktop cinema, refresh, cross-tab publication, editor lock and unlock');
 }finally{await browser?.close();server.close()}
