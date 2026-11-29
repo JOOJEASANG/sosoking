@@ -1,4 +1,4 @@
-import {sourceEpisode,seriesKey,workSeriesKeys} from '../public/flix/curation-core.js';
+import {sourceEpisode,seriesKey,workSeriesKeys,sameCreator} from '../public/flix/curation-core.js';
 import {isFullEpisode} from './flix-discovery-policy.mjs';
 import {durationSeconds,validateCatalog} from './flix-catalog-validation.mjs';
 const H=3600000;
@@ -26,7 +26,7 @@ export function carePlan(items,id,metadata,found,{excluded=[],truncated=false}={
  validateCatalog(items);const w=items.find(x=>x.id===id);if(!w)return {items,added:0,review:[],reason:'not-eligible'};
  const info=inspectSeed(w,metadata);if(info.reason)return {items,added:0,review:[],reason:info.reason};
  const {seed,existing,keys}=info,used=new Set([...items.flatMap(x=>x.episodes.map(e=>e.videoId)),...excluded]),groups=new Map();
- for(const c of found){const x=careIdentity(c.title);if(!x||x.number<2||x.number>999||!keys.has(x.key)||c.channelId!==seed.channelId||c.creator!==seed.creator||c.verifiedPublic!==true||!isFullEpisode(c)||c.typeHint!=='review'||!c.publishedAt||used.has(c.videoId)||existing.has(x.number))continue;const rivals=items.filter(other=>other.id!==id&&other.creator===w.creator&&workSeriesKeys(other).has(x.key));if(rivals.length)continue;const g=groups.get(x.number)||new Map();g.set(c.videoId,{...c,episodeHint:x.number,workId:id,seriesMatchTitle:info.id.title});groups.set(x.number,g)}
+ for(const c of found){const x=careIdentity(c.title);if(!x||x.number<2||x.number>999||!keys.has(x.key)||c.channelId!==seed.channelId||c.creator!==seed.creator||c.verifiedPublic!==true||!isFullEpisode(c)||c.typeHint!=='review'||!c.publishedAt||used.has(c.videoId)||existing.has(x.number))continue;const rivals=items.filter(other=>other.id!==id&&sameCreator(other,{creator:w.creator,sourceChannelId:seed.channelId})&&workSeriesKeys(other).has(x.key));if(rivals.length)continue;const g=groups.get(x.number)||new Map();g.set(c.videoId,{...c,episodeHint:x.number,workId:id,seriesMatchTitle:info.id.title});groups.set(x.number,g)}
  const review=[...groups.values()].flatMap(g=>[...g.values()]);
  if(truncated)return {items,added:0,review,reason:'search-limit'};
  const combined=new Map(existing),accepted=[];
