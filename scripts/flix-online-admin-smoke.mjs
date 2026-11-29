@@ -121,7 +121,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  page.once('dialog',d=>d.accept());
  await page.locator('#quickRegister').click();
  await page.waitForFunction(()=>document.querySelector('#curationStatus').textContent.includes('공개 완료'));
- assert.equal(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(w=>w.title==='AI 드라마 즉시등록작').episodes.length}),2);
+ assert.equal(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(w=>w.title==='즉시등록작').episodes.length}),2);
  await page.setViewportSize({width:1280,height:800});
  assert.ok(await dock.isHidden());assert.ok(await page.locator('#studioNav [data-panel=backup]').isVisible());
  // Desktop keeps the same actions available for long episode lists.

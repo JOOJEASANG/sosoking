@@ -16,7 +16,7 @@ export function seriesLookupResult(seed,found,{excluded=[],truncated=false,rejec
  const blocked=new Set(excluded);
  if(!id||id.number!==1||!isFullEpisode(seed)||seed.verifiedPublic!==true||!seed.channelId||!seed.creator||!matchTitle||matchTitle.length>200||blocked.has(seed.videoId))throw Error('재생 가능한 본편 1화 링크를 입력하세요. 회차 번호와 제목이 명확해야 합니다.');
  const groups=new Map([[1,new Map([[seed.videoId,{...seed,episodeHint:1}]])]]);
- for(const c of found){const x=episodeIdentity(c.title);if(!x||x.series!==id.series||c.creator!==seed.creator||c.channelId!==seed.channelId||c.verifiedPublic!==true||!isFullEpisode(c)||c.typeHint!=='review'||blocked.has(c.videoId))continue;const g=groups.get(x.number)||new Map();g.set(c.videoId,{...c,episodeHint:x.number});groups.set(x.number,g)}
+ for(const c of found){const x=episodeIdentity(c.title);if(!x||x.series!==id.series||c.creator!==seed.creator||c.channelId!==seed.channelId||c.verifiedPublic!==true||c.aiEvidence===false||!isFullEpisode(c)||c.typeHint!=='review'||blocked.has(c.videoId))continue;const g=groups.get(x.number)||new Map();g.set(c.videoId,{...c,episodeHint:x.number});groups.set(x.number,g)}
  const items=[];let n=1;
  while(groups.get(n)?.size===1&&items.length<100){items.push([...groups.get(n).values()][0]);groups.delete(n++);}
  if(!items.length)throw Error('동일 작품의 1화 후보가 여러 개입니다. 개별 영상 등록으로 확인하세요.');

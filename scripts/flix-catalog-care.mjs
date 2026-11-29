@@ -13,20 +13,20 @@ export const careIdentity=sourceEpisode;
 export function inspectSeed(w,metadata){
  if(!careEligible(w))return {reason:'not-eligible'};
  const seed=metadata.get(w.episodes[0].videoId);
- if(!seed)return {reason:'first-video-unavailable'};
+ if(!seed)return {reason:'first-video-unavailable'};if(seed.nonOriginal===true||seed.aiEvidence===false)return {reason:'content-review'};
  const id=careIdentity(seed.title);
  if(!id&&w.status==='완결'&&!/(?:\bEP(?:ISODE)?\.?\s*\d|\d+\s*화|\bS\d+E\d+)/i.test(seed.title))return {reason:'standalone'};
  if(!id||id.title.length>200||id.number!==1||!seed.channelId||w.sourceChannelId&&w.sourceChannelId!==seed.channelId||seed.creator!==w.creator||!isFullEpisode(seed))return {reason:'seed-not-unambiguous'};
  if(w.status==='완결'&&[w.title,...w.episodes.map(e=>metadata.get(e.videoId)?.title)].some(explicitlyFinal))return {reason:'explicit-finale'};
  const keys=new Set([id.key,...(w.seriesAliases||[]).map(seriesKey)]);const existing=new Map();let last=0;
- for(const e of w.episodes){const c=metadata.get(e.videoId),x=careIdentity(c?.title);if(!c||!isFullEpisode(c)||c.channelId!==seed.channelId||c.creator!==seed.creator||!keys.has(x?.key)||x.number<=last)return {reason:'registered-series-mismatch'};last=x.number;existing.set(x.number,e)}
+ for(const e of w.episodes){const c=metadata.get(e.videoId),x=careIdentity(c?.title);if(!c||c.nonOriginal===true||!isFullEpisode(c)||c.channelId!==seed.channelId||c.creator!==seed.creator||!keys.has(x?.key)||x.number<=last)return {reason:'registered-series-mismatch'};last=x.number;existing.set(x.number,e)}
  return {seed,id,existing,keys};
 }
 export function carePlan(items,id,metadata,found,{excluded=[],truncated=false}={}){
  validateCatalog(items);const w=items.find(x=>x.id===id);if(!w)return {items,added:0,review:[],reason:'not-eligible'};
  const info=inspectSeed(w,metadata);if(info.reason)return {items,added:0,review:[],reason:info.reason};
  const {seed,existing,keys}=info,used=new Set([...items.flatMap(x=>x.episodes.map(e=>e.videoId)),...excluded]),groups=new Map();
- for(const c of found){const x=careIdentity(c.title);if(!x||x.number<2||x.number>999||!keys.has(x.key)||c.channelId!==seed.channelId||c.creator!==seed.creator||c.verifiedPublic!==true||!isFullEpisode(c)||c.typeHint!=='review'||!c.publishedAt||used.has(c.videoId)||existing.has(x.number))continue;const rivals=items.filter(other=>other.id!==id&&sameCreator(other,{creator:w.creator,sourceChannelId:seed.channelId})&&workSeriesKeys(other).has(x.key));if(rivals.length)continue;const g=groups.get(x.number)||new Map();g.set(c.videoId,{...c,episodeHint:x.number,workId:id,seriesMatchTitle:info.id.title});groups.set(x.number,g)}
+ for(const c of found){const x=careIdentity(c.title);if(!x||x.number<2||x.number>999||!keys.has(x.key)||c.channelId!==seed.channelId||c.creator!==seed.creator||c.verifiedPublic!==true||c.aiEvidence===false||!isFullEpisode(c)||c.typeHint!=='review'||!c.publishedAt||used.has(c.videoId)||existing.has(x.number))continue;const rivals=items.filter(other=>other.id!==id&&sameCreator(other,{creator:w.creator,sourceChannelId:seed.channelId})&&workSeriesKeys(other).has(x.key));if(rivals.length)continue;const g=groups.get(x.number)||new Map();g.set(c.videoId,{...c,episodeHint:x.number,workId:id,seriesMatchTitle:info.id.title});groups.set(x.number,g)}
  const review=[...groups.values()].flatMap(g=>[...g.values()]);
  if(truncated)return {items,added:0,review,reason:'search-limit'};
  const combined=new Map(existing),accepted=[];
