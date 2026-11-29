@@ -92,7 +92,7 @@ connectQuickPublish(async keys=>{
   const [snap,report,settings]=await Promise.all([tx.get(ref),tx.get(reportRef),tx.get(curationRef)]);
   const d=snap.data(),r=report.data();if(r?.policyVersion!==POLICY_VERSION)throw Error('새 기준으로 다시 수집해주세요.');
   const items=snap.exists()?JSON.parse(d.json):fallback;
-  const known=new Set(items.flatMap(w=>w.episodes.map(e=>e.videoId)));
+  const known=new Set(items.flatMap(w=>[...w.episodes,...(w.compilations||[])].map(e=>e.videoId)));
   const groups=currentReviewGroups(JSON.parse(r.review||'[]').filter(c=>!known.has(c.videoId)),settings.data());
   const selected=keys.map(k=>groups.find(g=>g.key===k.key&&JSON.stringify(g.items.map(c=>c.videoId))===JSON.stringify(k.ids)));if(selected.some(g=>!g)||!selected.length)throw Error('후보가 변경되었거나 자동 등록되었습니다. 최신 목록을 확인하세요.');
   const plan=quickReviewPlan(items,selected,settings.data());const json=JSON.stringify(validateCatalog(plan.items));

@@ -159,3 +159,5 @@ section[data-studio-panel],#editor,#episodes,#linkResults,#candidates,.candidate
 @media(max-width:600px) and (max-height:440px){.studio-authenticated #studioMobileDock:not([hidden]){bottom:0}.studio-authenticated #workspace,.studio-authenticated #workspace[data-dock=true]{padding-bottom:12px}}
 
 .candidate-guide{margin:12px 0 18px;padding-top:0;border-top:0}.candidate-guide summary{font-size:14px;color:#d5c4cb}
+
+.registration-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;align-items:end;margin:12px 0}.registration-actions label{grid-column:1/-1}.registration-actions button{min-height:44px}#advancedWorkSettings,#compilationEditor,#advancedOperations{margin:14px 0;padding:10px;border:1px solid #ffffff22;border-radius:10px}.compilation-edit-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #ffffff15}.compilation-edit-row span{flex:1;min-width:150px;overflow-wrap:anywhere}
