@@ -41,8 +41,8 @@ await page.getByRole('button',{name:'홈',exact:true}).click();await page.getByR
      await audit(width+'x'+height+' '+name);
      if(width<=1000)await verifyBottom();
    }
-   await page.getByRole('button',{name:'홈',exact:true}).click();
-   await page.getByRole('button',{name:/서초동 24시 바로 시청/}).click();
+   // Use a stable card for the viewport matrix; the hero rotates independently.
+   await page.getByRole('button',{name:'작품',exact:true}).click();await page.locator('#listing .work[data-work="seocho-24"]').first().click();
    await page.waitForFunction(()=>!!window.mockPlayer);
    if(width>=1280||width<height){assert.equal(await page.locator('#full').textContent(),'극장 모드');assert.ok(await page.evaluate(()=>!document.fullscreenElement&&!document.querySelector('#cinema').classList.contains('cinema-fallback')));}
    await page.evaluate(async()=>{if(document.fullscreenElement)await document.exitFullscreen()});
