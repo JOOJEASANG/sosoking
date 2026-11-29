@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 let ready=false,panels=new Map(),active='overview',draftState={editing:false,draft:false};
-const titles={overview:'대시보드',works:'작품 및 회차',links:'영상 등록',review:'수집 후보 검토',intake:'작품 제보',ops:'운영 비용',backup:'데이터 관리'};
+const titles={overview:'대시보드',works:'작품 및 회차',links:'영상 관리',review:'수집 후보 검토',intake:'작품 제보',ops:'운영 비용',backup:'데이터 관리'};
 const mobile=matchMedia('(max-width:600px)');
 const icons={overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',works:'M4 5h16v14H4z M4 9h16 M9 5v4 M15 5v4',links:'M12 5v14 M5 12h14',review:'M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5',more:'M4 12h1 M11 12h1 M18 12h1'};
 function icon(name){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width',name==='more'?'3':'1.8');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',icons[name]);svg.append(path);return svg}
@@ -11,7 +11,7 @@ export function showStudio(name){if(!ready||!titles[name])return;active=name;$('
 function goPanel(name){showStudio(name);window.scrollTo({top:0,behavior:'instant'});$('studioTitle').focus({preventScroll:true})}
 function initMobile(){
  const nav=$('studioNav');const secondary=document.createElement('div');secondary.id='studioMoreMenu';secondary.className='studio-more-menu';secondary.setAttribute('role','group');secondary.setAttribute('aria-label','추가 관리 메뉴');
- for(const name of ['overview','works','links','review']){const b=nav.querySelector('[data-panel="'+name+'"]'),full=document.createElement('span'),compact=document.createElement('span');full.className='nav-full-label';full.textContent=b.textContent;compact.className='nav-compact-label';compact.textContent={overview:'대시보드',works:'작품 관리',links:'영상 등록',review:'후보 검토'}[name];b.setAttribute('aria-label',b.textContent);b.replaceChildren(icon(name),full,compact)}
+ for(const name of ['overview','works','links','review']){const b=nav.querySelector('[data-panel="'+name+'"]'),full=document.createElement('span'),compact=document.createElement('span');full.className='nav-full-label';full.textContent=b.textContent;compact.className='nav-compact-label';compact.textContent={overview:'대시보드',works:'작품 관리',links:'영상 관리',review:'후보 검토'}[name];b.setAttribute('aria-label',b.textContent);b.replaceChildren(icon(name),full,compact)}
  for(const name of ['intake','ops','backup'])secondary.append(nav.querySelector('[data-panel="'+name+'"]'));
  const more=makeButton('studioMore','더보기');more.prepend(icon('more'));more.setAttribute('aria-controls',secondary.id);more.setAttribute('aria-expanded','false');nav.append(more,secondary);setMore(false);
  more.onclick=()=>setMore(nav.dataset.moreOpen!=='true');

@@ -1,5 +1,5 @@
 import {chromium} from 'playwright';import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';
-const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost');const p=path.join('dist-public',u.pathname==='/'?'index.html':u.pathname.endsWith('/')?u.pathname+'index.html':u.pathname);try{res.setHeader('Content-Type',p.endsWith('.js')?'text/javascript':p.endsWith('.json')?'application/json':p.endsWith('.css')?'text/css':p.endsWith('.webp')?'image/webp':'text/html');res.end(fs.readFileSync(p))}catch{res.statusCode=404;res.end()}});await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;try{browser=await chromium.launch();const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port+'/admin/');await page.locator('#authMessage').filter({hasText:'Firebase 연결 준비'}).waitFor();assert.ok(await page.locator('#workspace').isHidden());for(const id of ['autoHistoryLoad','autoHistoryStatus','autoHistoryList','automationLocked','careOverview','careIssues','careEvents','trackEnabled','trackAuto','workHidden','manualLookup','trackReport','healthReport','viewerDashboard','statLive','statWatching','statsRefresh','studioNav','studioTitle','candidateRefresh','candidateKind','candidateSort','featured','featuredFixed','intakeAdmin','intakeReload','opsAdmin','searchBudget','trackSuggestions','healthList','healthRefresh','workSearch','editState','studioDraft','cloudStatus'])assert.equal(await page.locator('#'+id).count(),1);assert.ok(await page.locator('#loginButton').isDisabled());assert.equal(errors.length,0,errors.join('; '));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.ok(await page.locator('#authPanel').evaluate(el=>el.getBoundingClientRect().width<=innerWidth));console.log('Online admin fails closed without configuration; mobile login UI passed');
+const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost');const p=path.join('dist-public',u.pathname==='/'?'index.html':u.pathname.endsWith('/')?u.pathname+'index.html':u.pathname);try{res.setHeader('Content-Type',p.endsWith('.js')?'text/javascript':p.endsWith('.json')?'application/json':p.endsWith('.css')?'text/css':p.endsWith('.webp')?'image/webp':'text/html');res.end(fs.readFileSync(p))}catch{res.statusCode=404;res.end()}});await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;try{browser=await chromium.launch();const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port+'/admin/');await page.locator('#authMessage').filter({hasText:'Firebase 연결 준비'}).waitFor();assert.ok(await page.locator('#workspace').isHidden());for(const id of ['creatorVideoManager','creatorVideoList','creatorEpisodeDrop','creatorApply','contentReview','seriesAliases','seriesPlaylist','reclassPanel','reclassApply','autoHistoryLoad','autoHistoryStatus','autoHistoryList','automationLocked','careOverview','careIssues','careEvents','trackEnabled','trackAuto','workHidden','manualLookup','trackReport','healthReport','viewerDashboard','statLive','statWatching','statsRefresh','studioNav','studioTitle','candidateRefresh','candidateKind','candidateSort','featured','featuredFixed','intakeAdmin','intakeReload','opsAdmin','searchBudget','trackSuggestions','healthList','healthRefresh','workSearch','editState','studioDraft','cloudStatus'])assert.equal(await page.locator('#'+id).count(),1);assert.ok(await page.locator('#loginButton').isDisabled());assert.equal(errors.length,0,errors.join('; '));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.ok(await page.locator('#authPanel').evaluate(el=>el.getBoundingClientRect().width<=innerWidth));console.log('Online admin fails closed without configuration; mobile login UI passed');
  // Exercise the real studio panel switcher using a DOM-only fixture after the
  // fail-closed assertion above. This does not authenticate or contact Firebase.
  await page.evaluate(()=>{
@@ -121,8 +121,34 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  page.once('dialog',d=>d.accept());
  await page.locator('#quickRegister').click();
  await page.waitForFunction(()=>document.querySelector('#curationStatus').textContent.includes('공개 완료'));
- assert.equal(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(w=>w.title==='AI 드라마 즉시등록작').episodes.length}),2);
+ assert.equal(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(w=>w.title==='즉시등록작').episodes.length}),2);
  await page.setViewportSize({width:1280,height:800});
+ await page.locator('#studioNav [data-panel=links]').click();
+ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const channel='UC'+'c'.repeat(22),items=[2,1].map(n=>({title:'AI 드라마 강철주먹 '+n+'화',creator:'테스트 제작자',channelId:channel,videoId:'ccccccc000'+n,duration:'PT8M',publishedAt:'2026-11-20',source:'https://youtu.be/ccccccc000'+n,aiEvidence:true,verifiedPublic:true,autoKind:'드라마',typeHint:'review'}));items.push({...items[0],videoId:'ccccccc0003',title:'일반 드라마 줄거리 요약',nonOriginal:true,aiEvidence:false});a.setOnlineLookupResult({verified:true,items,rejected:[],channels:[channel],playlists:[]})});
+ assert.equal(await page.locator('#creatorVideoList article').count(),2);
+ await page.locator('#creatorVideoList article').first().dragTo(page.locator('#creatorEpisodeDrop'));
+ assert.equal(await page.locator('#creatorEpisodeDrop article').count(),1);
+ await page.locator('#creatorVideoList article').nth(1).getByRole('button',{name:'+ 회차 추가',exact:true}).click();
+ await page.locator('#creatorSortEpisodes').click();
+ assert.match(await page.locator('#creatorEpisodeDrop article').first().textContent(),/강철주먹 1화/);
+ await page.locator('#creatorConfirm').check();
+ await page.locator('#creatorApply').click();
+ assert.equal(await page.locator('#editor [name=title]').inputValue(),'강철주먹');
+ assert.equal(await page.locator('#episodes article').count(),2);
+ assert.ok(await page.locator('#trackAuto').isChecked());
+ await page.locator('#mobileSave').click();
+ await page.waitForFunction(()=>document.querySelector('#mobileDraftState').textContent==='공개 반영 대기');
+ const created=await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(w=>w.id==='yt-ccccccc0001')});
+ assert.ok(created,'newly saved creator work must exist by its unique ID');
+ assert.equal(created.title,'강철주먹');
+ assert.deepEqual(created.episodes.map(e=>[e.number,e.videoId]),[[1,'ccccccc0001'],[2,'ccccccc0002']]);
+ const creatorBoardExistingWork=await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(w=>w.id==='steel-fist')});
+ const creatorBoardBaselineWork=await page.evaluate(async()=>{const items=await(await fetch('/catalog.json')).json();return items.find(w=>w.id==='steel-fist')});
+ assert.deepEqual(creatorBoardExistingWork,creatorBoardBaselineWork,'same-title existing work must remain unchanged');
+ // Finish the independent creator-board fixture before the existing clean desktop test.
+ await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.markCatalogPublished()});
+ await page.locator('#studioNav [data-panel=links]').click();
+ await dock.waitFor({state:'hidden'});
  assert.ok(await dock.isHidden());assert.ok(await page.locator('#studioNav [data-panel=backup]').isVisible());
  // Desktop keeps the same actions available for long episode lists.
  await page.locator('#studioNav [data-panel=works]').click();

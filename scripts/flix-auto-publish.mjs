@@ -1,6 +1,6 @@
 import {validateCatalog,durationSeconds,validId} from './flix-catalog-validation.mjs';
-import {classifyCandidate} from './flix-discovery-policy.mjs';
-import {groupCandidates,batchEligible,cleanCuration,candidateEpisodes,metadataFields,comparisonTitle,compilationRange} from '../public/flix/curation-core.js';
+import {classifyCandidate,originalEvidence} from './flix-discovery-policy.mjs';
+import {groupCandidates,batchEligible,cleanCuration,candidateEpisodes,metadataFields,comparisonTitle,compilationRange,workSeriesKeys,sameCreator} from '../public/flix/curation-core.js';
 import {normalizeTitle} from './flix-track-series.mjs';
 
 export const AUTO_WORK_LIMIT=5;
@@ -20,7 +20,7 @@ export function autoSignals(v){
  const ai=/(?:\bAI\b|인공지능|생성형\s*AI)\s*(?:로\s*(?:제작|만든)|(?:영상\s*)?(?:드라마|영화|애니메이션|애니|사극|시리즈|animation|film|movie|drama))/i.test(text)||/(?:드라마|영화|애니메이션|영상)\s*(?:를|을)?\s*(?:AI|인공지능)로\s*(?:제작|만든)/i.test(text);
  const kind=/애니메이션|\bAI\s*animation\b|\bAI\s*애니\b/i.test(text)?'애니메이션':/드라마|사극|\bAI\s*drama\b/i.test(text)?'드라마':/영화|\bAI\s*(?:film|movie)\b/i.test(text)?'영화':'';
  const language=String(s.defaultAudioLanguage||s.defaultLanguage||'').toLowerCase();
- return {aiEvidence:ai,autoKind:kind,koreanEvidence:language?(/^ko(?:[-_]|$)/.test(language)):/[가-힣]{2}/.test(title),adultLabel:hasAdultLabel(title)||hasAdultLabel((s.tags||[]).join(' '))};
+ return {...originalEvidence(v),autoKind:kind,koreanEvidence:language?(/^ko(?:[-_]|$)/.test(language)):/[가-힣]{2}/.test(title),adultLabel:hasAdultLabel(title)||hasAdultLabel((s.tags||[]).join(' '))};
 }
 function fresh(c,now){const checked=Date.parse(c.checkedAt),published=Date.parse(c.publishedAt);return c.verifiedPublic===true&&c.aiEvidence===true&&c.koreanEvidence===true&&['드라마','영화','애니메이션'].includes(c.autoKind)&&!c.adultLabel&&!hasAdultLabel(c.title)&&validId(c.videoId)&&/^UC[A-Za-z0-9_-]{22}$/.test(c.channelId||'')&&!!c.creator?.trim()&&Number.isFinite(checked)&&checked<=now+60000&&now-checked<=3600000&&Number.isFinite(published)&&published<=now+60000&&!!classifyCandidate(c)}
 function genreFor(title,type){return /사극|역사/.test(title)?'사극':/로맨스|멜로/.test(title)?'로맨스':/판타지/.test(title)?'판타지':/스릴러|추리/.test(title)?'스릴러':/코미디|개그/.test(title)?'코미디':type==='애니메이션'?'애니메이션':'기타'}
@@ -37,7 +37,7 @@ export function autoPublishWorks(items,candidates,settings={},now=Date.now()){
   if(!series&&!feature)continue;
   if(series&&rows.length<2&&!trusted.has(first.channelId))continue;
   const title=String((feature&&compilationRange(first.title)?.title)||group.title||first.title).trim();
-  if(!title||title.length>200||next.some(w=>w.creator===first.creator&&comparisonTitle(w.tracking?.matchTitle||w.title)===comparisonTitle(title)))continue;
+  if(!title||title.length>200||next.some(w=>sameCreator(w,{creator:first.creator,sourceChannelId:first.channelId})&&(workSeriesKeys(w).has(comparisonTitle(title))||comparisonTitle(w.tracking?.matchTitle||w.title)===comparisonTitle(title))))continue;
   const id='auto-'+first.videoId.toLowerCase().replace(/_/g,'-');
   if(ids.has(id))continue;
   const work={id,title,...metadataFields(first),creator:first.creator,genre:genreFor(title,first.autoKind),type:first.autoKind,status:series?'연재 중':'완결',language:'한국어',description:'제작자가 공개한 AI 영상입니다. 작품 정보는 원본 영상에서 확인할 수 있습니다.',addedAt:new Date(now).toISOString().slice(0,10),tracking:{enabled:series,autoPublish:series,matchTitle:series?title:''},episodes:rows.flatMap((c,i)=>candidateEpisodes(c,i+1))};
