@@ -35,7 +35,8 @@ export function autoPublishWorks(items,candidates,settings={},now=Date.now()){
   const first=rows[0],series=batchEligible(group,1)&&rows.every(c=>classifyCandidate(c)==='series')&&first.autoKind!=='영화';
   const feature=rows.length===1&&((classifyCandidate(first)==='popular'&&['영화','애니메이션'].includes(first.autoKind)&&/본편|장편|완결|full\s*(?:film|movie)|feature\s*film/i.test(first.title))||classifyCandidate(first)==='series-compilation');
   if(!series&&!feature)continue;
-  if(series&&rows.length<2&&!trusted.has(first.channelId))continue;
+  // Only explicitly trusted channels may publish unattended; others stay in review.
+  if(!trusted.has(first.channelId))continue;
   const title=String((feature&&compilationRange(first.title)?.title)||group.title||first.title).trim();
   if(!title||title.length>200||next.some(w=>sameCreator(w,{creator:first.creator,sourceChannelId:first.channelId})&&(workSeriesKeys(w).has(comparisonTitle(title))||comparisonTitle(w.tracking?.matchTitle||w.title)===comparisonTitle(title))))continue;
   const id='auto-'+first.videoId.toLowerCase().replace(/_/g,'-');
