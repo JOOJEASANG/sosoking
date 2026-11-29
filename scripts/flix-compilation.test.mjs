@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {compilationIdentity,matchingCompilationWorks,addCompilation,originalIds} from '../public/flix/curation-core.js';
+import {compilationIdentity,matchingCompilationWorks,addCompilation,originalIds,reorganizeWorks} from '../public/flix/curation-core.js';
 import {validateCatalog} from './flix-catalog-validation.mjs';
 import {validateCatalog as localValidate} from './flix-catalog-review.mjs';
 import {autoPublishWorks,hideAgeRestricted} from './flix-auto-publish.mjs';
@@ -14,3 +14,5 @@ test('explicit full and partial ranges and channel matching',()=>{assert.deepEqu
 test('trusted automatic and reviewed alternatives preserve ID, episodes and original metrics',()=>{const r=autoPublishWorks([work],[c],{trusted:[channel]},now);assert.equal(r.published.length,0);assert.equal(r.linked.length,1);assert.deepEqual(r.items[0].episodes,work.episodes);assert.equal(r.items[0].id,work.id);assert.equal(r.items[0].compilations[0].videoId,c.videoId);assert.equal(autoPublishWorks(r.items,[c],{trusted:[channel]},now).linked.length,0);assert.equal(autoPublishWorks([work],[c],{},now).linked.length,0);assert.equal(quickReviewPlan([work],[{items:[c]}],{},now).items[0].compilations.length,1);assert.equal(youtubeSnapshot(r.items,new Map([[c.videoId,c]]),now).rows[0][1],5000);assert.deepEqual(removedVideoIds(r.items,[work]),[c.videoId]);});
 test('duplicate originals rejected by both catalog validators and age restriction hides only compilation',()=>{const items=addCompilation([work],work.id,c);for(const validate of [validateCatalog,localValidate]){assert.doesNotThrow(()=>validate(items));assert.throws(()=>validate([{...items[0],compilations:[{...items[0].compilations[0],videoId:work.episodes[0].videoId}]}]),/compilation/)}const hidden=hideAgeRestricted(items,[{available:false,reason:'연령 제한',videoId:c.videoId}]).items;assert.equal(hidden[0].hidden,undefined);assert.equal(hidden[0].compilations[0].hidden,true);assert.deepEqual(hidden[0].episodes,work.episodes);assert.equal(originalIds(hidden[0]).length,3);});
 test('ambiguous or missing channel identity stays in review',()=>{const legacy={...work};delete legacy.sourceChannelId;assert.equal(autoPublishWorks([legacy],[c],{trusted:[channel]},now).published.length,0);assert.throws(()=>addCompilation([work],work.id,{...c,channelId:'UC'+'b'.repeat(22)},{manual:true}));assert.equal(autoPublishWorks([{...work,automationLocked:true}],[c],{trusted:[channel]},now).linked.length,0);});
+
+test('moving episodes cannot silently drop attached compilation',()=>{const items=addCompilation([work],work.id,c);assert.throws(()=>reorganizeWorks(items,{sourceId:work.id,numbers:[1],newTitle:'새 작품',newId:'split-new'}),/몰아보기/);});

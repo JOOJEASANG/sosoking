@@ -56,6 +56,7 @@ export function reorganizeWorks(items,{sourceId,targetId,numbers,newTitle,newId}
  if(!source||source.hidden||targetId&&(!target||target.hidden||target.id===source.id||!sameCreator(source,target)))throw Error('같은 제작자의 공개 작품만 이동할 수 있습니다.');
  const chosen=new Set(numbers);if(!chosen.size||[...chosen].some(n=>!Number.isInteger(n)||!source.episodes.some(e=>e.number===n)))throw Error('이동할 회차를 선택하세요.');
  const moving=source.episodes.filter(e=>chosen.has(e.number)),left=source.episodes.filter(e=>!chosen.has(e.number));
+ if(compilationItems(source).length)throw Error('몰아보기 연결을 검토한 뒤 작품 분리·통합을 진행하세요. 기존 통합 영상은 자동 이동하지 않습니다.');
  // Do not move a subset of a compilation: the original must stay within one work.
  if(moving.some(e=>left.some(x=>x.videoId===e.videoId)))throw Error('같은 통합본 영상의 구간은 모두 함께 이동해야 합니다.');
  if(!target&&(!left.length||!String(newTitle||'').trim()||String(newTitle).trim().length>200||!newId||next.some(w=>w.id===newId)))throw Error('새 작품명과 분리할 일부 회차를 선택하세요.');
