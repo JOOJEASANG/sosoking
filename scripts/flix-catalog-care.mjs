@@ -1,26 +1,15 @@
-import {sourceEpisode} from '../public/flix/curation-core.js';
+import {sourceEpisode,seriesKey,workSeriesKeys} from '../public/flix/curation-core.js';
 import {isFullEpisode} from './flix-discovery-policy.mjs';
 import {durationSeconds,validateCatalog} from './flix-catalog-validation.mjs';
 const H=3600000;
 const finalPattern=/(?:[\[(]\s*(?:완결|최종화|최종회|마지막\s*회)\s*[\])]|(?:^|\s)(?:완결|최종화|최종회|마지막\s*회)\s*$)/i;
 export function explicitlyFinal(title){return finalPattern.test(String(title||'').trim())}
 export function careEligible(w){return !w.hidden&&w.automationLocked!==true&&w.type!=='영화'&&w.episodes.length>0&&new Set(w.episodes.map(e=>e.videoId)).size===w.episodes.length&&!w.episodes.some(e=>e.start>0||e.end)}
-export function careSignature(items){return items.filter(careEligible).map(w=>[w.id,w.status,w.tracking,w.episodes.map(e=>e.videoId)])}
+export function careSignature(items){return items.filter(careEligible).map(w=>[w.id,w.status,w.tracking,w.seriesAliases||[],w.episodes.map(e=>e.videoId)])}
 export function careSchedule(items,records,now=Date.now(),limit=7,force=false){
  return items.filter(careEligible).map(w=>({w,last:records[w.id]?.at||0,interval:w.status==='연재 중'&&w.tracking?.enabled?6*H:24*H})).filter(x=>force||now-x.last>=x.interval).sort((a,b)=>a.last-b.last||a.w.episodes.length-b.w.episodes.length||a.w.id.localeCompare(b.w.id)).slice(0,limit).map(x=>x.w);
 }
-export function careIdentity(title){
- const t=String(title||'').normalize('NFKC').trim();
- if(/몰아보기|통합본|모아보기|전편|전\s*회차|예고|쇼츠|shorts|trailer|teaser|recap|하이라이트|메이킹|비하인드/i.test(t))return null;
- const clean=t.replace(finalPattern,'').trim();
- // The original grouping is safest; an explicit separator after the episode number may introduce a subtitle.
- const m=clean.match(/^(.*?)\s*(?:\bEP(?:ISODE)?\.?\s*(\d{1,3})|(?:제\s*)?(\d{1,3})\s*화)(?=\s*[:|·–—-]\s*|\s*$)(?:\s*[:|·–—-]\s*.*)?$/i);
- if(m&&m[1].trim()&&!/\bS\d{1,2}\s*$/i.test(m[1])&&[...clean.matchAll(/(?:\bEP(?:ISODE)?\.?\s*\d{1,3}|\d{1,3}\s*화(?![가-힣\d]))/gi)].length===1){
-  const common=m[1].replace(/[\s|:·._-]+$/g,'').trim(),key=common.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'');
-  if((key.length>=3||/^[가-힣]{2}$/.test(key))&&!/^(?:ai드라마|ai영화|ai애니메이션|드라마|영화|애니메이션|시즌\d+)$/i.test(key))return {number:Number(m[2]||m[3]),key,title:common};
- }
- const id=sourceEpisode(clean);return id&&(id.key.length>=3||/^[가-힣]{2}$/.test(id.key))&&!/^(?:ai드라마|ai영화|ai애니메이션|드라마|영화|애니메이션|시즌\d+)$/i.test(id.key)?id:null;
-}
+export const careIdentity=sourceEpisode;
 export function inspectSeed(w,metadata){
  if(!careEligible(w))return {reason:'not-eligible'};
  const seed=metadata.get(w.episodes[0].videoId);
@@ -29,15 +18,15 @@ export function inspectSeed(w,metadata){
  if(!id&&w.status==='완결'&&!/(?:\bEP(?:ISODE)?\.?\s*\d|\d+\s*화|\bS\d+E\d+)/i.test(seed.title))return {reason:'standalone'};
  if(!id||id.title.length>200||id.number!==1||!seed.channelId||seed.creator!==w.creator||!isFullEpisode(seed))return {reason:'seed-not-unambiguous'};
  if(w.status==='완결'&&[w.title,...w.episodes.map(e=>metadata.get(e.videoId)?.title)].some(explicitlyFinal))return {reason:'explicit-finale'};
- const existing=new Map();let last=0;
- for(const e of w.episodes){const c=metadata.get(e.videoId),x=careIdentity(c?.title);if(!c||!isFullEpisode(c)||c.channelId!==seed.channelId||c.creator!==seed.creator||x?.key!==id.key||x.number<=last)return {reason:'registered-series-mismatch'};last=x.number;existing.set(x.number,e)}
- return {seed,id,existing};
+ const keys=new Set([id.key,...(w.seriesAliases||[]).map(seriesKey)]);const existing=new Map();let last=0;
+ for(const e of w.episodes){const c=metadata.get(e.videoId),x=careIdentity(c?.title);if(!c||!isFullEpisode(c)||c.channelId!==seed.channelId||c.creator!==seed.creator||!keys.has(x?.key)||x.number<=last)return {reason:'registered-series-mismatch'};last=x.number;existing.set(x.number,e)}
+ return {seed,id,existing,keys};
 }
 export function carePlan(items,id,metadata,found,{excluded=[],truncated=false}={}){
  validateCatalog(items);const w=items.find(x=>x.id===id);if(!w)return {items,added:0,review:[],reason:'not-eligible'};
  const info=inspectSeed(w,metadata);if(info.reason)return {items,added:0,review:[],reason:info.reason};
- const {seed,existing}=info,used=new Set([...items.flatMap(x=>x.episodes.map(e=>e.videoId)),...excluded]),groups=new Map();
- for(const c of found){const x=careIdentity(c.title);if(!x||x.number<2||x.number>999||x.key!==info.id.key||c.channelId!==seed.channelId||c.creator!==seed.creator||c.verifiedPublic!==true||!isFullEpisode(c)||c.typeHint!=='review'||!c.publishedAt||used.has(c.videoId)||existing.has(x.number))continue;const g=groups.get(x.number)||new Map();g.set(c.videoId,{...c,episodeHint:x.number,workId:id});groups.set(x.number,g)}
+ const {seed,existing,keys}=info,used=new Set([...items.flatMap(x=>x.episodes.map(e=>e.videoId)),...excluded]),groups=new Map();
+ for(const c of found){const x=careIdentity(c.title);if(!x||x.number<2||x.number>999||!keys.has(x.key)||c.channelId!==seed.channelId||c.creator!==seed.creator||c.verifiedPublic!==true||!isFullEpisode(c)||c.typeHint!=='review'||!c.publishedAt||used.has(c.videoId)||existing.has(x.number))continue;const rivals=items.filter(other=>other.id!==id&&other.creator===w.creator&&workSeriesKeys(other).has(x.key));if(rivals.length)continue;const g=groups.get(x.number)||new Map();g.set(c.videoId,{...c,episodeHint:x.number,workId:id,seriesMatchTitle:info.id.title});groups.set(x.number,g)}
  const review=[...groups.values()].flatMap(g=>[...g.values()]);
  if(truncated)return {items,added:0,review,reason:'search-limit'};
  const combined=new Map(existing),accepted=[];
