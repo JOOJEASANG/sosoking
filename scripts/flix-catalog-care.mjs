@@ -17,9 +17,9 @@ export function careIdentity(title){
  const m=clean.match(/^(.*?)\s*(?:\bEP(?:ISODE)?\.?\s*(\d{1,3})|(?:제\s*)?(\d{1,3})\s*화)(?=\s*[:|·–—-]\s*|\s*$)(?:\s*[:|·–—-]\s*.*)?$/i);
  if(m&&m[1].trim()&&!/\bS\d{1,2}\s*$/i.test(m[1])&&[...clean.matchAll(/(?:\bEP(?:ISODE)?\.?\s*\d{1,3}|\d{1,3}\s*화(?![가-힣\d]))/gi)].length===1){
   const common=m[1].replace(/[\s|:·._-]+$/g,'').trim(),key=common.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'');
-  if(key.length>=3&&!/^(?:ai드라마|ai영화|ai애니메이션|드라마|영화|애니메이션|시즌\d+)$/i.test(key))return {number:Number(m[2]||m[3]),key,title:common};
+  if((key.length>=3||/^[가-힣]{2}$/.test(key))&&!/^(?:ai드라마|ai영화|ai애니메이션|드라마|영화|애니메이션|시즌\d+)$/i.test(key))return {number:Number(m[2]||m[3]),key,title:common};
  }
- const id=sourceEpisode(clean);return id&&id.key.length>=3&&!/^(?:ai드라마|ai영화|ai애니메이션|드라마|영화|애니메이션|시즌\d+)$/i.test(id.key)?id:null;
+ const id=sourceEpisode(clean);return id&&(id.key.length>=3||/^[가-힣]{2}$/.test(id.key))&&!/^(?:ai드라마|ai영화|ai애니메이션|드라마|영화|애니메이션|시즌\d+)$/i.test(id.key)?id:null;
 }
 export function inspectSeed(w,metadata){
  if(!careEligible(w))return {reason:'not-eligible'};
