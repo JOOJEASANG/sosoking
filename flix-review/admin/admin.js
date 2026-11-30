@@ -87,7 +87,7 @@ $('query').oninput=$('candidateKind').onchange=$('candidateSort').onchange=()=>{
 let lookupData=null,registeredLookupIds=new Set();
 export function setRegisteredLookupIds(ids){registeredLookupIds=new Set(ids)}
 function channelRegistered(id){return registeredLookupIds.has(id)||catalog.some(w=>originalIds(w).includes(id))}
-function lookupNote(x){return (x.skippedRegistered?' · 등록·승인 대기 제외 '+x.skippedRegistered+'개':'')+(x.cached?' · 최근 조회 결과':'') +lookupNote(x)}
+function lookupNote(x){return (x.skippedRegistered?' · 등록·승인 대기 제외 '+x.skippedRegistered+'개':'')+(x.cached?' · 최근 조회 결과':'')+(x.lookupWarning?' · '+x.lookupWarning:'')}
 let creatorStage=[],creatorCompilations=[],creatorLookup=false,creatorDrag=null,preferredCreatorTarget='';
 const seriesLookup=$('seriesLookup');if(seriesLookup)seriesLookup.onclick=()=>runLookup(true);
 
