@@ -242,6 +242,46 @@ service cloud.firestore {
    allow get,list: if flixAdmin();
    allow create,update,delete: if false;
   }
+  // BEGIN FLIX CREATOR STUDIO
+  function studioText(v,n) { return v is string && v.size() <= n; }
+  function studioContent(d) {
+   return studioText(d.name,80) && d.name.size() > 0
+    && studioText(d.bio,1500) && studioText(d.tools,400)
+    && studioText(d.noteTitle,100) && studioText(d.note,3000)
+    && studioText(d.news,1000) && studioText(d.channel,250)
+    && (d.channel == '' || d.channel.matches('^https://(www[.])?youtube[.]com/(@[A-Za-z0-9_.-]+|channel/UC[A-Za-z0-9_-]{22})$'))
+    && studioText(d.video,11) && (d.video == '' || d.video.matches('^[A-Za-z0-9_-]{11}$'));
+  }
+  match /flixCreatorDrafts/{uid} {
+   allow get: if flixAdmin() || (flixMember() && request.auth.uid == uid);
+   allow list: if flixAdmin() && request.query.limit <= 30;
+   allow create,update: if flixMember() && request.auth.uid == uid
+    && request.resource.data.keys().hasOnly(['name','bio','tools','noteTitle','note','news','channel','video','updatedAt'])
+    && studioContent(request.resource.data) && request.resource.data.updatedAt == request.time
+    && (resource == null || request.time >= resource.data.updatedAt + duration.value(30,'s'));
+   allow delete: if false;
+  }
+  match /flixCreatorReviews/{uid} {
+   allow get: if flixAdmin() || (flixMember() && request.auth.uid == uid);
+   allow list,delete: if false;
+   allow create,update: if flixAdmin()
+    && request.resource.data.keys().hasOnly(['publicId','approved','reviewedAt','sourceUpdatedAt'])
+    && request.resource.data.publicId is string
+    && request.resource.data.publicId.matches('^[a-f0-9-]{36}$')
+    && request.resource.data.approved is bool
+    && request.resource.data.reviewedAt == request.time
+    && request.resource.data.sourceUpdatedAt is timestamp;
+  }
+  match /flixCreatorPublic/{id} {
+   allow get: if true;
+   allow list: if request.query.limit <= 30;
+   allow create,update: if flixAdmin() && id.matches('^[a-f0-9-]{36}$')
+    && request.resource.data.keys().hasOnly(['name','bio','tools','noteTitle','note','news','channel','video','catalogName','updatedAt'])
+    && studioContent(request.resource.data) && studioText(request.resource.data.catalogName,120)
+    && request.resource.data.updatedAt == request.time;
+   allow delete: if flixAdmin();
+  }
+  // END FLIX CREATOR STUDIO
   // END FLIX ADMIN RULES
   // Former event/group data is retained in Firestore, not exposed by this redesigned app.
   // Reinstatement requires the archived code and a deliberate rules migration.
