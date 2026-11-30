@@ -5,10 +5,13 @@ import {lookupLinks} from './flix-link-lookup.mjs';
 import {validateCatalog} from './flix-catalog-validation.mjs';
 import {auditCatalog} from './flix-catalog-cleanup-policy.mjs';
 import {hideAgeRestricted} from './flix-auto-publish.mjs';
+import {resetCatalogOnce} from './flix-editorial-reset.mjs';
 const key=process.env.YOUTUBE_API_KEY;
-if(!key){console.log('Existing catalog cleanup skipped: YouTube API key unavailable');process.exit(0)}
 initializeApp({credential:applicationDefault(),projectId:'sosoking-481e6'});
 const db=getFirestore(),ref=db.doc('flixPublic/catalog'),marker=db.doc('flixSeedImports/2026-11-26-long-form-cleanup-v1');
+const reset=await resetCatalogOnce(db,JSON.parse(await fs.readFile('public/flix/catalog.json','utf8')),()=>FieldValue.serverTimestamp());
+console.log('Editorial catalog reset:',JSON.stringify(reset));
+if(!key){console.log('Existing catalog cleanup skipped: YouTube API key unavailable');process.exit(0)}
 const [snap,mark]=await Promise.all([ref.get(),marker.get()]);
 const d=snap.data(),items=validateCatalog(d?JSON.parse(d.json):JSON.parse(await fs.readFile('public/flix/catalog.json','utf8')));
 const ids=[...new Set(items.filter(w=>!w.hidden).flatMap(w=>w.episodes.map(e=>e.videoId)))],metadata=new Map(),health=[];
