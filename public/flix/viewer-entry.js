@@ -1,1 +1,41 @@
-const KEY='sosoking.flix.policyConsent',VERSION='2026-11-30-v1',dialog=document.getElementById('viewerConsent'),accept=document.getElementById('viewerConsentAccept'),status=document.getElementById('viewerConsentStatus');let agreed=false;try{agreed=localStorage.getItem(KEY)===VERSION}catch{}let started=false;async function start(){if(started)return;started=true;try{await Promise.all([import('/flix.js?v=legal43'),import('/member-profile.js?v=member36')]);if(dialog.open)dialog.close()}catch{status.textContent='서비스를 시작하지 못했습니다. 새로고침 후 다시 시도하세요.';accept.disabled=false;started=false;if(!dialog.open)dialog.showModal()}}accept.onclick=()=>{try{localStorage.setItem(KEY,VERSION)}catch{}accept.disabled=true;status.textContent='서비스 연결 중…';void start()};dialog.addEventListener('cancel',e=>e.preventDefault());if(agreed)void start();else dialog.showModal();
+const KEY='sosoking.flix.policyConsent',VERSION='2026-11-30-v1';
+const dialog=document.getElementById('viewerConsent');
+const accept=document.getElementById('viewerConsentAccept');
+const status=document.getElementById('viewerConsentStatus');
+let agreed=false;
+try{agreed=localStorage.getItem(KEY)===VERSION}catch{}
+let started=false;
+
+async function start(){
+ if(started)return;
+ started=true;
+ try{
+  await import('/flix.js?v=legal43');
+ }catch{
+  status.textContent='서비스를 시작하지 못했습니다. 새로고침 후 다시 시도하세요.';
+  // Failed module imports can be retained for this document. A user-requested
+  // reload starts a new document and allows a failed module to be fetched again.
+  accept.textContent='새로고침 후 다시 시도';
+  accept.disabled=false;
+  accept.onclick=()=>location.reload();
+  if(!dialog.open)dialog.showModal();
+  return;
+ }
+ if(dialog.open)dialog.close();
+ // Optional member UI must never prevent guest playback from starting.
+ void import('/member-profile.js?v=member36').catch(()=>{
+  const account=document.getElementById('memberAccount');
+  document.getElementById('memberLabel').textContent='로그인 다시 연결';
+  account.setAttribute('aria-label','새로고침하여 로그인 다시 연결');
+  account.title='로그인을 다시 연결하려면 새로고침하세요. 영상은 계속 시청할 수 있습니다.';
+  account.onclick=()=>location.reload();
+ });
+}
+accept.onclick=()=>{
+ try{localStorage.setItem(KEY,VERSION)}catch{}
+ accept.disabled=true;
+ status.textContent='서비스 연결 중…';
+ void start();
+};
+dialog.addEventListener('cancel',event=>event.preventDefault());
+if(agreed)void start();else dialog.showModal();

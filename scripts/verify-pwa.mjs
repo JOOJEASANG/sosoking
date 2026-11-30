@@ -1,24 +1,37 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+
 const root=path.resolve('dist-public');
-const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanifest'),'utf8'));
+const read=file=>fs.readFileSync(path.join(root,file),'utf8');
+const manifest=JSON.parse(read('manifest.webmanifest'));
 assert.equal(manifest.id,'/');
 assert.equal(manifest.start_url,'/');
 assert.equal(manifest.scope,'/');
 assert.equal(manifest.display,'standalone');
-assert.ok(manifest.name.includes('소소킹'));
-for(const [file,size] of [['favicon-32.png',32],['icons/sosoking-180.png',180],['icons/sosoking-192.png',192],['icons/sosoking-512.png',512],['icons/sosoking-maskable-512.png',512]]){
- const binary=fs.readFileSync(path.join(root,file));
- assert.equal(binary.subarray(0,8).toString('hex'),'89504e470d0a1a0a',file);
- assert.equal(binary.readUInt32BE(16),size,file);
- assert.equal(binary.readUInt32BE(20),size,file);
+assert.equal(manifest.name,'소소킹 AI영상 플레이어');
+assert.equal(manifest.lang,'ko');
+assert.ok(manifest.icons.some(icon=>icon.sizes==='192x192'&&icon.purpose==='any'));
+assert.ok(manifest.icons.some(icon=>icon.sizes==='512x512'&&icon.purpose==='any'));
+assert.ok(manifest.icons.some(icon=>icon.sizes==='512x512'&&icon.purpose==='maskable'));
+for(const icon of [...manifest.icons,{src:'/icons/ai-brand-32.png',sizes:'32x32'},{src:'/icons/ai-brand-180.png',sizes:'180x180'}]){
+ const url=new URL(icon.src,'https://sosoking.co.kr');
+ assert.equal(url.origin,'https://sosoking.co.kr');
+ const binary=fs.readFileSync(path.join(root,url.pathname));
+ const [width,height]=icon.sizes.split('x').map(Number);
+ assert.equal(binary.subarray(0,8).toString('hex'),'89504e470d0a1a0a',icon.src);
+ assert.equal(binary.readUInt32BE(16),width,icon.src);
+ assert.equal(binary.readUInt32BE(20),height,icon.src);
 }
-const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-for(const required of ['src="/js/life.js"','rel="manifest"','apple-touch-icon','data-install-app','class="portal-links"','class="home-search"']){
- assert.ok(html.includes(required),required);
-}
-const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
-assert.match(sw,/request\.method\s*!==\s*'GET'/);
-assert.match(sw,/staticPaths.has\(url.pathname\)/);
-const diary=fs.readFileSync(path.join(root,'daily.html'),'utf8'); assert.ok(diary.includes('id="dailyGrid"')); console.log('Life Tools PWA passed');
+const html=read('index.html');
+assert.match(html,/<link\b[^>]*rel="manifest"[^>]*href="\/manifest\.webmanifest(?:\?[^\"]*)?"/);
+assert.match(html,/<link\b[^>]*rel="apple-touch-icon"[^>]*href="\/icons\/ai-brand-180\.png"/);
+assert.match(html,/<script\b[^>]*src="\/viewer-entry\.js(?:\?[^\"]*)?"/);
+assert.match(read('register-sw.js'),/serviceWorker\.register\('\/sw\.js'\)/);
+// The current app deliberately drops legacy caches rather than serving stale
+// offline catalogs or authentication responses through a fetch handler.
+assert.match(read('sw.js'),/caches\.delete/);
+assert.doesNotMatch(read('sw.js'),/addEventListener\(['"]fetch['"]/);
+for(const retired of ['daily.html','community.html','event.html','js/life.js'])assert.ok(!fs.existsSync(path.join(root,retired)),retired);
+assert.equal(read('admin/validation.js'),fs.readFileSync('scripts/flix-catalog-validation.mjs','utf8'),'Published editor must use the public catalog validator');
+console.log('AI video PWA and release asset verification passed');

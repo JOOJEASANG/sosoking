@@ -9,10 +9,11 @@
   "scripts": {
     "dev": "npm run build && node scripts/serve.mjs",
     "test": "node scripts/test-unit.mjs",
-    "check": "npm test && npm run build",
+    "check": "npm test && npm run build && npm run verify:release",
     "build": "node scripts/build.mjs",
-    "test:browser": "node scripts/flix-smoke.mjs && node scripts/flix-admin-smoke.mjs && node scripts/flix-online-admin-smoke.mjs && node scripts/flix-social-smoke.mjs && node scripts/flix-member-smoke.mjs && node scripts/flix-cost-smoke.mjs",
-    "test:rules": "npx --yes firebase-tools@15.24.0 emulators:exec --project demo-sosoking --only firestore 'node --test scripts/flix-admin-rules.test.mjs'"
+    "test:browser": "node scripts/flix-smoke.mjs && node scripts/flix-admin-smoke.mjs && node scripts/flix-online-admin-smoke.mjs && node scripts/flix-social-smoke.mjs && node scripts/flix-member-smoke.mjs && node scripts/flix-cost-smoke.mjs && node scripts/flix-startup-smoke.mjs",
+    "test:rules": "npx --yes firebase-tools@15.24.0 emulators:exec --project demo-sosoking --only firestore 'node --test scripts/flix-admin-rules.test.mjs'",
+    "verify:release": "node scripts/verify-pwa.mjs && node scripts/verify-seo.mjs --built"
   },
   "dependencies": {
     "firebase": "11.10.0"
