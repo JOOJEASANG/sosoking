@@ -18,7 +18,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  });
  for(const width of [320,360,390,412,768,900,1024,1440]){
    await page.setViewportSize({width,height:844});
-   for(const panel of ['overview','works','links','review','intake','ops','backup']){
+   for(const panel of ['overview','works','links','intake','ops','backup']){
      const internal=['links','review'].includes(panel);
      if(internal){await page.locator('#studioNav [data-panel=works]').click();}
      const tab=page.locator(internal?'#studioWorkTabs [data-work-panel="'+panel+'"]':'#studioNav button[data-panel="'+panel+'"]');
@@ -37,7 +37,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    assert.equal(columns,width<=900?1:2);
  }
 
- assert.equal(await page.locator('#studioNav > button').count(),3);assert.equal(await page.locator('#studioWorkTabs button').count(),3);
+ assert.equal(await page.locator('#studioNav > button').count(),3);assert.equal(await page.locator('#studioWorkTabs button').count(),2);
  // Mobile menu, edit dock and collapsible episode editor. Load the real
  // editor with a local catalog fixture: draft state must come from actual
  // input/change events, not a synthetic status that a blur can overwrite.
@@ -58,7 +58,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  const originalTitle=await page.locator('#editor [name=title]').inputValue();
  await page.locator('#editor [name=title]').fill(originalTitle+' 모바일 편집');
  assert.match(await page.locator('#mobileDraftState').textContent(),/미저장/);
- await page.locator('#studioWorkTabs [data-work-panel=review]').click();
+ await page.locator('#studioWorkTabs [data-work-panel=links]').click();
  assert.ok(await dock.isVisible());
  assert.equal(await page.locator('#mobileSave').textContent(),'편집으로 이동');
  assert.ok(await page.locator('#mobilePublish').isDisabled());
@@ -116,18 +116,12 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.locator('#mobileSave').click();
  await page.waitForFunction(()=>document.querySelector('#mobileDraftState').textContent==='공개 반영 대기');
 
- // Instant review UI uses real plan with mocked publication callback; never writes production.
- await page.evaluate(async()=>{const admin=await import('/admin/admin.js'),{quickReviewPlan,currentReviewGroups}=await import('/admin/quick-review.js');admin.markCatalogPublished();const cs=[1,2].map(n=>({title:'AI 드라마 즉시등록작 '+n+'화',creator:'테스트 채널',channelId:'UC'+'a'.repeat(22),videoId:'bbbbbbb000'+n,checkedAt:new Date().toISOString(),publishedAt:'2026-11-20',duration:'PT8M',verifiedPublic:true,autoKind:'드라마',typeHint:'review',discoveryKind:'series'}));admin.setOnlineCandidates(cs);admin.connectQuickPublish(async selections=>{const groups=currentReviewGroups(cs).filter(g=>selections.some(x=>x.key===g.key));const r=quickReviewPlan(admin.getOnlineCatalog(),groups);admin.acceptQuickCatalog(r.items);return r.published})});
- await page.locator('#studioWorkTabs [data-work-panel=review]').click();
- await page.locator('#quickAll').click();
- assert.match(await page.locator('#quickCount').textContent(),/1개 작품 선택/);
- page.once('dialog',d=>d.accept());
- await page.locator('#quickRegister').click();
- await page.waitForFunction(()=>document.querySelector('#curationStatus').textContent.includes('공개 완료'));
- assert.equal(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(w=>w.title==='즉시등록작').episodes.length}),2);
+ await page.evaluate(async()=>{(await import('/admin/admin.js')).markCatalogPublished()});
  await page.setViewportSize({width:1280,height:800});
  await page.locator('#studioWorkTabs [data-work-panel=links]').click();
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');const channel='UC'+'c'.repeat(22),items=[2,1].map(n=>({title:'AI 드라마 강철주먹 '+n+'화',creator:'테스트 제작자',channelId:channel,videoId:'ccccccc000'+n,duration:'PT8M',publishedAt:'2026-11-20',source:'https://youtu.be/ccccccc000'+n,aiEvidence:true,verifiedPublic:true,autoKind:'드라마',typeHint:'review'}));items.push({...items[0],videoId:'ccccccc0003',title:'일반 드라마 줄거리 요약',nonOriginal:true,aiEvidence:false});a.setOnlineLookupResult({verified:true,items,rejected:[],channels:[channel],playlists:[]})});
+ assert.equal(await page.locator('#creatorVideoList article').count(),3);
+ await page.locator('#creatorOnlyAI').check();
  assert.equal(await page.locator('#creatorVideoList article').count(),2);
  await page.locator('#creatorVideoList article').first().dragTo(page.locator('#creatorEpisodeDrop'));
  assert.equal(await page.locator('#creatorEpisodeDrop article').count(),1);
@@ -138,7 +132,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.locator('#creatorApply').click();
  assert.equal(await page.locator('#editor [name=title]').inputValue(),'강철주먹');
  assert.equal(await page.locator('#episodes article').count(),2);
- assert.ok(await page.locator('#trackAuto').isChecked());
+ assert.ok(!(await page.locator('#trackAuto').isChecked()));
  await page.locator('#mobileSave').click();
  await page.waitForFunction(()=>document.querySelector('#mobileDraftState').textContent==='공개 반영 대기');
  const created=await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(w=>w.id==='yt-ccccccc0001')});
@@ -184,13 +178,6 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
 
  // Exclude non-registerable candidates and delete registered works via mocked writes.
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.setOnlineCatalog(await(await fetch('/catalog.json')).json());a.connectCuration(async(kind,ids,add)=>{window.moderationExcluded=ids;return {excluded:add?ids:[],held:[],trusted:[]}});a.setOnlineCandidates([{title:'일반 영상 테스트',creator:'테스트 채널',videoId:'ccccccc0001',duration:'PT8M',discoveryKind:'popular'}]);a.connectWorkDelete(async ids=>{window.deletedWorks=ids;const old=a.getOnlineCatalog();a.acceptQuickCatalog(old.filter(w=>!ids.includes(w.id)));return {count:ids.length,removed:1}})});
- await page.locator('#studioNav [data-panel=works]').click();await page.locator('#studioWorkTabs [data-work-panel=review]').click();
- await page.locator('#excludeAll').click();
- page.once('dialog',d=>d.accept());
- await page.locator('#excludeSelected').click();
- await page.waitForFunction(()=>document.querySelector('#curationStatus').textContent.includes('수집 제외 완료'));
- assert.deepEqual(await page.evaluate(()=>window.moderationExcluded),['ccccccc0001']);
- assert.equal(await page.locator('#candidates .candidate-group').count(),0);
  await page.locator('#studioNav [data-panel=works]').click();
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.selectWorkForEditing(a.getOnlineCatalog()[0].id)});
  const checkId=await page.locator('#works').inputValue();
