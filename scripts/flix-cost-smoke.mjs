@@ -110,19 +110,12 @@ await page.setViewportSize({width:900,height:500});
  await admin.evaluate(async items=>{
   document.body.classList.add('studio-authenticated');document.querySelector('#workspace').hidden=false;
   const a=await import('/admin/admin.js');a.setOnlineCatalog(items);a.selectWorkForEditing(items[0].id);
-  const cs=[1,2].map(n=>({title:'AI 드라마 잠금 검증작 '+n+'화',creator:'테스트 채널',channelId:'UC'+'a'.repeat(22),videoId:'bbbbbbb000'+n,checkedAt:new Date().toISOString(),publishedAt:'2026-11-20',duration:'PT8M',verifiedPublic:true,autoKind:'드라마',typeHint:'review',discoveryKind:'series'}));
-  a.setOnlineCandidates(cs);a.connectQuickPublish(async selections=>{await new Promise((resolve,reject)=>{window.finishPublish=resolve;window.failPublish=()=>reject(Error('연결 실패'))});const q=await import('/admin/quick-review.js'),plan=q.quickReviewPlan(a.getOnlineCatalog(),q.currentReviewGroups(cs).filter(g=>selections.some(x=>x.key===g.key)));a.acceptQuickCatalog(plan.items);return plan.published});
  },items);
- await admin.locator('#studioNav [data-panel=works]').click();await admin.locator('#studioWorkTabs [data-work-panel=review]').click();await admin.locator('#quickAll').click();await admin.locator('#quickRegister').click();
- await admin.waitForFunction(()=>document.querySelector('#workspace').inert);
- assert.ok(await admin.locator('#publishProgress').isVisible());
- await assert.rejects(admin.locator('#studioNav [data-panel=works]').click({timeout:300}),/Timeout/);
- await admin.evaluate(()=>window.failPublish());await admin.waitForFunction(()=>!document.querySelector('#workspace').inert);
- assert.match(await admin.locator('#curationStatus').textContent(),/연결 실패/);
- await admin.locator('#quickRegister').click();await admin.waitForFunction(()=>document.querySelector('#workspace').inert);
- await admin.evaluate(()=>window.finishPublish());await admin.waitForFunction(()=>!document.querySelector('#workspace').inert);
- assert.match(await admin.locator('#curationStatus').textContent(),/공개 완료/);assert.ok(await admin.locator('#publishProgress').isHidden());
- assert.ok(await admin.evaluate(async()=>(await import('/admin/admin.js')).getOnlineCatalog().some(w=>w.title==='잠금 검증작')));
+ await admin.locator('#studioNav [data-panel=works]').click();
+ assert.equal(await admin.locator('#studioWorkTabs [data-work-panel=review]').count(),0);
+ assert.ok(await admin.locator('section[data-studio-panel=review]').isHidden());
+ await admin.locator('#studioWorkTabs [data-work-panel=links]').click();
+ assert.ok(await admin.locator('#lookup').isVisible());
  await admin.close();
  console.log('Cost/reliability browser regressions passed: late response, fallback race, playback, desktop cinema, refresh, cross-tab publication, editor lock and unlock');
 }finally{await browser?.close();server.close()}
