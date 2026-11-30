@@ -14,3 +14,5 @@ test('quick review baseline can upgrade without permitting unrelated changes',()
 test('retire unused legacy paths only from the exact archived live baseline',()=>{const archived=fs.readFileSync('docs/archive/firestore-before-retirement-20261129.rules','utf8');assert.equal(checkRules(p,archived),'apply');assert.throws(()=>checkRules(p,archived+'\n// unrelated change'),/differ/)});
 
 test('rights rules upgrade only the exact previous baseline',()=>{const old=fs.readFileSync('docs/archive/firestore-before-rights-20261130.rules','utf8');assert.equal(checkRules(p,old),'apply');assert.throws(()=>checkRules(p,old+'\n// unrelated'),/differ/)});
+
+test('creator outreach upgrades exact previous rules only',()=>{const old=fs.readFileSync('docs/archive/firestore-before-creator-outreach-20261201.rules','utf8');assert.equal(checkRules(p,old),'apply');assert.throws(()=>checkRules(p,old+'\n// unrelated'),/differ/)});
