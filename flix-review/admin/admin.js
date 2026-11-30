@@ -149,3 +149,7 @@ export function setOnlineHealth(items){if(!Array.isArray(items))return;health=it
 
 $('expandEpisodes').onclick=()=>{$('episodes').querySelectorAll('details').forEach(d=>d.open=true)};
 $('collapseEpisodes').onclick=()=>{$('episodes').querySelectorAll('details').forEach(d=>d.open=false)};
+
+// Saved private approval draft: preserve other local changes and the loaded channel list.
+export function approvalDraftChannel(work){return work.sourceChannelId||lookupData?.items.find(c=>work.episodes.some(e=>e.videoId===c.videoId))?.channelId||''}
+export function restoreStagedWork(id){const old=getPublishedCatalog().find(w=>w.id===id);catalog=old?catalog.map(w=>w.id===id?old:w):catalog.filter(w=>w.id!==id);load(old?.id||null);if(lookupData)renderCreatorBoard(true)}
