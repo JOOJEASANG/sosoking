@@ -36,7 +36,7 @@ connectOnlineLookup(async text=>{
  const series=text.startsWith('series:'),refs=parseYouTubeLinks(series?text.slice(7):text);
  if(series&&(refs.length!==1||refs[0].type!=='video'))throw Error('1화 영상 링크 한 개만 입력하세요.');
  stopLookupTimer();lookupMode='direct';lookupRequestId=null;
- if(!series){const result=await tryDirectLookup(text,{config:browserLookupConfig});if(!sameUser(uid,token))throw Error('로그인 상태 변경');if(result)return result;}
+ if(!series){$('lookupStatus').textContent='유튜브 공식 API로 직접 조회 중…';const result=await tryDirectLookup(text,{config:browserLookupConfig});if(!sameUser(uid,token))throw Error('로그인 상태 변경');if(result)return result;}
  const ref=doc(db,'flixAutomation','lookup'),id=crypto.randomUUID();lookupMode='queued';lookupRequestId=id;
  try{
   const previous=await runTransaction(db,async tx=>{
@@ -46,7 +46,7 @@ connectOnlineLookup(async text=>{
    tx.set(ref,{owner:uid,id,links:text.trim(),status:'pending',requestedAt:serverTimestamp()});return null;
   });
   if(!sameUser(uid,token))throw Error('로그인 상태 변경');
-  if(previous){lookupRequestId=previous.id;showLookupResult(lastLookupSnapshot?.id===previous.id?lastLookupSnapshot:previous);}
+  if(previous){lookupRequestId=previous.id;showLookupResult(lastLookupSnapshot?.id===previous.id?lastLookupSnapshot:previous);}else if(lookupMode==='queued'&&lastLookupSnapshot?.id!==id){$('lookupStatus').textContent='직접 조회 불가 · 서버 예약 조회 접수 완료 (10분 주기, 지연 가능)';}
   // A server snapshot may have already delivered a terminal result.
   return null;
  }catch(e){lookupMode='direct';lookupRequestId=null;if(e.code==='permission-denied')throw Error('조회 요청 제한 또는 관리자 권한 오류입니다. 기존 요청이 있는지 확인하고 다시 시도하세요.');throw e;}
