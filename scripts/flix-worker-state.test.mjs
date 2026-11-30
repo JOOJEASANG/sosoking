@@ -53,7 +53,8 @@ test('missing API key is a failed execution, then idle retries avoid heavy reads
  assert.equal(retry.exitCode,0);assert.equal(retry.reads.includes('flixAutomation/report'),false);
 });
 test('API error yields partial failure and a bounded retry instead of a green run',async()=>{
- const r=await runWorker({'flixPublic/catalog':{json:'[]',revision:1}},{YOUTUBE_API_KEY:'test-only'});
+ const works=JSON.parse(await fs.readFile(new URL('../public/flix/catalog.json',import.meta.url),'utf8')).slice(0,1);
+ const r=await runWorker({'flixPublic/catalog':{json:JSON.stringify(works),revision:1}},{YOUTUBE_API_KEY:'test-only'});
  assert.equal(r.exitCode,1);assert.equal(r.rows.get('flixAutomation/report').state,'partial');
  assert.ok(r.rows.get('flixAutomation/scanState').retryAfter.toMillis()>Date.now());
 });
@@ -106,3 +107,5 @@ test('a current lookup with a YouTube API failure still fails the worker',async(
  assert.match(r.rows.get('flixAutomation/lookup').error,/API 오류 503/);
  assert.equal(r.exitCode,1);
 });
+
+test('empty catalog performs no automatic discovery',async()=>{const r=await runWorker({'flixPublic/catalog':{json:'[]',revision:1}},{YOUTUBE_API_KEY:'test-only'},async()=>{throw Error('No discovery API calls expected')});assert.equal(r.exitCode,0);assert.equal(r.rows.get('flixAutomation/report').candidateCount,0);assert.equal(r.rows.get('flixAutomation/report').general,'[]')});
