@@ -97,7 +97,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
 
  // Use a mocked worker result, but real admin draft creation and validation.
  await page.locator('#studioWorkTabs [data-work-panel=links]').click();
- assert.ok(await page.locator('#seriesLookup').isVisible());
+ assert.ok(await page.locator('#lookupHandle').isVisible());assert.ok(await page.locator('#seriesLookup').isHidden());assert.ok(await page.locator('#creatorVideoManager').isHidden());assert.ok(await page.locator('#standardRegistration').isHidden());await page.locator('#advancedLookup summary').click();assert.ok(await page.locator('#seriesLookup').isVisible());
  await page.evaluate(async()=>{const admin=await import('/admin/admin.js');admin.connectOnlineLookup(async input=>{window.lookupRequest=input;return null});document.querySelector('#links').value='https://youtu.be/aaaaaaa0001'});
  await page.locator('#seriesLookup').click();
  assert.equal(await page.evaluate(()=>window.lookupRequest),'series:https://youtu.be/aaaaaaa0001');
