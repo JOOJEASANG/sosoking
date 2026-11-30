@@ -1,6 +1,6 @@
 import {explicitChapters,authorSynopsis,sourceEpisode} from '../public/flix/curation-core.js';
 import {durationSeconds} from './flix-catalog-validation.mjs';
-export const POLICY_VERSION='auto-review-v16';
+export const POLICY_VERSION='auto-review-v17';
 // Exclude recaps and third-party clips, not a creator's ordinary synopsis.
 export function nonOriginalTitle(value){const t=String(value||'').normalize('NFKC');return /(?:몰아보는\s*(?:드라마|영화)|드라마\s*한\s*편\s*정리|영화\s*한\s*편\s*정리|(?:영화|드라마)\s*(?:다이제스트|압축본)|(?:movie|film|drama)\s*recap)/i.test(t)||/(?:줄거리|스토리|내용|결말)\s*(?:요약|정리|해석|설명|리뷰)|(?:영화|드라마|애니메이션)\s*(?:리뷰|요약|해설|해석|소개|추천|줄거리)|결말\s*포함|결말까지|명장면\s*(?:모음|편집)|요약본|리뷰\s*(?:영상|채널)|(?:^|[\s[(])(?:리뷰|요약|해설|recap|review|explained|summary)(?=$|[\s)\]:|])/i.test(t)||/(?:KBS|MBC|SBS|JTBC|tvN|ENA|넷플릭스|Netflix)\s*(?:드라마|방송|다시보기|클립)|(?:방송사|방송)\s*(?:드라마|다시보기|클립)/i.test(t)}
 export function originalEvidence(v){const s=v.snippet||{},title=String(s.title||''),desc=String(s.description||'').slice(0,2500),tags=Array.isArray(s.tags)?s.tags:[];const signal=/(?:\bAI\b|인공지능|생성형\s*AI)\s*(?:로\s*(?:제작|만든)|(?:영상\s*)?(?:드라마|영화|애니메이션|애니|사극|시리즈|animation|film|movie|drama))|(?:드라마|영화|애니메이션|영상)\s*(?:를|을)?\s*(?:AI|인공지능)로\s*(?:제작|만든)|(?:AI[- ]generated|AI[- ]created)\s*(?:film|movie|drama|animation)/i;
