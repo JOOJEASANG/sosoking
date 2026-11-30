@@ -194,7 +194,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.locator('#confirmFinal').click();
  assert.equal(await page.locator('#editor [name=status]').inputValue(),'완결');
  assert.ok(await page.locator('#finalConfirmed').isChecked());
- await page.locator('#editor button[type=submit]').click();
+ await page.locator('#mobileSave').click();
  assert.ok(await page.evaluate(async(id)=>{const w=(await import('/admin/admin.js')).getOnlineCatalog().find(w=>w.id===id);return w.finalEpisode===w.episodes.length},checkId));
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.setOnlineCatalog(await(await fetch('/catalog.json')).json());a.selectWorkForEditing(a.getOnlineCatalog()[0].id)});
  await page.locator('#catalogReviewPanel summary').click();

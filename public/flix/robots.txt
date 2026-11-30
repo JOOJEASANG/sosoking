@@ -1,5 +1,5 @@
 User-agent: *
 Allow: /
-Sitemap: https://sosoking-481e6.web.app/sitemap.xml
+Sitemap: https://sosoking.co.kr/sitemap.xml
 
 Disallow: /admin/
