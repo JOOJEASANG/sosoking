@@ -32,6 +32,8 @@ async function runWorker(initial={},env={},fetchImpl=async()=>({ok:false,status:
   const module=await import(new URL(match[2],import.meta.url));
   for(const name of match[1].split(',').map(x=>x.trim()))args[name]=module[name];
  }
+ const lookup=args.lookupLinks;
+ args.lookupLinks=(input,options)=>lookup(input,{...options,fetcher:fetchImpl});
  const body=source.replace(/import\s+[^;]+;/g,'');
  await new (Object.getPrototypeOf(async function(){}).constructor)(...Object.keys(args),body)(...Object.values(args));
  return {reads,writes,rows,exitCode:process.exitCode,logs,projections};
@@ -63,4 +65,44 @@ test('pending admin lookup retains request fields and reports a missing key rath
  assert.equal(r.exitCode,1);const result=r.rows.get('flixAutomation/lookup');
  assert.equal(result.id,lookup.id);assert.equal(result.status,'error');assert.match(result.error,/YOUTUBE_API_KEY/);
  assert.deepEqual(r.projections,[{path:'flixAutomation/lookup',fieldMask:['status','owner','id','requestedAt','links']}]);
+});
+
+test('expired admin lookup finishes with a retry notice without failing an otherwise healthy worker',async()=>{
+ const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0};
+ const lookup={owner:'admin',id:'expired-lookup',status:'pending',links:'abcdefghijk',requestedAt:stamp(now-7200000)};
+ const r=await runWorker({'flixAutomation/scanState':state,'flixAutomation/lookup':lookup,'admins/admin':{enabled:true}}, {}, async()=>{throw Error('Expired requests must not call YouTube')});
+ const result=r.rows.get('flixAutomation/lookup');
+ assert.equal(result.id,lookup.id);assert.equal(result.status,'error');assert.match(result.error,/조회 요청 만료/);
+ assert.ok(result.finishedAt);assert.equal(r.exitCode,0);
+ assert.deepEqual(r.writes,['flixAutomation/lookup']);
+ assert.ok(r.reads.includes('flixAutomation/scanState'));
+});
+
+test('expired refresh finishes with a retry notice and still checks the regular scan schedule',async()=>{
+ const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0};
+ const refresh={owner:'admin',id:'expired-refresh',status:'pending',requestedAt:stamp(now-7200000)};
+ const r=await runWorker({'flixAutomation/scanState':state,'flixAutomation/refresh':refresh,'admins/admin':{enabled:true}}, {}, async()=>{throw Error('An idle scan must not call YouTube')});
+ const result=r.rows.get('flixAutomation/refresh');
+ assert.equal(result.id,refresh.id);assert.equal(result.status,'error');assert.match(result.error,/재수집 요청 만료/);
+ assert.ok(result.finishedAt);assert.equal(r.exitCode,0);
+ assert.deepEqual(r.writes,['flixAutomation/refresh']);
+ assert.ok(r.reads.includes('flixAutomation/scanState'));
+ assert.ok(r.reads.includes('flixAutomation/catalogSignal'));
+});
+
+test('expired refresh does not hide a genuine scheduled scan failure',async()=>{
+ const refresh={owner:'admin',id:'expired-refresh',status:'pending',requestedAt:stamp(Date.now()-7200000)};
+ const r=await runWorker({'flixAutomation/refresh':refresh,'admins/admin':{enabled:true},'flixPublic/catalog':{json:'[]',revision:1}});
+ assert.equal(r.rows.get('flixAutomation/refresh').status,'error');
+ assert.equal(r.rows.get('flixAutomation/report')?.state,'api-key-missing');
+ assert.equal(r.exitCode,1);
+});
+
+test('a current lookup with a YouTube API failure still fails the worker',async()=>{
+ const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0};
+ const lookup={owner:'admin',id:'current-lookup',status:'pending',links:'abcdefghijk',requestedAt:stamp(now)};
+ const r=await runWorker({'flixAutomation/scanState':state,'flixAutomation/lookup':lookup,'admins/admin':{enabled:true}}, {YOUTUBE_API_KEY:'test-only'});
+ assert.equal(r.rows.get('flixAutomation/lookup').status,'error');
+ assert.match(r.rows.get('flixAutomation/lookup').error,/API 오류 503/);
+ assert.equal(r.exitCode,1);
 });
