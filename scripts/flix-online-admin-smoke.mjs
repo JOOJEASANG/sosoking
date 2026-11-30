@@ -128,7 +128,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.locator('#creatorVideoList article').nth(1).getByRole('button',{name:'+ 회차 추가',exact:true}).click();
  await page.locator('#creatorSortEpisodes').click();
  assert.match(await page.locator('#creatorEpisodeDrop article').first().textContent(),/강철주먹 1화/);
- await page.locator('#creatorVideoList article').filter({hasText:'몰아보기'}).getByRole('button',{name:'+ 몰아보기',exact:true}).click();assert.match(await page.locator('#creatorCompilationList').textContent(),/강철주먹/);await page.locator('#creatorConfirm').check();page.once('dialog',d=>d.accept());
+ await page.locator('#creatorVideoList article').filter({has:page.locator('strong').filter({hasText:'강철주먹 1~2화 몰아보기'})}).getByRole('button',{name:'+ 몰아보기',exact:true}).click();assert.match(await page.locator('#creatorCompilationList').textContent(),/강철주먹/);await page.locator('#creatorConfirm').check();page.once('dialog',d=>d.accept());
  await page.locator('#creatorApply').click();
  assert.equal(await page.locator('#editor [name=title]').inputValue(),'강철주먹');
  assert.equal(await page.locator('#episodes article').count(),2);

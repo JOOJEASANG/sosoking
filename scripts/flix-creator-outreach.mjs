@@ -1,6 +1,6 @@
 export const outreachStates={ready:'요청 준비',sent:'안내문 발송 완료',waiting:'회신 대기',replied:'회신 확인',declined:'협업 거절',closed:'협업 연락 종료'};
 export const outreachMethods={none:'미발송',email:'이메일',channel:'채널에서 직접 연락',other:'기타 공식 연락처'};
-export function outreachDraft(name,work=''){
+export function outreachDraft(name,work='',channelId=''){
  const n=String(name||'제작자').trim().slice(0,120),w=String(work||'').trim().slice(0,200);
  return {subject:'[소소킹] '+n+'님께 AI 영화·드라마 작품 협업 제안',body:[
  n+'님, 안녕하세요.','AI 영화·드라마 전문 큐레이션 사이트 소소킹(SOSOKING) 운영팀입니다.',
@@ -10,7 +10,7 @@ export function outreachDraft(name,work=''){
  '',
  '■ 제작자에게 무료 제공','• 제작자 전용 공개 홈페이지, 소개, 작품 목록, 제작노트, 제작 과정, 신작·연재 소식','• 공식 YouTube 채널 연결 및 제작자 전용 홍보 주소','• 신규 작품과 후속 회차 등록 신청','• 가입비·스튜디오 이용료 없음',
  '',
- '■ 참여 방법','1. https://sosoking.co.kr/creator-studio/approval/ 접속 후 Google 계정으로 로그인','2. 본인 공식 YouTube 채널 주소로 인증 신청','3. 채널 설명란에 발급된 소유 확인 코드를 임시 표시하고 관리자 확인 후 삭제','4. 사전 등록된 작품·회차를 확인하고 공개에 동의','5. 관리자가 최종 승인하면 작품 공개. 내 스튜디오에서 제작자 소개와 신작 정보를 무료로 관리',
+ '■ 참여 방법','1. https://sosoking.co.kr/creator-studio/approval/'+(/^UC[A-Za-z0-9_-]{22}$/.test(channelId)?'?channel='+channelId:'')+' 접속 후 Google 계정으로 로그인','2. 본인 공식 YouTube 채널을 확인하고 인증 신청','3. 채널 설명란에 발급된 소유 확인 코드를 임시 표시하고 관리자 확인 후 삭제','4. 사전 등록된 작품·회차를 확인하고 공개에 동의','5. 관리자가 최종 승인하면 작품 공개. 내 스튜디오에서 제작자 소개와 신작 정보를 무료로 관리',
  '',
  '공개 여부는 제작자님이 결정하실 수 있으며 협업은 자율입니다. 원하시는 경우에만 참여해 주세요.','홈페이지: https://sosoking.co.kr','감사합니다. 소소킹 운영팀'
  ].join('\n')};
