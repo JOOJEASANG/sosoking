@@ -1,0 +1,412 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signedIn() { return request.auth != null; }
+  // Retired life/community tools: no client access. Existing documents are preserved.
+  // BEGIN FLIX ADMIN RULES
+  function flixAdminEmail() {
+   return signedIn() && request.auth.token.get('email_verified',false) == true
+    && request.auth.token.get('email','') is string
+    ? request.auth.token.get('email','') : '';
+  }
+  function flixAdminMarker(p) {
+   return exists(p) && get(p).data.get('enabled',true) != false;
+  }
+  function flixAdmin() {
+   return signedIn() && (
+    flixAdminMarker(/databases/$(database)/documents/admins/$(request.auth.uid))
+    || (flixAdminEmail() != '' && flixAdminMarker(/databases/$(database)/documents/admins/$(flixAdminEmail())))
+    || flixAdminMarker(/databases/$(database)/documents/flixAdmins/$(request.auth.uid))
+   );
+  }
+  match /admins/{adminId} {
+   allow get: if signedIn() && (request.auth.uid == adminId || flixAdminEmail() == adminId);
+   allow list, create, update, delete: if false;
+  }
+  match /flixAdmins/{uid} {
+   allow get: if signedIn() && request.auth.uid == uid;
+   allow list, create, update, delete: if false;
+  }
+  match /flixPublic/catalog {
+   allow get: if true;
+   allow list, delete: if false;
+   function validCatalog() {
+    return request.resource.data.keys().hasOnly(['json','revision','updatedAt'])
+      && request.resource.data.keys().hasAll(['json','revision','updatedAt'])
+      && request.resource.data.json is string
+      && request.resource.data.json.size() <= 700000
+      && request.resource.data.revision is int
+      && request.resource.data.updatedAt == request.time;
+   }
+   allow create: if flixAdmin() && validCatalog() && request.resource.data.revision == 1;
+   allow update: if flixAdmin() && validCatalog() && request.resource.data.revision == resource.data.revision + 1;
+  }
+  // Small admin publication signal lets the worker skip downloading the full catalog/report while idle.
+  match /flixAutomation/catalogSignal {
+   allow get: if flixAdmin();
+   allow list,delete: if false;
+   allow create,update: if flixAdmin()
+    && request.resource.data.keys().hasOnly(['revision','updatedAt'])
+    && request.resource.data.revision is int
+    && request.resource.data.updatedAt == request.time
+    && getAfter(/databases/$(database)/documents/flixPublic/catalog).data.revision == request.resource.data.revision
+    && getAfter(/databases/$(database)/documents/flixPublic/catalog).data.updatedAt == request.time;
+  }
+  match /flixAutomation/lookup {
+   allow get: if flixAdmin();
+   allow list, delete: if false;
+   function validLookup() {
+    return request.resource.data.keys().hasOnly(['owner','id','links','status','requestedAt'])
+      && request.resource.data.keys().hasAll(['owner','id','links','status','requestedAt'])
+      && request.resource.data.owner == request.auth.uid
+      && request.resource.data.id is string && request.resource.data.id.matches('^[a-zA-Z0-9-]{16,80}$')
+      && request.resource.data.links is string && request.resource.data.links.size() > 0 && request.resource.data.links.size() <= 12000
+      && request.resource.data.status == 'pending' && request.resource.data.requestedAt == request.time;
+   }
+   allow create: if flixAdmin() && validLookup();
+   allow update: if flixAdmin() && validLookup()
+    && ((resource.data.status != 'pending' && request.time > resource.data.requestedAt + duration.value(1,'m'))
+        || request.time > resource.data.requestedAt + duration.value(30,'m'));
+  }
+  match /flixAutomation/report {
+   allow get: if flixAdmin();
+   allow list, write: if false;
+  }
+  match /flixAutomation/refresh {
+   allow get: if flixAdmin();
+   allow list, delete: if false;
+   function validRefresh() {
+    return flixAdmin() && request.resource.data.keys().hasOnly(['owner','id','status','requestedAt'])
+      && request.resource.data.keys().hasAll(['owner','id','status','requestedAt'])
+      && request.resource.data.owner == request.auth.uid
+      && request.resource.data.id is string && request.resource.data.id.matches('^[a-zA-Z0-9-]{16,80}$')
+      && request.resource.data.status == 'pending' && request.resource.data.requestedAt == request.time;
+   }
+   allow create: if validRefresh();
+   allow update: if validRefresh() && request.time >= resource.data.requestedAt + duration.value(60,'m');
+  }
+  match /flixAutomation/curation {
+   allow get: if flixAdmin();
+   allow list, delete: if false;
+   allow create, update: if flixAdmin()
+     && request.resource.data.keys().hasOnly(['excluded','trusted','held','updatedAt'])
+     && request.resource.data.keys().hasAll(['excluded','trusted','updatedAt'])
+     && request.resource.data.excluded is list && request.resource.data.excluded.size() <= 500
+     && request.resource.data.trusted is list && request.resource.data.trusted.size() <= 100
+     && request.resource.data.get('held',[]) is list && request.resource.data.get('held',[]).size() <= 500
+     && request.resource.data.updatedAt == request.time;
+  }
+  // Private intake: one submission per anonymous browser identity per KST day.
+  match /flixSubmissions/{id} {
+   allow get: if flixAdmin() || (flixViewer() && (id == request.auth.uid + '_' + string(flixDay()) || id == request.auth.uid + '_' + string(flixDay()) + '_rights'));
+   allow list: if flixAdmin();
+   allow delete: if false;
+   allow create: if flixViewer() && id == request.auth.uid + '_' + string(flixDay()) + (request.resource.data.kind == 'report_rights' ? '_rights' : '')
+    && request.resource.data.keys().hasOnly(['uid','day','kind','videoId','status','createdAt'])
+    && request.resource.data.keys().hasAll(['uid','day','kind','videoId','status','createdAt'])
+    && request.resource.data.uid == request.auth.uid && request.resource.data.day == flixDay()
+    && request.resource.data.kind in ['suggestion','creator','report_missing','report_playback','report_metadata','report_wrong','report_rights']
+    && request.resource.data.videoId is string && request.resource.data.videoId.matches('^[A-Za-z0-9_-]{11}$')
+    && request.resource.data.status == 'pending' && request.resource.data.createdAt == request.time;
+   allow update: if flixAdmin()
+    && resource.data.status == 'pending'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt'])
+    && request.resource.data.status in ['reviewed','declined']
+    && request.resource.data.reviewedAt == request.time;
+  }
+  // Optional push subscription: private token, no public read or list.
+  match /flixPushSubscriptions/{uid} {
+   allow get, delete: if flixViewer() && request.auth.uid == uid;
+   allow list: if false;
+   function validPush() {
+    let d = request.resource.data;
+    return flixViewer() && request.auth.uid == uid
+     && d.keys().hasOnly(['token','seen','day','updatedAt'])
+     && d.keys().hasAll(['token','seen','day','updatedAt'])
+     && d.token is string && d.token.size() >= 20 && d.token.size() <= 4096
+     && d.seen is map && d.seen.size() <= 20
+     && d.day == flixDay() && d.updatedAt == request.time;
+   }
+   allow create: if validPush();
+   allow update: if validPush() && request.time >= resource.data.updatedAt + duration.value(60,'s');
+  }
+  match /flixPublic/recommendations {
+   allow get: if true;
+   allow list, write: if false;
+  }
+  // Consent-based viewer metrics. Browser identifiers are private to their owner and administrators.
+  function flixViewer() {
+   return signedIn() && request.auth.token.firebase.sign_in_provider == 'anonymous';
+  }
+  function flixDay() {
+   return int((request.time.toMillis() + 32400000) / 86400000);
+  }
+  function flixDailyPath() {
+   return /databases/$(database)/documents/flixViewerDays/$(request.auth.uid + '_' + string(flixDay()));
+  }
+  match /flixViewerDays/{id} {
+   allow get: if flixAdmin() || (flixViewer() && id == request.auth.uid + '_' + string(flixDay()));
+   allow list: if flixAdmin();
+   allow delete: if false;
+   function validDay() {
+    let d = request.resource.data;
+    return flixViewer() && id == request.auth.uid + '_' + string(flixDay())
+     && d.keys().hasOnly(['uid','day','firstDay','activeSeconds','watchSeconds','playing','updatedAt'])
+     && d.keys().hasAll(['uid','day','firstDay','activeSeconds','watchSeconds','playing','updatedAt'])
+     && d.uid == request.auth.uid && d.day == flixDay()
+     && d.firstDay is int && d.firstDay >= 20000 && d.firstDay <= d.day
+     && d.activeSeconds is int && d.activeSeconds >= 0 && d.activeSeconds <= 86400
+     && d.watchSeconds is int && d.watchSeconds >= 0 && d.watchSeconds <= d.activeSeconds
+     && d.playing is bool && d.updatedAt == request.time;
+   }
+   allow create: if validDay() && request.resource.data.activeSeconds <= 305;
+   allow update: if validDay() && request.time >= resource.data.updatedAt + duration.value(45,'s')
+    && request.resource.data.firstDay == resource.data.firstDay
+    && request.resource.data.activeSeconds >= resource.data.activeSeconds
+    && request.resource.data.activeSeconds <= resource.data.activeSeconds + 305
+    && request.resource.data.activeSeconds - resource.data.activeSeconds <= int((request.time.toMillis() - resource.data.updatedAt.toMillis()) / 1000) + 5
+    && request.resource.data.watchSeconds >= resource.data.watchSeconds
+    && request.resource.data.watchSeconds - resource.data.watchSeconds <= request.resource.data.activeSeconds - resource.data.activeSeconds;
+  }
+  match /flixViewerWorkDays/{id} {
+   allow get: if flixAdmin() || (flixViewer() && id.matches('^' + request.auth.uid + '_' + string(flixDay()) + '_[a-z0-9][a-z0-9-]{0,79}$'));
+   allow list: if flixAdmin();
+   allow delete: if false;
+   function validWork() {
+    let d = request.resource.data;
+    return flixViewer() && d.keys().hasOnly(['uid','day','workId','watchSeconds','updatedAt'])
+     && d.keys().hasAll(['uid','day','workId','watchSeconds','updatedAt'])
+     && d.uid == request.auth.uid && d.day == flixDay()
+     && d.workId is string && d.workId.matches('^[a-z0-9][a-z0-9-]{0,79}$')
+     && id == request.auth.uid + '_' + string(flixDay()) + '_' + d.workId
+     && d.watchSeconds is int && d.watchSeconds > 0 && d.watchSeconds <= 86400 && d.updatedAt == request.time
+     && existsAfter(flixDailyPath()) && getAfter(flixDailyPath()).data.updatedAt == request.time
+     && d.watchSeconds <= getAfter(flixDailyPath()).data.watchSeconds;
+   }
+   allow create: if validWork() && request.resource.data.watchSeconds <= 305;
+   allow update: if validWork() && request.time >= resource.data.updatedAt + duration.value(45,'s')
+    && request.resource.data.watchSeconds >= resource.data.watchSeconds
+    && request.resource.data.watchSeconds <= resource.data.watchSeconds + 305;
+  }
+  // Private optional Google member backup and independent work ratings.
+  function flixMember() {
+   return signedIn() && request.auth.token.firebase.sign_in_provider == 'google.com';
+  }
+  match /flixMemberLibrary/{uid} {
+   allow get,delete: if flixMember() && request.auth.uid == uid;
+   allow list: if false;
+   allow create,update: if flixMember() && request.auth.uid == uid
+    && request.resource.data.keys().hasOnly(['json','updatedAt'])
+    && request.resource.data.json is string && request.resource.data.json.size() <= 200000
+    && request.resource.data.updatedAt == request.time;
+  }
+  match /flixWorkRatings/{workId} {
+   function ratingPath() {
+    return /databases/$(database)/documents/flixWorkRatings/$(workId)/votes/$(request.auth.uid);
+   }
+   function oldScore() { return exists(ratingPath()) ? get(ratingPath()).data.score : 0; }
+   function newScore() { return getAfter(ratingPath()).data.score; }
+   function oldCount() { return resource == null ? 0 : resource.data.count; }
+   function oldTotal() { return resource == null ? 0 : resource.data.total; }
+   function validRatingAggregate() {
+    let d = request.resource.data;
+    return flixMember() && workId.matches('^[a-z0-9][a-z0-9-]{0,79}$')
+     && d.keys().hasOnly(['count','total','updatedAt'])
+     && d.count is int && d.total is int && d.count >= 0 && d.total >= d.count && d.total <= d.count * 5
+     && d.updatedAt == request.time && existsAfter(ratingPath())
+     && getAfter(ratingPath()).data.updatedAt == request.time
+     && newScore() is int && newScore() >= 0 && newScore() <= 5 && newScore() != oldScore()
+     && d.count == oldCount() + (newScore() > 0 ? 1 : 0) - (oldScore() > 0 ? 1 : 0)
+     && d.total == oldTotal() + newScore() - oldScore();
+   }
+   allow get: if true;
+   allow list,delete: if false;
+   allow create,update: if validRatingAggregate();
+   match /votes/{uid} {
+    allow get: if flixMember() && request.auth.uid == uid;
+    allow list,delete: if false;
+    function validVote() {
+     let aggregate = /databases/$(database)/documents/flixWorkRatings/$(workId);
+     let d = request.resource.data;
+     return flixMember() && request.auth.uid == uid && workId.matches('^[a-z0-9][a-z0-9-]{0,79}$')
+      && d.keys().hasOnly(['score','updatedAt']) && d.score is int && d.score >= 0 && d.score <= 5
+      && d.updatedAt == request.time && existsAfter(aggregate) && getAfter(aggregate).data.updatedAt == request.time
+      && d.score != (resource == null ? 0 : resource.data.score);
+    }
+    allow create: if validVote();
+    allow update: if validVote() && request.time >= resource.data.updatedAt + duration.value(10,'s');
+   }
+  }
+  // Automated catalog history: only the trusted worker writes, admins read on demand.
+  match /flixAutoHistory/{revision} {
+   allow get,list: if flixAdmin();
+   allow create,update,delete: if false;
+  }
+  // BEGIN FLIX CREATOR STUDIO
+  function studioText(v,n) { return v is string && v.size() <= n; }
+  function studioContent(d) {
+   return studioText(d.name,80) && d.name.size() > 0
+    && studioText(d.bio,1500) && studioText(d.tools,400)
+    && studioText(d.noteTitle,100) && studioText(d.note,3000)
+    && studioText(d.news,1000) && studioText(d.channel,250)
+    && (d.channel == '' || d.channel.matches('^https://(www[.])?youtube[.]com/(@[A-Za-z0-9_.-]+|channel/UC[A-Za-z0-9_-]{22})$'))
+    && studioText(d.video,11) && (d.video == '' || d.video.matches('^[A-Za-z0-9_-]{11}$'));
+  }
+  match /flixCreatorDrafts/{uid} {
+   allow get: if flixAdmin() || (flixMember() && request.auth.uid == uid);
+   allow list: if flixAdmin() && request.query.limit <= 30;
+   allow create,update: if flixMember() && request.auth.uid == uid
+    && request.resource.data.keys().hasOnly(['name','bio','tools','noteTitle','note','news','channel','video','updatedAt'])
+    && studioContent(request.resource.data) && request.resource.data.updatedAt == request.time
+    && (resource == null || request.time >= resource.data.updatedAt + duration.value(30,'s'));
+   allow delete: if false;
+  }
+  match /flixCreatorReviews/{uid} {
+   allow get: if flixAdmin() || (flixMember() && request.auth.uid == uid);
+   allow list,delete: if false;
+   allow create,update: if flixAdmin()
+    && request.resource.data.keys().hasOnly(['publicId','approved','reviewedAt','sourceUpdatedAt'])
+    && request.resource.data.publicId is string
+    && request.resource.data.publicId.matches('^[a-f0-9-]{36}$')
+    && request.resource.data.approved is bool
+    && request.resource.data.reviewedAt == request.time
+    && request.resource.data.sourceUpdatedAt is timestamp;
+  }
+  match /flixCreatorPublic/{id} {
+   allow get: if true;
+   allow list: if request.query.limit <= 30;
+   allow create,update: if flixAdmin() && id.matches('^[a-f0-9-]{36}$')
+    && request.resource.data.keys().hasOnly(['name','bio','tools','noteTitle','note','news','channel','video','catalogName','updatedAt'])
+    && studioContent(request.resource.data) && studioText(request.resource.data.catalogName,120)
+    && request.resource.data.updatedAt == request.time;
+   allow delete: if flixAdmin();
+  }
+  // END FLIX CREATOR STUDIO
+  // BEGIN FLIX CREATOR APPROVALS
+  function verifiedGoogle() {
+   return flixMember() && request.auth.token.get('email_verified',false) == true;
+  }
+  function creatorRole(uid) {
+   return get(/databases/$(database)/documents/flixCreatorRoles/$(uid)).data;
+  }
+  function activeCreator() {
+   return verifiedGoogle() && exists(/databases/$(database)/documents/flixCreatorRoles/$(request.auth.uid))
+    && creatorRole(request.auth.uid).enabled == true;
+  }
+  function studioChannel(v) { return v is string && v.matches('^UC[A-Za-z0-9_-]{22}$'); }
+  match /flixCreatorRoles/{uid} {
+   allow get: if flixAdmin() || (flixMember() && request.auth.uid == uid);
+   allow list: if flixAdmin() && request.query.limit <= 30;
+   allow create,update: if flixAdmin()
+    && request.resource.data.keys().hasOnly(['channelId','name','enabled','updatedAt'])
+    && studioChannel(request.resource.data.channelId)
+    && studioText(request.resource.data.name,120) && request.resource.data.name.size() > 0
+    && request.resource.data.enabled is bool && request.resource.data.updatedAt == request.time;
+   allow delete: if false;
+  }
+  match /flixWorkApprovals/{id} {
+   function invited() { return activeCreator() && creatorRole(request.auth.uid).channelId == resource.data.channelId; }
+   allow get: if flixAdmin() || invited();
+   allow list: if request.query.limit <= 30 && (flixAdmin() || invited());
+   allow create: if flixAdmin() && id.matches('^[a-f0-9-]{36}$')
+    && request.resource.data.keys().hasOnly(['email','channelId','work','baseline','state','uid','createdAt','expiresAt','respondedAt','publishedAt','version'])
+    && request.resource.data.email == ''
+    && studioChannel(request.resource.data.channelId)
+    && studioText(request.resource.data.work,90000) && request.resource.data.work.size() > 0
+    && studioText(request.resource.data.baseline,90000)
+    && request.resource.data.state == 'pending' && request.resource.data.uid == ''
+    && request.resource.data.createdAt == request.time && request.resource.data.expiresAt > request.time
+    && request.resource.data.expiresAt <= request.time + duration.value(15,'d')
+    && request.resource.data.respondedAt == null && request.resource.data.publishedAt == null
+    && request.resource.data.version == 1;
+   allow update: if (
+    invited() && resource.data.state == 'pending' && request.time < resource.data.expiresAt
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','uid','respondedAt'])
+    && request.resource.data.state in ['approved','declined']
+    && request.resource.data.uid == request.auth.uid && request.resource.data.respondedAt == request.time
+   ) || (
+    flixAdmin() && resource.data.state == 'approved' && request.resource.data.state == 'published'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','publishedAt'])
+    && request.resource.data.publishedAt == request.time
+    && getAfter(/databases/$(database)/documents/flixPublic/catalog).data.updatedAt == request.time
+   ) || (
+    flixAdmin() && resource.data.state in ['pending','approved','declined']
+    && request.resource.data.state == 'cancelled'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state'])
+   );
+   allow delete: if false;
+  }
+  match /flixCreatorWorkRequests/{uid} {
+   allow get: if flixAdmin() || (flixMember() && request.auth.uid == uid);
+   allow list: if flixAdmin() && request.query.limit <= 30;
+   allow create,update: if activeCreator() && request.auth.uid == uid
+    && request.resource.data.keys().hasOnly(['title','videos','targetId','channelId','state','updatedAt'])
+    && studioText(request.resource.data.title,200) && request.resource.data.title.size() > 0
+    && studioText(request.resource.data.videos,480)
+    && request.resource.data.videos.matches('^[A-Za-z0-9_-]{11}( [A-Za-z0-9_-]{11}){0,39}$')
+    && studioText(request.resource.data.targetId,80)
+    && request.resource.data.channelId == creatorRole(uid).channelId
+    && request.resource.data.state == 'pending' && request.resource.data.updatedAt == request.time
+    && (resource == null || (resource.data.state != 'pending' && request.time >= resource.data.updatedAt + duration.value(30,'s')));
+   allow update: if flixAdmin() && resource.data.state == 'pending'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','updatedAt'])
+    && request.resource.data.state in ['reviewed','declined'] && request.resource.data.updatedAt == request.time;
+   allow delete: if false;
+  }
+  match /flixCreatorChannels/{channelId} {
+   allow get: if flixAdmin();
+   allow list: if flixAdmin() && request.query.limit <= 30;
+   allow create,update: if flixAdmin() && studioChannel(channelId)
+    && request.resource.data.keys().hasOnly(['name','url','ownerUid','updatedAt'])
+    && studioText(request.resource.data.name,120) && studioText(request.resource.data.url,250)
+    && studioText(request.resource.data.ownerUid,128) && request.resource.data.updatedAt == request.time
+    && (resource == null || resource.data.ownerUid == '' || resource.data.ownerUid == request.resource.data.ownerUid);
+   allow delete: if false;
+  }
+  match /flixCreatorChannelKeys/{key} {
+   allow get: if flixAdmin();
+   allow list,delete: if false;
+   allow create,update: if flixAdmin() && request.resource.data.keys().hasOnly(['channelId'])
+    && studioChannel(request.resource.data.channelId)
+    && (resource == null || resource.data.channelId == request.resource.data.channelId);
+  }
+  match /flixCreatorClaims/{uid} {
+   allow get: if flixAdmin() || (verifiedGoogle() && request.auth.uid == uid);
+   allow list: if flixAdmin() && request.query.limit <= 30;
+   allow create,update: if verifiedGoogle() && request.auth.uid == uid
+    && request.resource.data.keys().hasOnly(['key','url','code','state','updatedAt'])
+    && studioText(request.resource.data.key,150) && request.resource.data.key.size() > 0
+    && studioText(request.resource.data.url,250)
+    && request.resource.data.code is string && request.resource.data.code.matches('^[a-f0-9-]{36}$')
+    && request.resource.data.state == 'pending' && request.resource.data.updatedAt == request.time
+    && (resource == null || (resource.data.state == 'declined' && request.time >= resource.data.updatedAt + duration.value(30,'s')));
+   allow update: if flixAdmin() && resource.data.state == 'pending'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','updatedAt'])
+    && request.resource.data.state in ['approved','declined'] && request.resource.data.updatedAt == request.time;
+   allow delete: if false;
+  }
+  // END FLIX CREATOR APPROVALS
+  // BEGIN FLIX CREATOR OUTREACH
+  match /flixCreatorOutreach/{channelId} {
+   allow get: if flixAdmin();
+   allow list: if flixAdmin() && request.query.limit <= 30;
+   allow create,update: if flixAdmin() && studioChannel(channelId)
+    && exists(/databases/$(database)/documents/flixCreatorChannels/$(channelId))
+    && request.resource.data.keys().hasOnly(['name','state','method','note','sentAt','updatedAt'])
+    && studioText(request.resource.data.name,120)
+    && request.resource.data.state in ['ready','sent','waiting','replied','declined','closed']
+    && request.resource.data.method in ['none','email','channel','other']
+    && studioText(request.resource.data.note,500)
+    && request.resource.data.updatedAt == request.time
+    && (request.resource.data.sentAt == null || request.resource.data.sentAt == request.time || (resource != null && request.resource.data.sentAt == resource.data.sentAt))
+    && (request.resource.data.state == 'ready' || request.resource.data.sentAt != null)
+    && (request.resource.data.sentAt == null || request.resource.data.method != 'none');
+   allow delete: if flixAdmin();
+  }
+  // END FLIX CREATOR OUTREACH
+  // END FLIX ADMIN RULES
+  // Former event/group data is retained in Firestore, not exposed by this redesigned app.
+  // Reinstatement requires the archived code and a deliberate rules migration.
+  match /{document=**} { allow read, write: if false; }
+ }
+}

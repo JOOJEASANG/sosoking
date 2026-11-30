@@ -16,3 +16,5 @@ test('retire unused legacy paths only from the exact archived live baseline',()=
 test('rights rules upgrade only the exact previous baseline',()=>{const old=fs.readFileSync('docs/archive/firestore-before-rights-20261130.rules','utf8');assert.equal(checkRules(p,old),'apply');assert.throws(()=>checkRules(p,old+'\n// unrelated'),/differ/)});
 
 test('creator outreach upgrades exact previous rules only',()=>{const old=fs.readFileSync('docs/archive/firestore-before-creator-outreach-20261201.rules','utf8');assert.equal(checkRules(p,old),'apply');assert.throws(()=>checkRules(p,old+'\n// unrelated'),/differ/)});
+
+test('launch hardening accepts exact archive and rejects unrelated rule changes',()=>{const old=fs.readFileSync('docs/archive/firestore-before-launch-audit-20261201.rules','utf8');assert.equal(checkRules(p,old),'apply');assert.throws(()=>checkRules(p,old+'\n// unrelated'),/differ/)});

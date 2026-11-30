@@ -97,7 +97,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
 
  // Use a mocked worker result, but real admin draft creation and validation.
  await page.locator('#studioWorkTabs [data-work-panel=links]').click();
- assert.ok(await page.locator('#seriesLookup').isVisible());
+ assert.ok(await page.locator('#lookupHandle').isVisible());assert.ok(await page.locator('#seriesLookup').isHidden());assert.ok(await page.locator('#creatorVideoManager').isHidden());assert.ok(await page.locator('#standardRegistration').isHidden());await page.locator('#advancedLookup > summary').click();assert.ok(await page.locator('#seriesLookup').isVisible());
  await page.evaluate(async()=>{const admin=await import('/admin/admin.js');admin.connectOnlineLookup(async input=>{window.lookupRequest=input;return null});document.querySelector('#links').value='https://youtu.be/aaaaaaa0001'});
  await page.locator('#seriesLookup').click();
  assert.equal(await page.evaluate(()=>window.lookupRequest),'series:https://youtu.be/aaaaaaa0001');
@@ -120,7 +120,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.setViewportSize({width:1280,height:800});
  await page.locator('#studioWorkTabs [data-work-panel=links]').click();
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');const channel='UC'+'c'.repeat(22),items=[2,1].map(n=>({title:'AI 드라마 강철주먹 '+n+'화',creator:'테스트 제작자',channelId:channel,videoId:'ccccccc000'+n,duration:'PT8M',publishedAt:'2026-11-20',source:'https://youtu.be/ccccccc000'+n,aiEvidence:true,verifiedPublic:true,autoKind:'드라마',typeHint:'review'}));items.push({...items[0],videoId:'ccccccc0003',title:'일반 드라마 줄거리 요약',nonOriginal:true,aiEvidence:false});a.setOnlineLookupResult({verified:true,items,rejected:[],channels:[channel],playlists:[]})});
- assert.equal(await page.locator('#creatorVideoList article').count(),3);
+ assert.equal(await page.locator('#creatorVideoList article').count(),3);assert.ok(await page.locator('#creatorVideoManager').isVisible());assert.ok(await page.locator('#standardRegistration').isHidden());
  await page.locator('#creatorOnlyAI').check();
  assert.equal(await page.locator('#creatorVideoList article').count(),2);
  await page.locator('#creatorVideoList article').first().dragTo(page.locator('#creatorEpisodeDrop'));
