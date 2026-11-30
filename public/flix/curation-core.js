@@ -54,6 +54,7 @@ export function sameCreator(a,b){return a.sourceChannelId&&b.sourceChannelId?a.s
 export function reorganizeWorks(items,{sourceId,targetId,numbers,newTitle,newId}){
  const next=structuredClone(items),source=next.find(w=>w.id===sourceId),target=next.find(w=>w.id===targetId);
  if(!source||source.hidden||targetId&&(!target||target.hidden||target.id===source.id||!sameCreator(source,target)))throw Error('같은 제작자의 공개 작품만 이동할 수 있습니다.');
+ if(source.finalEpisode!==undefined||target?.finalEpisode!==undefined)throw Error('최종회차 확정을 해제한 뒤 회차 분리·통합을 진행하세요.');
  const chosen=new Set(numbers);if(!chosen.size||[...chosen].some(n=>!Number.isInteger(n)||!source.episodes.some(e=>e.number===n)))throw Error('이동할 회차를 선택하세요.');
  const moving=source.episodes.filter(e=>chosen.has(e.number)),left=source.episodes.filter(e=>!chosen.has(e.number));
  if(compilationItems(source).length)throw Error('몰아보기 연결을 검토한 뒤 작품 분리·통합을 진행하세요. 기존 통합 영상은 자동 이동하지 않습니다.');

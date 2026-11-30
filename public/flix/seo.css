@@ -26,3 +26,5 @@
 
 /* Shared information pages and footer remain readable on small screens. */
 .site-footer{font-size:13px}.site-footer .seo-nav a,.site-footer summary,.site-footer #analyticsToggle,.seo-page header nav,.original-link{font-size:14px}.site-footer .seo-nav a{display:inline-flex;align-items:center;min-height:44px}.site-footer summary{padding:10px 0}.site-footer #analyticsToggle{min-height:44px}.seo-page main{line-height:1.75}.seo-page a:focus-visible,.seo-page summary:focus-visible{outline:3px solid #ffa6b7;outline-offset:3px}.seo-episode-meta{font-size:13px}.seo-episodes li a{display:inline-block;padding-block:8px}
+
+.seo-page .seo-list li{line-height:1.5}.seo-page .seo-list span{margin-top:5px}.site-footer .seo-nav{gap:4px 16px}.site-footer .seo-nav a{font-size:13px}

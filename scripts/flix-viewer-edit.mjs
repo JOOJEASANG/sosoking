@@ -23,6 +23,7 @@ export function editWorkPlan(items,id,baseline,changes,settings={}){
   if(patch.end==='')delete e.end;else{e.end=Number(patch.end);if(!Number.isFinite(e.end)||e.end<=e.start)throw Error('종료 시간 오류');}
   return e;
  });
+ if(old.finalEpisode!==undefined&&(w.status!=='완결'||w.episodes.length!==old.episodes.length||changes.episodes.some((p,i)=>p.sourceIndex!==i)))throw Error('최종회차가 확정된 작품입니다. 전체 관리자에서 확정을 해제하거나 회차를 다시 확정하세요.');
  const next=validateCatalog(items.map(x=>x.id===id?w:w.featuredFixed&&x.featuredFixed?{...x,featuredFixed:false}:x));
  const removed=removedVideoIds(items,next);
  return {items:next,removed,settings:excludeOriginals(settings,removed)};
