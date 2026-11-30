@@ -45,7 +45,7 @@ if(dueGeneral){
  let checked=[];if(pendingIds.length){const result=await lookupLinks(pendingIds.join(' '),{key});if(!result.verified)throw Error('기존 후보 재검증 실패');checked=curateCandidates(result.items)}
  let discovered=[];try{discovered=await discover(known);generalAt=timestamp()}catch(e){details.push({id:'general',reason:String(e.message||'일반 수집 실패').slice(0,150)})}
  general=curateCandidates([...new Map([...checked,...discovered,...foundCompilations].map(c=>[c.videoId,c])).values()]);
- const result=autoPublishWorks(next,general.filter(c=>!known.has(c.videoId)),settings);next=result.items;newWorks=result.published;enriched+=result.linked.length;console.log('Discovery summary:',JSON.stringify({candidates:general.length,trustedChannels:settings.trusted.length,verifiedAI:general.filter(c=>c.aiEvidence===true&&c.koreanEvidence===true&&c.verifiedPublic===true).length,newWorks:newWorks.length,compilations:result.linked.length}));
+ const result=autoPublishWorks(next,general.filter(c=>!known.has(c.videoId)),settings,Date.now(),{allowNewWorks:false});next=result.items;newWorks=result.published;enriched+=result.linked.length;console.log('Discovery summary:',JSON.stringify({candidates:general.length,trustedChannels:settings.trusted.length,verifiedAI:general.filter(c=>c.aiEvidence===true&&c.koreanEvidence===true&&c.verifiedPublic===true).length,newWorks:newWorks.length,compilations:result.linked.length}));
 }catch(e){details.push({id:'general',reason:String(e.message||'일반 수집 실패').slice(0,150)})}
 }
 if(added||newWorks.length||ageHidden.length||unavailableHidden.length||enriched){

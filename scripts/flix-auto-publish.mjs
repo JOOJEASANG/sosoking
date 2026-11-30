@@ -24,7 +24,7 @@ export function autoSignals(v){
 }
 function fresh(c,now){const checked=Date.parse(c.checkedAt),published=Date.parse(c.publishedAt);return c.verifiedPublic===true&&c.aiEvidence===true&&c.koreanEvidence===true&&['드라마','영화','애니메이션'].includes(c.autoKind)&&!c.adultLabel&&!hasAdultLabel(c.title)&&validId(c.videoId)&&/^UC[A-Za-z0-9_-]{22}$/.test(c.channelId||'')&&!!c.creator?.trim()&&Number.isFinite(checked)&&checked<=now+60000&&now-checked<=3600000&&Number.isFinite(published)&&published<=now+60000&&!!classifyCandidate(c)}
 function genreFor(title,type){return /사극|역사/.test(title)?'사극':/로맨스|멜로/.test(title)?'로맨스':/판타지/.test(title)?'판타지':/스릴러|추리/.test(title)?'스릴러':/코미디|개그/.test(title)?'코미디':type==='애니메이션'?'애니메이션':'기타'}
-export function autoPublishWorks(items,candidates,settings={},now=Date.now()){
+export function autoPublishWorks(items,candidates,settings={},now=Date.now(),{allowNewWorks=true}={}){
  const next=structuredClone(validateCatalog(items)),clean=cleanCuration(settings),trusted=new Set(clean.trusted),ids=new Set(next.map(w=>w.id)),used=new Set(next.flatMap(originalIds)),published=[],linked=[];
  // Group before eligibility filtering so ambiguous or unverified sibling
  // episodes cannot be silently dropped to create a falsely consecutive series.
@@ -38,6 +38,7 @@ export function autoPublishWorks(items,candidates,settings={},now=Date.now()){
   // Only explicitly trusted channels may publish unattended; others stay in review.
   if(!trusted.has(first.channelId))continue;
   if(first.typeHint==='compilation'||compilationIdentity(first.title)){const matches=matchingCompilationWorks(next,first);if(matches.length===1){try{const proposed=validateCatalog(addCompilation(next,matches[0].id,first));if(new TextEncoder().encode(JSON.stringify(proposed)).length<=600000){next.splice(0,next.length,...proposed);used.add(first.videoId);linked.push({id:matches[0].id,videoId:first.videoId})}}catch{}continue;}if(matches.length>1||next.some(w=>sameCreator(w,{creator:first.creator,sourceChannelId:first.channelId})&&workSeriesKeys(w).has(compilationIdentity(first.title)?.key)))continue;}
+  if(!allowNewWorks)continue;
   if(compilationIdentity(first.title)&&!compilationRange(first.title))continue;
   const title=String((feature&&compilationRange(first.title)?.title)||group.title||first.title).trim();
   if(!title||title.length>200||next.some(w=>sameCreator(w,{creator:first.creator,sourceChannelId:first.channelId})&&(workSeriesKeys(w).has(comparisonTitle(title))||comparisonTitle(w.tracking?.matchTitle||w.title)===comparisonTitle(title))))continue;
