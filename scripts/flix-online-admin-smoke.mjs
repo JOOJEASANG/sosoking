@@ -37,7 +37,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    assert.equal(columns,width<=900?1:2);
  }
 
- assert.equal(await page.locator('#studioNav > button').count(),3);assert.equal(await page.locator('#studioWorkTabs button').count(),2);
+ assert.equal(await page.locator('#studioNav > button').count(),3);assert.equal(await page.locator('#studioWorkTabs button').count(),2);assert.equal(await page.locator('#studioCreatorNav a').count(),2);await page.locator('#studioMore').click();assert.ok(await page.locator('#studioMoreMenu a[href="/creator-studio/approval/?mode=admin"]').isVisible());await page.keyboard.press('Escape');assert.equal(await page.locator('#stageDialog').count(),1);
  // Mobile menu, edit dock and collapsible episode editor. Load the real
  // editor with a local catalog fixture: draft state must come from actual
  // input/change events, not a synthetic status that a blur can overwrite.
