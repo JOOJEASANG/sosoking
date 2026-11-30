@@ -115,7 +115,13 @@ await page.setViewportSize({width:900,height:500});
  assert.equal(await admin.locator('#studioWorkTabs [data-work-panel=review]').count(),0);
  assert.ok(await admin.locator('section[data-studio-panel=review]').isHidden());
  await admin.locator('#studioWorkTabs [data-work-panel=links]').click();
+ assert.ok(await admin.locator('#lookupHandle').isVisible());
+ assert.ok(await admin.locator('#lookup').isHidden());
+ assert.ok(await admin.locator('#standardRegistration').isHidden());
+ await admin.locator('#advancedLookup > summary').click();
  assert.ok(await admin.locator('#lookup').isVisible());
+ await admin.locator('#advancedLookup > summary').click();
+ assert.ok(await admin.locator('#lookup').isHidden());
  await admin.close();
  console.log('Cost/reliability browser regressions passed: late response, fallback race, playback, desktop cinema, refresh, cross-tab publication, editor lock and unlock');
 }finally{await browser?.close();server.close()}
