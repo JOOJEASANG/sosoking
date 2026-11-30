@@ -19,3 +19,5 @@ test('queue status exposes delayed execution and retains cooldowns',()=>{
  assert.match(queueConflict({...row,status:'done'},31000),/1분/);
  assert.equal(queueConflict({...row,status:'done'},62000),'');
 });
+
+test('single channel direct lookup uses existing restricted key without expensive search; mixed inputs stay queued',async()=>{let n=0;const lookup=async(input,opts)=>{n++;assert.equal(opts.key,'public');assert.equal(opts.searchFetcher,undefined);return {verified:true,items:[],rejected:[]}};const config=async()=>({publicApiKey:'public'});assert.ok(await tryDirectLookup('https://youtube.com/@test',{config,lookup}));assert.ok(await tryDirectLookup('https://youtube.com/channel/UC'+'a'.repeat(22),{config,lookup}));assert.equal(await tryDirectLookup('https://youtube.com/@test https://youtu.be/abcdefghijk',{config,lookup}),null);assert.equal(n,2)});

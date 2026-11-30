@@ -23,7 +23,7 @@ async function processLookup(){
    const initial=seriesLookupResult(seed,[],{excluded:settings.excluded});
    const scan=await searchSeries(seed,initial.series.matchTitle);
    result=seriesLookupResult(seed,scan.found,{excluded:settings.excluded,truncated:scan.truncated,rejected:scan.rejected});
-  }else result=await lookupLinks(d.links,{key});
+  }else result=await lookupLinks(d.links,{key,searchFetcher:meteredSearch});
   if(Buffer.byteLength(JSON.stringify(result))>600000)throw Error('조회 결과가 너무 큽니다. 링크를 나누세요.');
  }catch(e){error=String(e.message||'조회 실패').slice(0,300)}
  await db.runTransaction(async tx=>{

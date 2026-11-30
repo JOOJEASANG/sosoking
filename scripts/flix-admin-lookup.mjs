@@ -1,9 +1,9 @@
 import {parseYouTubeLinks,lookupLinks} from './flix-link-lookup.mjs';
 export async function tryDirectLookup(input,{config,lookup=lookupLinks}={}){
  const refs=parseYouTubeLinks(input);
- // Only explicit video IDs use the existing restricted public browser key.
- // Channel/playlist and series searches remain metered server tasks.
- if(!refs.every(r=>r.type==='video'))return null;
+ // Explicit video IDs and one official channel use the existing restricted browser key.
+ // Upload-list calls are inexpensive; search.list and playlists stay server-side.
+ if(!refs.every(r=>r.type==='video')&&!(refs.length===1&&['channel','handle'].includes(refs[0].type)))return null;
  try{
   const key=(await config())?.publicApiKey;
   if(typeof key!=='string'||!key.trim())return null;
@@ -16,7 +16,7 @@ export function lookupQueueStatus(data,now=Date.now()){
  const minutes=Math.max(0,Math.floor((now-at)/60000));
  return minutes>=30?'예약 실행 지연 · '+minutes+'분 경과 · 다시 요청하거나 GitHub 수동 실행을 이용하세요.':
  minutes>=10?'예약 실행 지연 · '+minutes+'분 경과 · GitHub 수동 실행 또는 결과를 기다려주세요.':
- '조회 요청 접수 · '+minutes+'분 경과 · 예약 실행 후 자동으로 결과가 표시됩니다.';
+ '서버 예약 조회 접수 · '+minutes+'분 경과 · 약 10분 주기로 실행되며 지연될 수 있습니다. 결과는 자동 표시됩니다.';
 }
 export function queueConflict(data,now=Date.now()){
  const at=data?.requestedAt?.toMillis?.();
