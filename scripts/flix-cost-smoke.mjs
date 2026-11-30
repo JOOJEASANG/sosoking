@@ -14,7 +14,7 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 let browser;
 const cloud=`let calls=0;export function readPublicCatalog(){calls++;return calls===1?new Promise(r=>window.resolveCatalog=r):Promise.resolve(window.manualCatalog)}export async function readRecommendations(){return null}`;
 async function viewer(options={}){
- const page=await browser.newPage({viewport:{width:900,height:500},...options});
+ const page=await browser.newPage({viewport:{width:900,height:500},...options});await page.addInitScript(()=>localStorage.setItem('sosoking.flix.policyConsent','2026-11-30-v1'));
  await page.route('https://**',r=>r.abort());
  await page.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:cloud}));
  await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({contentType:'text/javascript',body:`window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class{constructor(id,o){this.o=o;window.mockPlayer=this;window.playerStarts=(window.playerStarts||0)+1;this.t=o.playerVars.start||0;setTimeout(()=>o.events.onReady(),0)}getCurrentTime(){return this.t}getDuration(){return 802}getPlayerState(){return 1}destroy(){}}};window.onYouTubeIframeAPIReady();`}));

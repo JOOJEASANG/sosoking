@@ -22,7 +22,7 @@ export function inspectSeed(w,metadata){
  for(const e of w.episodes){const c=metadata.get(e.videoId),x=careIdentity(c?.title);if(!c||c.nonOriginal===true||!isFullEpisode(c)||c.channelId!==seed.channelId||!keys.has(x?.key)||x.number<=last)return {reason:'registered-series-mismatch'};last=x.number;existing.set(x.number,e)}
  return {seed,id,existing,keys};
 }
-export function carePlan(items,id,metadata,found,{excluded=[],truncated=false}={}){
+export function carePlan(items,id,metadata,found,{excluded=[],truncated=false,requireAdminReview=false}={}){
  validateCatalog(items);const w=items.find(x=>x.id===id);if(!w)return {items,added:0,review:[],reason:'not-eligible'};
  const info=inspectSeed(w,metadata);if(info.reason)return {items,added:0,review:[],reason:info.reason};
  const {seed,existing,keys}=info,used=new Set([...items.flatMap(originalIds),...excluded]),groups=new Map(),rejections={};const reject=k=>{rejections[k]=(rejections[k]||0)+1};
@@ -36,7 +36,7 @@ export function carePlan(items,id,metadata,found,{excluded=[],truncated=false}={
  if(!contiguous)return {items,added:0,review,rejections,reason:'gap-or-ambiguous'};
  if(!accepted.length)return {items,added:0,review,rejections,reason:review.length?'gap-or-ambiguous':rejections['format-or-language']||rejections['ai-evidence']||rejections['duplicate-work']?'candidate-rejected':'no-new-episode'};
  // Explicit review-only mode remains review-only, even if a new episode exists.
- if(w.tracking?.enabled&&w.tracking.autoPublish===false)return {items,added:0,review,rejections,reason:'review-only'};
+ if(requireAdminReview&&!(w.adminReviewed===true&&w.tracking?.enabled===true&&w.tracking.autoPublish===true)||w.tracking?.enabled&&w.tracking.autoPublish===false)return {items,added:0,review,rejections,reason:'review-only'};
  const remaining=review.filter(c=>!accepted.some(x=>x.videoId===c.videoId));
  const last=ordered.at(-1)[1],lastTitle=accepted.find(c=>c.videoId===last.videoId)?.title||metadata.get(last.videoId)?.title;
  const status=explicitlyFinal(lastTitle)?'완결':'연재 중';
