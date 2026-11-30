@@ -17,7 +17,7 @@ try{
   assert.equal(await page.locator('#profiles .creator-card').count(),3);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'directory overflow '+width);
   for(const a of await page.locator('header nav a').all())assert.ok((await a.boundingBox()).height>=44);
-  await page.goto(base+'/creator-studio/?mode=edit');await page.locator('#editor').waitFor({state:'attached'});assert.ok(await page.locator('#publicBottomNav').isHidden());
+  await page.goto(base+'/creator-studio/?mode=edit');await page.locator('#editor').waitFor({state:'attached'});assert.equal(await page.locator('#editor .channel-prefix-field').count(),0);assert.equal(await page.locator('#editor [name=channel]').getAttribute('inputmode'),'url');assert.ok(await page.locator('#publicBottomNav').isHidden());
   await page.evaluate(()=>document.querySelector('#editPanel').hidden=false);
   assert.ok(await page.locator('#editPanel a[href="/creator-studio/approval/"]').isVisible());
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'editor overflow '+width);
