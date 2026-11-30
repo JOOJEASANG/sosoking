@@ -11,13 +11,13 @@ try{
  browser=await chromium.launch();const page=await browser.newPage();await page.route('https://**/*',r=>r.abort());const errors=[];page.on('pageerror',e=>errors.push(e.message));const base='http://127.0.0.1:'+server.address().port;
  for(const width of [320,390,768,1280]){
   await page.setViewportSize({width,height:844});
-  await page.goto(base+'/creator-studio/');await page.locator('#title').waitFor();
+  await page.goto(base+'/creator-studio/');await page.locator('#title').waitFor();assert.equal(await page.locator('#publicBottomNav a').count(),5);assert.equal(await page.locator('#publicBottomNav').isVisible(),width<=1000);if(width<=1000){const rect=await page.locator('#publicBottomNav').boundingBox();assert.ok(Math.abs(rect.y+rect.height-844)<=2);assert.equal(await page.locator('#publicBottomNav a').nth(3).getAttribute('href'),'/?tab=search');}
   assert.ok(await page.locator('header nav a[href="/creator-studio/approval/"]').isVisible());
   await page.evaluate(()=>{const panel=document.querySelector('#publicPanel');panel.hidden=false;const root=document.querySelector('#profiles');root.replaceChildren();for(let i=0;i<3;i++){const card=document.createElement('article');card.className='creator-card';card.innerHTML='<div class="creator-cover cover-empty"><span>AI</span></div><div class="creator-card-body"><span class="tag">등록 제작자</span><h3></h3><p class="muted">공개 작품 12편</p><p></p><a class="secondary-action" href="/creator-studio/">스튜디오 방문</a></div>';card.querySelector('h3').textContent='긴 제작자 이름 '.repeat(8);card.querySelectorAll('p')[1].textContent='작품 소개 '.repeat(15);root.append(card)}});
   assert.equal(await page.locator('#profiles .creator-card').count(),3);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'directory overflow '+width);
   for(const a of await page.locator('header nav a').all())assert.ok((await a.boundingBox()).height>=44);
-  await page.goto(base+'/creator-studio/?mode=edit');await page.locator('#editor').waitFor({state:'attached'});
+  await page.goto(base+'/creator-studio/?mode=edit');await page.locator('#editor').waitFor({state:'attached'});assert.ok(await page.locator('#publicBottomNav').isHidden());
   await page.evaluate(()=>document.querySelector('#editPanel').hidden=false);
   assert.ok(await page.locator('#editPanel a[href="/creator-studio/approval/"]').isVisible());
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'editor overflow '+width);

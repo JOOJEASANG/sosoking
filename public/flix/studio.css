@@ -29,7 +29,7 @@ body{letter-spacing:-.2px}header.topbar{backdrop-filter:blur(18px);border-color:
  .site-chrome #mainNav button{flex-direction:column;justify-content:center;gap:3px;min-height:52px;min-width:0;padding:5px 0;font-size:11px;white-space:nowrap}
  .site-chrome #mainNav button[aria-pressed=true]{color:#ff6e7e;background:none}
  .topbar #topSearch{display:none}.topbar .brand{max-width:100%}
- body{padding-bottom:67px;padding-bottom:calc(67px + env(safe-area-inset-bottom))}body.watching{padding-bottom:0}.watching #mainNav{visibility:hidden}
+ body{padding-bottom:67px;padding-bottom:calc(67px + env(safe-area-inset-bottom))}
 }
 @media(max-width:360px){.site-chrome #mainNav button{font-size:10px}}
 
@@ -45,7 +45,7 @@ body{letter-spacing:-.2px}header.topbar{backdrop-filter:blur(18px);border-color:
  .site-chrome #mainNav{position:fixed;inset:auto 0 0 0;width:100%;max-width:100%;min-width:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;background:#14151a;border-top:1px solid #ffffff20;padding:4px 4px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom));z-index:40;filter:none;backdrop-filter:none;transform:none}
  .site-chrome #mainNav button{flex-direction:column;justify-content:center;gap:3px;min-height:52px;min-width:0;padding:5px 0;font-size:11px;white-space:nowrap}
  .site-chrome #mainNav button[aria-pressed=true]{color:#ff6e7e;background:none}.site-chrome #topSearch{display:none}.site-chrome .brand{max-width:100%}
- body{padding-bottom:67px;padding-bottom:calc(67px + env(safe-area-inset-bottom))}body.watching{padding-bottom:0}.watching #mainNav{visibility:hidden}
+ body{padding-bottom:67px;padding-bottom:calc(67px + env(safe-area-inset-bottom))}
 }
 @media(max-width:360px){.site-chrome #mainNav button{font-size:10px}}
 #siteFooter #seoDiscovery[hidden]{display:none!important}
@@ -178,3 +178,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .member-creator-entry{margin:14px 0;text-align:left;padding:16px;border:1px solid #393d49;border-radius:12px;background:#1c202a}.member-creator-entry p{margin:4px 0 12px}.member-creator-entry a{display:flex;justify-content:center;align-items:center;min-height:44px;border:1px solid #e3647b;border-radius:9px;color:#fff;background:#a92d46;text-decoration:none;font-weight:650;font-size:14px}
 .work .art{border-radius:11px;border:1px solid #ffffff0e}.work .details{padding:10px 4px}.section-head h2{font-weight:720;letter-spacing:-.5px}.section-head .text-button{padding:5px 8px;min-height:44px;border-radius:8px}
 @media(max-width:600px){#quickTools{flex-wrap:wrap;overflow:visible;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:0;margin:10px 0 18px}#quickTools .creator-discover-action{grid-column:1/-1}#quickTools button{width:100%;min-width:0;font-size:13px;padding:8px 5px;white-space:normal}.member-creator-entry{padding:12px}.section-head h2{font-size:19px}}
+
+/* Ordinary watch pages retain navigation; immersive playback alone hides it. */
+body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#playerWrap iframe:fullscreen) #mainNav{visibility:hidden}body.cinema-open #mainNav{pointer-events:none}@media(max-width:1000px),(display-mode:standalone),(display-mode:minimal-ui),(hover:none) and (pointer:coarse){body.watching{padding-bottom:calc(67px + env(safe-area-inset-bottom,0px))}body.cinema-open{padding-bottom:0}#watch button,#watch a{scroll-margin-bottom:80px}}
