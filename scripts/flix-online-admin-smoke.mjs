@@ -120,6 +120,8 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.setViewportSize({width:1280,height:800});
  await page.locator('#studioWorkTabs [data-work-panel=links]').click();
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');const channel='UC'+'c'.repeat(22),items=[2,1].map(n=>({title:'AI 드라마 강철주먹 '+n+'화',creator:'테스트 제작자',channelId:channel,videoId:'ccccccc000'+n,duration:'PT8M',publishedAt:'2026-11-20',source:'https://youtu.be/ccccccc000'+n,aiEvidence:true,verifiedPublic:true,autoKind:'드라마',typeHint:'review'}));items.push({...items[0],videoId:'ccccccc0003',title:'일반 드라마 줄거리 요약',nonOriginal:true,aiEvidence:false});a.setOnlineLookupResult({verified:true,items,rejected:[],channels:[channel],playlists:[]})});
+ assert.equal(await page.locator('#creatorVideoList article').count(),3);
+ await page.locator('#creatorOnlyAI').check();
  assert.equal(await page.locator('#creatorVideoList article').count(),2);
  await page.locator('#creatorVideoList article').first().dragTo(page.locator('#creatorEpisodeDrop'));
  assert.equal(await page.locator('#creatorEpisodeDrop article').count(),1);
