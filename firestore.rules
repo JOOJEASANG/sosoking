@@ -305,12 +305,12 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /flixWorkApprovals/{id} {
-   function invited() { return verifiedGoogle() && request.auth.token.get('email','') == resource.data.email; }
+   function invited() { return activeCreator() && creatorRole(request.auth.uid).channelId == resource.data.channelId; }
    allow get: if flixAdmin() || invited();
-   allow list: if flixAdmin() && request.query.limit <= 30;
+   allow list: if request.query.limit <= 30 && (flixAdmin() || invited());
    allow create: if flixAdmin() && id.matches('^[a-f0-9-]{36}$')
     && request.resource.data.keys().hasOnly(['email','channelId','work','baseline','state','uid','createdAt','expiresAt','respondedAt','publishedAt','version'])
-    && studioText(request.resource.data.email,254) && request.resource.data.email.size() > 3
+    && request.resource.data.email == ''
     && studioChannel(request.resource.data.channelId)
     && studioText(request.resource.data.work,90000) && request.resource.data.work.size() > 0
     && studioText(request.resource.data.baseline,90000)
@@ -351,6 +351,38 @@ service cloud.firestore {
    allow update: if flixAdmin() && resource.data.state == 'pending'
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','updatedAt'])
     && request.resource.data.state in ['reviewed','declined'] && request.resource.data.updatedAt == request.time;
+   allow delete: if false;
+  }
+  match /flixCreatorChannels/{channelId} {
+   allow get: if flixAdmin();
+   allow list: if flixAdmin() && request.query.limit <= 30;
+   allow create,update: if flixAdmin() && studioChannel(channelId)
+    && request.resource.data.keys().hasOnly(['name','url','ownerUid','updatedAt'])
+    && studioText(request.resource.data.name,120) && studioText(request.resource.data.url,250)
+    && studioText(request.resource.data.ownerUid,128) && request.resource.data.updatedAt == request.time
+    && (resource == null || resource.data.ownerUid == '' || resource.data.ownerUid == request.resource.data.ownerUid);
+   allow delete: if false;
+  }
+  match /flixCreatorChannelKeys/{key} {
+   allow get: if flixAdmin();
+   allow list,delete: if false;
+   allow create,update: if flixAdmin() && request.resource.data.keys().hasOnly(['channelId'])
+    && studioChannel(request.resource.data.channelId)
+    && (resource == null || resource.data.channelId == request.resource.data.channelId);
+  }
+  match /flixCreatorClaims/{uid} {
+   allow get: if flixAdmin() || (verifiedGoogle() && request.auth.uid == uid);
+   allow list: if flixAdmin() && request.query.limit <= 30;
+   allow create,update: if verifiedGoogle() && request.auth.uid == uid
+    && request.resource.data.keys().hasOnly(['key','url','code','state','updatedAt'])
+    && studioText(request.resource.data.key,150) && request.resource.data.key.size() > 0
+    && studioText(request.resource.data.url,250)
+    && request.resource.data.code is string && request.resource.data.code.matches('^[a-f0-9-]{36}$')
+    && request.resource.data.state == 'pending' && request.resource.data.updatedAt == request.time
+    && (resource == null || (resource.data.state == 'declined' && request.time >= resource.data.updatedAt + duration.value(30,'s')));
+   allow update: if flixAdmin() && resource.data.state == 'pending'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','updatedAt'])
+    && request.resource.data.state in ['approved','declined'] && request.resource.data.updatedAt == request.time;
    allow delete: if false;
   }
   // END FLIX CREATOR APPROVALS
