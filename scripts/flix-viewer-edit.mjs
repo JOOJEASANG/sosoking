@@ -1,5 +1,5 @@
 import {validateCatalog} from './flix-catalog-validation.mjs';
-import {removedVideoIds,excludeOriginals,deleteWorksPlan} from './flix-moderation.mjs';
+import {removedVideoIds,excludeOriginals,deleteWorksPlan,assertNoNewExcludedPublication} from './flix-moderation.mjs';
 const trim=(s,max)=>{if(typeof s!=='string'||s.trim().length>max)throw Error('입력 길이 또는 형식이 올바르지 않습니다.');return s.trim()};
 export function editWorkPlan(items,id,baseline,changes,settings={}){
  validateCatalog(items);
@@ -25,6 +25,7 @@ export function editWorkPlan(items,id,baseline,changes,settings={}){
  });
  if(old.finalEpisode!==undefined&&(w.status!=='완결'||w.episodes.length!==old.episodes.length||changes.episodes.some((p,i)=>p.sourceIndex!==i)))throw Error('최종회차가 확정된 작품입니다. 전체 관리자에서 확정을 해제하거나 회차를 다시 확정하세요.');
  const next=validateCatalog(items.map(x=>x.id===id?w:w.featuredFixed&&x.featuredFixed?{...x,featuredFixed:false}:x));
+ assertNoNewExcludedPublication(items,next,settings);
  const removed=removedVideoIds(items,next);
  return {items:next,removed,settings:excludeOriginals(settings,removed)};
 }

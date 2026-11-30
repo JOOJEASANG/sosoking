@@ -25,7 +25,7 @@ let countMetadata=null,countCheckedAt=0;let contentReview=[];let enriched=0,next
    if(truncated&&fallbackCount<7){fallbackCount++;const terms=[info.id.title,...(w.seriesAliases||[])].filter(Boolean).map(x=>x.replace(/[|]/g,' ').trim());const result=await searchSeries(info.seed,[...new Set(terms)].join('|').slice(0,450));found.push(...result.found);truncated=result.truncated;method='channel+search';}
    if(w.seriesPlaylist){try{const playlist=await lookupLinks('https://www.youtube.com/playlist?list='+w.seriesPlaylist,{key});if(playlist.verified&&playlist.items.some(c=>c.videoId===info.seed.videoId&&c.channelId===channel)){found.push(...playlist.items.filter(c=>c.channelId===channel));if(uploadCoverage(info,playlist))truncated=false;}}catch(e){console.log('Optional playlist lookup skipped:',String(e.message||'lookup failed').slice(0,120))}}
    found=[...new Map(found.map(c=>[c.videoId,c])).values()];foundCompilations.push(...found.filter(c=>compilationIdentity(c.title)&&info.keys.has(compilationIdentity(c.title).key)));
-   const plan=carePlan(next,w.id,registered,found,{excluded:[...excluded],truncated});next=plan.items;added+=plan.added;review.push(...plan.review);if(plan.reopened)reopened.push(w.id);
+   const plan=carePlan(next,w.id,registered,found,{excluded:[...excluded],truncated,requireAdminReview:true});next=plan.items;added+=plan.added;review.push(...plan.review);if(plan.reopened)reopened.push(w.id);
    row={id:w.id,reason:plan.reason,added:plan.added,method,reviewCount:plan.review.length,rejections:plan.rejections||{}};
   }
  }catch(e){row={id:w.id,reason:String(e.message||'scan failed').slice(0,150),added:0}}
@@ -45,7 +45,7 @@ if(dueGeneral){
  let checked=[];if(pendingIds.length){const result=await lookupLinks(pendingIds.join(' '),{key});if(!result.verified)throw Error('기존 후보 재검증 실패');checked=curateCandidates(result.items)}
  let discovered=[];try{discovered=await discover(known);generalAt=timestamp()}catch(e){details.push({id:'general',reason:String(e.message||'일반 수집 실패').slice(0,150)})}
  general=curateCandidates([...new Map([...checked,...discovered,...foundCompilations].map(c=>[c.videoId,c])).values()]);
- const result=autoPublishWorks(next,general.filter(c=>!known.has(c.videoId)),settings,Date.now(),{allowNewWorks:false});next=result.items;newWorks=result.published;enriched+=result.linked.length;console.log('Discovery summary:',JSON.stringify({candidates:general.length,trustedChannels:settings.trusted.length,verifiedAI:general.filter(c=>c.aiEvidence===true&&c.koreanEvidence===true&&c.verifiedPublic===true).length,newWorks:newWorks.length,compilations:result.linked.length}));
+ const result=autoPublishWorks(next,general.filter(c=>!known.has(c.videoId)),settings,Date.now(),{allowNewWorks:false,requireAdminReview:true});next=result.items;newWorks=result.published;enriched+=result.linked.length;console.log('Discovery summary:',JSON.stringify({candidates:general.length,trustedChannels:settings.trusted.length,verifiedAI:general.filter(c=>c.aiEvidence===true&&c.koreanEvidence===true&&c.verifiedPublic===true).length,newWorks:newWorks.length,compilations:result.linked.length}));
 }catch(e){details.push({id:'general',reason:String(e.message||'일반 수집 실패').slice(0,150)})}
 }
 if(added||newWorks.length||ageHidden.length||unavailableHidden.length||enriched){

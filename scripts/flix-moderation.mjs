@@ -17,3 +17,18 @@ export function deleteWorksPlan(items,ids,settings) {
  const next=items.filter(w=>!wanted.has(w.id)),removed=removedVideoIds(items,next);
  return {items:next,removed,settings:excludeOriginals(settings,removed)};
 }
+
+// Rights notices are not treated as proof of infringement. An authenticated owner
+// may promptly suspend access while verifying the notice, without erasing history.
+export function suspendRightsVideo(items,videoId,settings={}){
+ if(!/^[A-Za-z0-9_-]{11}$/.test(videoId||''))throw Error('원본 영상 ID 오류');
+ const affected=[];const next=items.map(w=>{const episode=w.episodes.some(e=>e.videoId===videoId),alternate=(w.compilations||[]).some(c=>c.videoId===videoId);if(!episode&&!alternate)return w;affected.push(w.id);return episode?{...w,hidden:true}:{...w,compilations:w.compilations.map(c=>c.videoId===videoId?{...c,hidden:true}:c)}});
+ return {items:next,affected,settings:excludeOriginals(settings,[videoId])};
+}
+// A confirmed exclusion must be explicitly removed before an excluded original
+// can be re-exposed via any ordinary catalog publication or quick edit.
+export function assertNoNewExcludedPublication(before,after,settings={}){
+ const visible=items=>new Set(items.filter(w=>!w.hidden).flatMap(w=>[...w.episodes,...(w.compilations||[]).filter(c=>!c.hidden)].map(e=>e.videoId)));
+ const prior=visible(before),next=visible(after),blocked=new Set(cleanCuration(settings).excluded);
+ if([...next].some(id=>blocked.has(id)&&!prior.has(id)))throw Error('등록 제외된 원본이 포함되어 있습니다. 권리 확인 후 제외 설정을 먼저 해제하세요.');
+}
