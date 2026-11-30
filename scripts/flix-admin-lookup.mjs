@@ -1,14 +1,14 @@
 import {parseYouTubeLinks,lookupLinks} from './flix-link-lookup.mjs';
-export async function tryDirectLookup(input,{config,lookup=lookupLinks}={}){
+export async function tryDirectLookup(input,{config,lookup=lookupLinks,skipVideoIds=[],onFallback=()=>{}}={}){
  const refs=parseYouTubeLinks(input);
  // Explicit video IDs and one official channel use the existing restricted browser key.
  // Upload-list calls are inexpensive; search.list and playlists stay server-side.
  if(!refs.every(r=>r.type==='video')&&!(refs.length===1&&['channel','handle'].includes(refs[0].type)))return null;
  try{
   const key=(await config())?.publicApiKey;
-  if(typeof key!=='string'||!key.trim())return null;
-  return await lookup(input,{key});
- }catch{return null}
+  if(typeof key!=='string'||!key.trim()){onFallback('브라우저 조회 키 미설정');return null;}
+  return await lookup(input,{key,skipVideoIds});
+ }catch(e){onFallback(e?.message||'직접 조회 실패');return null}
 }
 export function lookupQueueStatus(data,now=Date.now()){
  const at=data?.requestedAt?.toMillis?.();
@@ -25,3 +25,6 @@ export function queueConflict(data,now=Date.now()){
  if(data.status!=='pending'&&now-at<=60000)return '연속 조회는 1분 간격으로 가능합니다. 잠시 후 다시 시도하세요.';
  return '';
 }
+
+export function registeredLookupIds(catalog,approvals=[],now=Date.now()){const ids=new Set();const add=w=>{for(const e of [...(w?.episodes||[]),...(w?.compilations||[])])if(/^[A-Za-z0-9_-]{11}$/.test(e.videoId||''))ids.add(e.videoId)};for(const w of catalog||[])add(w);for(const d of approvals){if(d.state!=='approved'&&(d.state!=='pending'||!(d.expiresAt?.toMillis?.()>now)))continue;add(JSON.parse(d.work))}return ids}
+export function createChannelLookupCache({ttl=300000,max=12,now=Date.now}={}){const entries=new Map();const signature=ids=>[...ids].sort().join(' ');return {get(key,ids){const e=entries.get(key);if(!e||now()-e.at>=ttl||e.signature!==signature(ids)){entries.delete(key);return null}return {...structuredClone(e.result),cached:true}},set(key,ids,result){if(!result?.verified||result.lookupWarning)return;entries.delete(key);entries.set(key,{at:now(),signature:signature(ids),result:structuredClone(result)});while(entries.size>max)entries.delete(entries.keys().next().value)},clear(){entries.clear()}}}

@@ -195,3 +195,5 @@ section[data-studio-panel],#editor,#episodes,#linkResults,#candidates,.candidate
 
 /* Full channel URL entry, no fixed prefix. */
 .channel-lookup #creatorHandle{width:100%;min-width:0;box-sizing:border-box;min-height:46px;margin:0;font-size:14px;letter-spacing:0}#stageDialog #stageUrl{box-sizing:border-box;width:100%;min-width:0}@media(max-width:600px){.channel-lookup{grid-template-columns:minmax(0,1fr) auto}.channel-lookup #creatorHandle{font-size:13px}}
+
+.channel-lookup #lookupFresh{font-size:12px;min-height:32px;width:auto;padding:5px 10px;margin:0 0 0 6px;background:#252a36;border-color:#414754;color:#dce0e8}

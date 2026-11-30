@@ -1,3 +1,4 @@
+import {registeredLookupIds} from './flix-admin-lookup.mjs';
 import {readLookupRequest} from './flix-cost-reads.mjs';
 import {shouldReadScan,compactScan,scanFailed} from './flix-worker-state.mjs';
 import fs from 'node:fs/promises';import {initializeApp,applicationDefault} from 'firebase-admin/app';import {getFirestore,FieldValue,Timestamp} from 'firebase-admin/firestore';import {getAuth} from 'firebase-admin/auth';import {lookupLinks,parseYouTubeLinks} from './flix-link-lookup.mjs';import {validateCatalog} from './flix-catalog-validation.mjs';import {curateCandidates,POLICY_VERSION} from './flix-discovery-policy.mjs';import {cleanCuration,groupCandidates,metadataFields,originalIds,compilationItems,visibleCompilations,compilationIdentity} from '../public/flix/curation-core.js';import {dispatchPush} from './flix-push-worker.mjs';import {rankWorks,retainCompleteRankings,RECOMMENDATION_VERSION} from './flix-recommendations.mjs';import {dayOf} from './flix-stats-core.mjs';import {searchBudget,reserveSearch,trackingSuggestions,shouldScan} from './flix-operations-core.mjs';import {isFullEpisode} from './flix-discovery-policy.mjs';import {autoPublishWorks,hideAgeRestricted} from './flix-auto-publish.mjs';
@@ -23,7 +24,7 @@ async function processLookup(){
    const initial=seriesLookupResult(seed,[],{excluded:settings.excluded});
    const scan=await searchSeries(seed,initial.series.matchTitle);
    result=seriesLookupResult(seed,scan.found,{excluded:settings.excluded,truncated:scan.truncated,rejected:scan.rejected});
-  }else result=await lookupLinks(d.links,{key,searchFetcher:meteredSearch});
+  }else{const refs=parseYouTubeLinks(d.links),channelOnly=refs.length===1&&['channel','handle'].includes(refs[0].type);let skipVideoIds=[];if(channelOnly){const [cat,approvals]=await Promise.all([catalogRef.get(),db.collection('flixWorkApprovals').where('state','in',['pending','approved']).limit(301).get()]);if(approvals.size>300)throw Error('승인 대기 작품이 300개를 초과합니다. 완료·만료 요청을 먼저 정리하세요.');skipVideoIds=registeredLookupIds(cat.exists?validateCatalog(JSON.parse(cat.data().json)):[],approvals.docs.map(s=>s.data()));}result=await lookupLinks(d.links,{key,searchFetcher:meteredSearch,skipVideoIds});}
   if(Buffer.byteLength(JSON.stringify(result))>600000)throw Error('조회 결과가 너무 큽니다. 링크를 나누세요.');
  }catch(e){error=String(e.message||'조회 실패').slice(0,300)}
  await db.runTransaction(async tx=>{
