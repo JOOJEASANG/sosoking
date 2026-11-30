@@ -31,8 +31,8 @@ const polishedAdmin=adminHtml.replace('</style>','</style><link rel="stylesheet"
 fs.writeFileSync(path.join(adminDir,'index.html'),polishedAdmin);
 fs.copyFileSync('flix-review/admin/studio.css',path.join(adminDir,'studio.css'));
 fs.copyFileSync('flix-review/admin/admin.js',path.join(adminDir,'admin.js'));fs.copyFileSync('public/flix/curation-core.js',path.join(adminDir,'curation-core.js'));fs.copyFileSync('public/flix/quick-review.js',path.join(adminDir,'quick-review.js'));
-const validationSource=fs.readFileSync('scripts/flix-catalog-review.mjs','utf8');
-fs.writeFileSync(path.join(adminDir,'validation.js'),validationSource.slice(validationSource.indexOf('export const validId'),validationSource.indexOf('if(process.argv[1]')));
+// Serve exactly the validator used by public reads and automated publication.
+fs.copyFileSync('scripts/flix-catalog-validation.mjs',path.join(adminDir,'validation.js'));
 await bundle({entryPoints:['flix-review/admin/online.js'],outfile:path.join(adminDir,'online.js'),bundle:true,format:'esm',platform:'browser',external:['./admin.js'],minify:true});
 await bundle({entryPoints:['scripts/flix-member-auth.mjs'],outfile:path.join(dest,'member-auth.js'),bundle:true,format:'esm',platform:'browser',minify:true});
 await bundle({entryPoints:['scripts/flix-public-cloud.mjs'],outfile:path.join(dest,'cloud-catalog.js'),bundle:true,format:'esm',platform:'browser',minify:true});
