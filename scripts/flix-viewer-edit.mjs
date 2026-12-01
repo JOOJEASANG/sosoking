@@ -1,3 +1,4 @@
+import {genreValue} from '../public/flix/curation-core.js';
 import {validateCatalog} from './flix-catalog-validation.mjs';
 import {removedVideoIds,excludeOriginals,deleteWorksPlan,assertNoNewExcludedPublication} from './flix-moderation.mjs';
 const trim=(s,max)=>{if(typeof s!=='string'||s.trim().length>max)throw Error('입력 길이 또는 형식이 올바르지 않습니다.');return s.trim()};
@@ -7,7 +8,7 @@ export function editWorkPlan(items,id,baseline,changes,settings={}){
  if(!old||JSON.stringify(old)!==JSON.stringify(baseline))throw Error('작품이 변경되었습니다. 창을 닫고 다시 열어주세요.');
  if(changes.action==='delete')return deleteWorksPlan(items,[id],settings);
  const w=structuredClone(old);
- w.displayTitle=trim(changes.displayTitle,120);w.genre=trim(changes.genre,80);w.description=trim(changes.description,2000);
+ w.displayTitle=trim(changes.displayTitle,120);w.genre=genreValue(changes.genre);w.description=trim(changes.description,2000);
  w.status=changes.status;w.type=changes.type;if(typeof changes.automationLocked==='boolean')w.automationLocked=changes.automationLocked;
  w.hidden=changes.hidden===true;w.featured=changes.featured===true||changes.featuredFixed===true;w.featuredFixed=changes.featuredFixed===true;
  const enabled=w.status==='연재 중'&&changes.trackingEnabled===true;

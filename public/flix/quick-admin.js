@@ -8,6 +8,7 @@ export function setQuickAdmin(conn,profile){
 export function installQuickEditor(getCurrent,onSaved){
  const dialog=$('quickEditor'),form=$('quickEditorForm'),root=$('quickEpisodes'),status=$('quickEditStatus');
  if(!dialog)return;
+ form.elements.genre.placeholder='예: 액션, 판타지, 사극';
  const input=(name,value,type='text')=>{const e=document.createElement('input');e.type=type;e.name=name;e.value=value??'';return e};
  const label=(text,child)=>{const e=document.createElement('label');e.textContent=text;e.append(child);return e};
  function set(name,value){const e=form.elements[name];if(e.type==='checkbox')e.checked=!!value;else e.value=value??''}
@@ -22,7 +23,7 @@ export function installQuickEditor(getCurrent,onSaved){
  }
  function lock(value){busy=value;form.querySelectorAll('button,input,select,textarea').forEach(e=>e.disabled=value);$('quickEditorClose').disabled=value}
  function paint(w){baseline=w;set('displayTitle',w.displayTitle||'');set('genre',w.genre);set('description',w.description);set('status',w.status);set('type',w.type);set('hidden',w.hidden);set('automationLocked',w.automationLocked);set('featured',w.featured);set('featuredFixed',w.featuredFixed);set('trackingEnabled',w.tracking?.enabled);set('trackingAuto',w.tracking?.autoPublish);set('matchTitle',w.tracking?.matchTitle||w.title);$('quickOriginalTitle').textContent='등록 원본 작품명: '+w.title+' · 제작자: '+w.creator;root.replaceChildren(...w.episodes.map(episodeRow));$('quickFullAdmin').href='/admin/?work='+encodeURIComponent(w.id)}
- $('quickEditWork').onclick=async()=>{const w=getCurrent();if(!permitted||busy||!w)return;const version=++epoch;workId=w.id;baseline=null;status.textContent='최신 작품 정보 조회 중…';root.replaceChildren();dialog.showModal();lock(true);try{const result=await connection.readWork(workId);if(version!==epoch||!permitted)return;paint(result);status.textContent='표시용 이름은 원본 유튜브 제목을 바꾸지 않습니다.'}catch(e){if(version===epoch)status.textContent=e.message||'조회 실패'}finally{if(version===epoch){lock(false);$('quickEditorSave').disabled=!baseline;$('quickDelete').disabled=!baseline}}};
+ $('quickEditWork').onclick=async()=>{const w=getCurrent();if(!permitted||busy||!w)return;const version=++epoch;workId=w.id;baseline=null;status.textContent='최신 작품 정보 조회 중…';root.replaceChildren();dialog.showModal();lock(true);try{const result=await connection.readWork(workId);if(version!==epoch||!permitted)return;paint(result);status.textContent='표시용 이름은 원본 유튜브 제목을 바꾸지 않습니다. 회차 링크 변경은 전체 관리자에서 가능합니다.'}catch(e){if(version===epoch)status.textContent=e.message||'조회 실패'}finally{if(version===epoch){lock(false);$('quickEditorSave').disabled=!baseline;$('quickDelete').disabled=!baseline}}};
  async function save(action){if(!baseline||!permitted||busy)return;if(!confirm(action==='delete'?'작품을 삭제하고 원본 영상의 자동 재등록을 차단할까요?':'변경 사항을 실제 홈페이지에 공개 반영할까요?'))return;
  const data=new FormData(form),changes=Object.fromEntries(data);for(const n of ['hidden','featured','featuredFixed','trackingEnabled','trackingAuto','automationLocked'])changes[n]=form.elements[n].checked;
  changes.action=action;changes.episodes=[...root.children].map(row=>({sourceIndex:Number(row.dataset.source),displayTitle:row.querySelector('[name=epDisplay]').value,start:row.querySelector('[name=epStart]').value,end:row.querySelector('[name=epEnd]').value}));
