@@ -209,3 +209,5 @@ section[data-studio-panel],#editor,#episodes,#linkResults,#candidates,.candidate
 .manual-warning{color:#e5c18c!important;font-size:12px}.manual-block{color:#ff9cab!important;font-size:12px}#creatorRejected{margin:10px 0}#creatorRejectedList{max-height:200px;overflow:auto;font-size:13px}
 
 #creatorPublishHint{margin:6px 0;color:#b8c3d3;overflow-wrap:anywhere}#creatorBoardStatus:not(:empty){padding:10px;border-radius:8px;background:#25212d;border:1px solid #69404a;color:#ffd2da;overflow-wrap:anywhere}#creatorRegister:disabled{opacity:.55;cursor:not-allowed}
+
+@media(max-width:600px){.studio-authenticated #studioNav{grid-template-columns:repeat(5,minmax(0,1fr))}#studioNav .studio-primary-nav,#studioMore{font-size:11px;white-space:normal;text-align:center;padding-inline:2px}}
