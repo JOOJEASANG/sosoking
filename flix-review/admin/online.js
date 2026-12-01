@@ -8,7 +8,6 @@ import {existingMemberAdmin,hasAdminAccess} from '../../scripts/flix-admin-sessi
 import {initStudio,showStudio} from './studio-layout.js';
 import {approvalDraftUrl} from './admin.js';
 import {adminPublicationWorks,creatorChannel} from '../../scripts/flix-approval-plan.mjs';
-import {Timestamp} from 'firebase/firestore';
 import {connectViewerDashboard} from './viewer-dashboard.js';
 import {lookupLinks,parseYouTubeLinks} from '../../scripts/flix-link-lookup.mjs';
 import {tryDirectLookup,lookupQueueStatus,queueConflict,registeredLookupIds,createChannelLookupCache} from '../../scripts/flix-admin-lookup.mjs';
@@ -31,7 +30,7 @@ function showLookupResult(d){if(d.status==='pending')showPendingLookup(d);else i
 
 let refreshUnlockTimer;function disable(){historyEpoch++;if($('autoHistoryList'))$('autoHistoryList').replaceChildren();if($('autoHistoryStatus'))$('autoHistoryStatus').textContent='조회 대기';if($('autoHistoryLoad'))$('autoHistoryLoad').disabled=false;resetLookup();latestHealth=[];latestHealthAt=0;if($('healthList'))$('healthList').replaceChildren();if($('healthReport'))$('healthReport').textContent='재생 상태 기록 확인 중';if($('intakeList'))$('intakeList').replaceChildren();if($('intakeStatus'))$('intakeStatus').textContent='조회 대기';clearTimeout(refreshUnlockTimer);if($('candidateRefresh'))$('candidateRefresh').disabled=true;document.body.classList.remove('studio-authenticated');stopStats?.();stopStats=null;for(const stop of unsubscribers)stop();unsubscribers=[];authorizedUid=null;revision=0;$('workspace').hidden=true;$('publish').disabled=true;connectOnlineLookup(null);connectDirectPublish(null);connectQuickPublish(null);connectWorkDelete(null);connectCuration(null);setCuration({});setOnlineCatalog([])}
 const sameUser=(uid,token)=>auth?.currentUser?.uid===uid&&epoch===token;
-async function loadCloud(uid,token){const snap=await getDocFromServer(doc(db,'flixPublic','catalog'));let items,rev=0;if(snap.exists()){const d=snap.data();if(!Number.isInteger(d.revision)||d.revision<1)throw Error('공개 데이터 버전 오류');items=JSON.parse(d.json);rev=d.revision}else{const res=await fetch('/catalog.json',{cache:'no-store'});if(!res.ok)throw Error('기존 카탈로그 조회 실패');items=await res.json()}if(!sameUser(uid,token))return;resetLookup();setOnlineCatalog(items);revision=rev;authorizedUid=uid;
+async function loadCloud(uid,token){const snap=await getDocFromServer(doc(db,'flixPublic','catalog'));let items,rev=0;if(snap.exists()){const d=snap.data();if(!Number.isInteger(d.revision)||d.revision<1)throw Error('공개 데이터 버전 오류');items=JSON.parse(d.json);rev=d.revision}else throw Error('운영 카탈로그가 없습니다. 기존 샘플로 대체하지 않습니다.');if(!sameUser(uid,token))return;resetLookup();setOnlineCatalog(items);revision=rev;authorizedUid=uid;
 connectOnlineLookup(async (text,{force=false}={})=>{
  if(!sameUser(uid,token)||authorizedUid!==uid)throw Error('관리자 인증 필요');
  const series=text.startsWith('series:'),refs=parseYouTubeLinks(series?text.slice(7):text);

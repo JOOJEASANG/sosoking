@@ -112,7 +112,8 @@ installQuickEditor(()=>current,items=>{catalogLoadToken++;applyCatalog(items);$(
 for(const t of ['','드라마','영화','애니메이션']){const b=btn(t||'전체',()=>{type=t;render()});b.dataset.type=t;$('types').append(b)}
 let publicCloud;const cloudClient=()=>publicCloud??=import('/cloud-catalog.js').catch(error=>{publicCloud=null;throw error});
 // Local copies are provisional. A slow authoritative response still replaces them.
-const cachedCatalog=cachedRecord(CATALOG_CACHE,24*3600000)?.value;
+const productionCatalog=document.documentElement.dataset.liveCatalog==='required';
+const cachedCatalog=productionCatalog?null:cachedRecord(CATALOG_CACHE,24*3600000)?.value;
 if(Array.isArray(cachedCatalog))applyCatalog(cachedCatalog,{authoritative:false});
 const bootToken=++catalogLoadToken;
 const onlineData=cloudClient().then(m=>m.readPublicCatalog()).catch(()=>null);
@@ -120,8 +121,8 @@ let liveApplied=false;
 onlineData.then(data=>{if(bootToken===catalogLoadToken&&Array.isArray(data)){liveApplied=true;applyCatalog(data)}});
 cloudClient().then(m=>m.readRecommendations()).then(data=>{if(bootToken!==catalogLoadToken||!data)return;acceptRecommendations(data);heroIndex=0;if(catalogReady&&!current){render();showSharedWork()}}).catch(()=>{});
 void (async()=>{try{
- const staticData=fetch('./catalog.json',{cache:'no-cache',signal:AbortSignal.timeout(10000)}).then(r=>{if(!r.ok)throw Error('catalog');return r.json()}).catch(()=>null);
- let timer;await Promise.race([onlineData,new Promise(resolve=>{timer=setTimeout(resolve,3500)})]);clearTimeout(timer);
+ const staticData=productionCatalog?Promise.resolve(null):fetch('./catalog.json',{cache:'no-cache',signal:AbortSignal.timeout(10000)}).then(r=>{if(!r.ok)throw Error('catalog');return r.json()}).catch(()=>null);
+ let timer;await Promise.race([onlineData,new Promise(resolve=>{timer=setTimeout(resolve,productionCatalog?15000:3500)})]);clearTimeout(timer);
  if(!liveApplied&&!catalogReady&&bootToken===catalogLoadToken){const fallback=await staticData;if(!liveApplied&&!catalogReady&&bootToken===catalogLoadToken)applyCatalog(fallback,{authoritative:false});}
  if(!catalogReady)throw Error('catalog');
 }catch{if(!catalogReady){$('catalogLoading').replaceChildren(node('strong','작품을 불러오지 못했어요'),node('p','연결 상태를 확인한 뒤 다시 시도해주세요.'),btn('다시 시도',()=>$('refreshCatalog').click()));$('notice').textContent='작품 목록을 불러오지 못했습니다. 연결 상태를 확인해 주세요.';}}})();
@@ -136,7 +137,8 @@ $('refreshCatalog').onclick=async()=>{
   m.readRecommendations({force:true}).then(value=>{if(token===catalogLoadToken&&value){acceptRecommendations(value);if(!current){render();showSharedWork()}}}).catch(()=>{});
  }catch{status.textContent='최신 목록을 확인하지 못했습니다. 연결 상태를 확인해주세요.';}finally{b.disabled=false;}
 };
-window.addEventListener('storage',e=>{if(e.key!==CATALOG_CACHE)return;const row=cachedRecord(CATALOG_CACHE,24*3600000);if(row&&Array.isArray(row.value)){catalogLoadToken++;applyCatalog(row.value);$('catalogRefreshStatus').textContent='다른 탭에서 갱신한 최신 목록을 반영했습니다.'}});
+window.addEventListener('storage',e=>{if(e.key!==CATALOG_CACHE)return;const row=cachedRecord(CATALOG_CACHE,productionCatalog?5*60000:24*3600000);if(row&&Array.isArray(row.value)){catalogLoadToken++;applyCatalog(row.value);$('catalogRefreshStatus').textContent='다른 탭에서 갱신한 최신 목록을 반영했습니다.'}});
+if(productionCatalog){let liveCheckBusy=false;setInterval(async()=>{if(document.hidden||!current||liveCheckBusy)return;liveCheckBusy=true;const token=catalogLoadToken;try{const data=await (await cloudClient()).readPublicCatalog({force:true});if(token!==catalogLoadToken)return;if(!Array.isArray(data))throw Error('catalog');applyCatalog(data)}catch{if(token===catalogLoadToken&&current){closeWatch();$('notice').textContent='공개 상태를 확인할 수 없어 재생을 중지했습니다. 최신 목록을 확인해주세요.'}}finally{liveCheckBusy=false}},5*60000)}
 setInterval(()=>{if(youtubeIndex.at&&Date.now()-youtubeIndex.at>=YOUTUBE_STATS_MAX_AGE){youtubeIndex=youtubeStatsIndex(null);refreshYoutubeCounts();if(!current&&['ytViews','ytLikes'].includes($('sortFilter').value))render()}const list=recommendedWorks();if(!heroPaused&&!tvMode&&!current&&tab==='home'&&!type&&!genre&&!document.hidden&&!catalog.some(w=>w.featuredFixed)&&list.length>1&&!$('hero').matches(':hover')&&!$('hero').contains(document.activeElement)&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){heroIndex=(heroIndex+1)%list.length;hero(list[heroIndex])}},12000);
 
 function showNext(remaining){const next=currentCompilation?null:current?.episodes[index+1],b=$('nextPrompt');b.hidden=!next||!Number.isFinite(remaining)||remaining>20;const near=!b.hidden;if(near)b.textContent='다음 '+next.number+'화 ▶'+(remaining>0?' · '+Math.ceil(remaining)+'초':'');if(near!==cinemaNearEnd){cinemaNearEnd=near;revealCinema(!near)}}

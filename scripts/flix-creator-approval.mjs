@@ -4,7 +4,6 @@ import {firebaseApp} from './flix-firebase-client.mjs';
 import {memberApp,existingMemberAdmin,hasAdminAccess} from './flix-admin-session.mjs';
 import {parseSubmissionVideos,creatorChannel} from './flix-approval-plan.mjs';
 import {outreachStates,outreachMethods,outreachDraft,officialChannelLink,mailDraft} from './flix-creator-outreach.mjs';
-import {cachePublicValue,CATALOG_CACHE,RECOMMENDATIONS_CACHE} from '../public/flix/data-cache.js';
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search),mode=params.get('mode'),id=params.get('id'),root=$('body');
 const el=(tag,t)=>{const x=document.createElement(tag);if(t!==undefined)x.textContent=t;return x},status=t=>$('status').textContent=t,link=(t,url)=>{const a=el('a',t);a.href=url;return a},btn=(t,fn)=>{const b=el('button',t);b.type='button';b.onclick=fn;return b};
 const states={pending:'승인 대기',approved:'제작자 동의 완료',declined:'거절',published:'공개 완료',cancelled:'취소',reviewed:'검토 완료'};
