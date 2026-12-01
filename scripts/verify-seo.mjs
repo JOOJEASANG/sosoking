@@ -32,7 +32,7 @@ for(const address of urls){
  const schemas=[...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(match=>JSON.parse(match[1]));
  assert.ok(schemas.some(schema=>schema['@context']==='https://schema.org'&&schema.url===address),address);
 }
-const home=read('index.html');
+const home=read('index.html');const en=read('en/index.html');for(const id of ['mainNav','memberAccount','languageSwitch','hero','listing','watch','viewerConsent','viewerConsentAccept','memberDialog'])assert.ok(home.includes('id="'+id+'"')&&en.includes('id="'+id+'"'),'Shared viewer ID '+id);assert.equal(home.includes('data-live-catalog="required"'),en.includes('data-live-catalog="required"'));assert.ok(en.includes('/viewer-entry.js?v=language20261201'));assert.doesNotMatch(en,/\/en\/app\.js/);
 assert.ok(home.includes('href="'+host+'"'));
 const routes=JSON.parse(home.match(/id="seoRoutes">([\s\S]*?)<\/script>/)?.[1]||'null');
 assert.deepEqual(routes?.works,works.map(work=>work.id));
