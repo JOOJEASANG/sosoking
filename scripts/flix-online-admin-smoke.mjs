@@ -35,7 +35,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    assert.equal(columns,width<=900?1:2);
  }
 
- assert.equal(await page.locator('#studioNav > button').count(),3);assert.equal(await page.locator('#studioWorkTabs').count(),0);assert.ok(await page.locator('#studioApprovalNav').isVisible());assert.equal(await page.locator('#studioApprovalNav').getAttribute('href'),'/admin/?panel=intake');assert.equal(await page.locator('#studioCreatorNav a').count(),2);await page.locator('#studioMore').click();assert.ok(await page.locator('#studioMoreMenu a[href="/creator-studio/approval/?mode=admin"]').isVisible());await page.keyboard.press('Escape');assert.equal(await page.locator('#stageDialog,#stageApproval').count(),0);
+ assert.equal(await page.locator('#studioNav > button').count(),3);assert.equal(await page.locator('#studioWorkTabs').count(),0);assert.ok(await page.locator('#studioApprovalNav').isVisible());assert.equal(await page.locator('#studioApprovalNav').getAttribute('href'),'/admin/?panel=intake');assert.equal(await page.locator('#studioCreatorNav a').count(),1);assert.ok(await page.locator('#studioCreatorsNav').isVisible());assert.equal(await page.locator('#studioCreatorsNav').getAttribute('href'),'/admin/creators/');await page.locator('#studioMore').click();assert.equal(await page.locator('#studioMoreMenu a[href="/creator-studio/approval/?mode=admin"]').count(),0);await page.keyboard.press('Escape');assert.equal(await page.locator('#stageDialog,#stageApproval').count(),0);
  // Mobile menu, edit dock and collapsible episode editor. Load the real
  // editor with a local catalog fixture: draft state must come from actual
  // input/change events, not a synthetic status that a blur can overwrite.
