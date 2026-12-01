@@ -115,27 +115,36 @@ export function manualVideoWarnings(c){return [c?.typeHint==='trailer'?'예고�
 // Title heuristics are advisory for explicitly reviewed manual selections only.
 export function manualSeriesWarning(rows,target){const keys=new Set(rows.map(c=>sourceEpisode(c.title)?.key).filter(Boolean));const expected=target?workSeriesKeys(target):null;return target?[...keys].some(k=>!expected.has(k))?'원본 제목에서 기존 작품명과 다른 이름이 감지되었습니다. 같은 작품인지 직접 확인하세요.':'':keys.size>1?'원본 제목에서 서로 다른 작품명이 감지되었습니다. 같은 작품의 회차라면 직접 확인 후 등록할 수 있습니다.':''}
 
- // A replacement preserves the ordinal and user-facing title, but never carries
- // the previous video's timing, duration, publication date or original title.
+ // A replacement preserves the ordinal, with an optional manually chosen display title.
+ // A changed video never carries the old timing, duration, publication date or original title.
 export function episodeReplacementId(input){
  const raw=String(input||'').trim();
  const ids=videoId(raw)?[raw]:quickEpisodeIds(raw);
  if(ids.length!==1)throw Error('교체할 YouTube 영상 링크 한 개만 입력하세요.');
  return ids[0];
 }
-export function episodeReplacement(work,oldEpisode,id,evidence,items,settings={},seedId){
- if(!work||!oldEpisode||!videoId(id)||id===oldEpisode.videoId)throw Error('현재 회차와 다른 영상 링크를 입력하세요.');
+export function episodeReplacement(work,oldEpisode,id,evidence,items,settings={},seedId,{keepDisplayTitle=false}={}){
+ if(!work||!oldEpisode||!videoId(id))throw Error('올바른 회차 영상 링크를 입력하세요.');
+ const same=id===oldEpisode.videoId;
  const rows=new Map(evidence.map(c=>[c.videoId,c])),c=rows.get(id);
- const seed=rows.get(seedId),channel=work.sourceChannelId||(seedId!==id&&work.episodes.some(e=>e.videoId===seedId)&&seed?.verifiedPublic===true&&seed.channelId);
+ const seed=rows.get(seedId),channel=work.sourceChannelId||((seedId!==id||same)&&work.episodes.some(e=>e.videoId===seedId)&&seed?.verifiedPublic===true&&seed.channelId);
  if(!channelId(channel))throw Error('기존 작품의 공식 제작자 채널을 확인하지 못했습니다.');
- const block=manualVideoBlock(c,{...settings,registered:items.flatMap(originalIds)});
+ const block=manualVideoBlock(c,{...settings,registered:items.flatMap(originalIds).filter(x=>!same||x!==id)});
  if(block)throw Error(block);
  if(c.channelId!==channel)throw Error('기존 작품과 다른 제작자 채널의 영상입니다.');
  if(c.typeHint==='compilation'||compilationIdentity(c.title))throw Error('몰아보기 영상은 별도 등록하세요.');
  if(typeof c.title!=='string'||!c.title.trim())throw Error('원본 영상 제목 확인 필요');
  const [episode]=candidateEpisodes(c,oldEpisode.number);
  if(!episode.duration||!Number.isFinite(episode.duration))throw Error('영상 길이를 확인하지 못했습니다.');
- return {channel,episode:{...episode,...(oldEpisode.displayTitle?{displayTitle:oldEpisode.displayTitle}:{})},warnings:manualVideoWarnings(c)};
+ if(!episode.publishedAt||!/^\d{4}-\d{2}-\d{2}$/.test(episode.publishedAt)||!Number.isFinite(Date.parse(episode.publishedAt)))throw Error('영상 공개일을 확인하지 못했습니다.');
+ // Refreshing the same original must not destroy an intentional chapter range.
+ if(same){
+  const start=oldEpisode.start||0,end=oldEpisode.end;
+  if(start>=episode.duration||end!==undefined&&(end>episode.duration||end<=start))throw Error('기존 재생 구간이 새 영상 길이를 벗어납니다. 구간을 먼저 수정하세요.');
+  episode.start=start;
+  if(end!==undefined){episode.end=end;episode.duration=end-start}
+ }
+ return {channel,episode:{...episode,...(keepDisplayTitle&&oldEpisode.displayTitle?{displayTitle:oldEpisode.displayTitle}:{})},warnings:manualVideoWarnings(c)};
 }
 
 // Keep the existing catalog genre string compatible with older releases.
