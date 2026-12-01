@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {compilationIdentity,matchingCompilationWorks,addCompilation,originalIds,reorganizeWorks} from '../public/flix/curation-core.js';
+import {compilationIdentity,matchingCompilationWorks,addCompilation,originalIds,reorganizeWorks,manualVideoBlock,manualVideoWarnings} from '../public/flix/curation-core.js';
 import {validateCatalog} from './flix-catalog-validation.mjs';
 import {validateCatalog as localValidate} from './flix-catalog-review.mjs';
 import {autoPublishWorks,hideAgeRestricted} from './flix-auto-publish.mjs';
@@ -16,3 +16,5 @@ test('duplicate originals rejected by both catalog validators and age restrictio
 test('ambiguous or missing channel identity stays in review',()=>{const legacy={...work};delete legacy.sourceChannelId;assert.equal(autoPublishWorks([legacy],[c],{trusted:[channel]},now).published.length,0);assert.throws(()=>addCompilation([work],work.id,{...c,channelId:'UC'+'b'.repeat(22)},{manual:true}));assert.equal(autoPublishWorks([{...work,automationLocked:true}],[c],{trusted:[channel]},now).linked.length,0);});
 
 test('moving episodes cannot silently drop attached compilation',()=>{const items=addCompilation([work],work.id,c);assert.throws(()=>reorganizeWorks(items,{sourceId:work.id,numbers:[1],newTitle:'새 작품',newId:'split-new'}),/몰아보기/);});
+
+test('manual short compilations pass validation while automatic minimum remains unchanged',()=>{const short={...c,duration:'PT90S'};assert.throws(()=>addCompilation([work],work.id,short),/10분/);const items=addCompilation([work],work.id,short,{manual:true});assert.equal(items[0].compilations[0].duration,90);assert.doesNotThrow(()=>validateCatalog(items));assert.equal(manualVideoBlock(short),'');assert.match(manualVideoBlock({...short,verifiedPublic:false}),/API/);assert.match(manualVideoBlock({...short,adultLabel:true}),/성인/);assert.match(manualVideoBlock(short,{excluded:[short.videoId]}),/제외/);assert.match(manualVideoBlock(short,{held:[short.videoId]}),/보류/);assert.match(manualVideoBlock(short,{registered:[short.videoId]}),/등록/);assert.ok(manualVideoWarnings({...short,nonOriginal:true,typeHint:'trailer'}).length>=2)});

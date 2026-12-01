@@ -83,7 +83,7 @@ function renderCandidates(){const root=$('candidates');root.replaceChildren();co
 export function connectQuickPublish(fn){quickPublish=fn;chosenGroups.clear();renderCandidates()}
 export function acceptQuickCatalog(items){validateCatalog(items);catalog=structuredClone(items);publishedBaseline=JSON.stringify(catalog);chosenGroups.clear();load(selected&&catalog.some(w=>w.id===selected)?selected:null)}
 export function connectCuration(fn){curationWrite=fn;excludedGroups.clear();renderCandidates()}
-export function setCuration(value){curation=cleanCuration(value);candidatePage=0;renderCandidates()}
+export function setCuration(value){curation=cleanCuration(value);candidatePage=0;renderCandidates();if(lookupData)renderCreatorBoard()}
 $('query').oninput=$('candidateKind').onchange=$('candidateSort').onchange=()=>{candidatePage=0;renderCandidates()};$('candidatePrev').onclick=()=>{candidatePage=Math.max(0,candidatePage-1);renderCandidates()};$('candidateNext').onclick=()=>{candidatePage++;renderCandidates()};$('download').onclick=()=>{try{validateCatalog(catalog);if(!catalog.length)throw Error('빈 카탈로그는 내보낼 수 없습니다.');const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(catalog,null,2)+'\n'],{type:'application/json'}));a.download='catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);msg(online?'카탈로그 백업 완료.':'검증 완료. GitHub PR로 반영하세요.')}catch(err){msg(err.message)}};refresh();
 let lookupData=null,registeredLookupIds=new Set();
 export function setRegisteredLookupIds(ids){registeredLookupIds=new Set(ids)}
