@@ -167,6 +167,17 @@ export function genreOptions(works,remembered=[]){
  return genreTags(values.join('·')).sort((a,b)=>a.localeCompare(b,'ko'));
 }
 
+/** Exact genre-tag rename; unrelated tags and work fields are never changed. */
+export function renameGenre(items,remembered,from,to){
+ const old=genreTags(from),next=genreTags(to);
+ if(old.length!==1||next.length!==1||next[0].length>24)throw Error('기존 장르와 새 장르 이름을 각각 한 개씩 입력하세요 (24자 이하).');
+ const matches=g=>g.toLocaleLowerCase('ko')===old[0].toLocaleLowerCase('ko');
+ if(!genreOptions(items,remembered).some(matches))throw Error('저장된 장르를 선택하세요.');
+ if(old[0]===next[0])throw Error('변경할 새 이름을 입력하세요.');
+ const map=tags=>tags.map(g=>matches(g)?next[0]:g);
+ let count=0;const works=items.map(w=>{const tags=genreTags(w.genre);if(!tags.some(matches))return w;count++;return {...w,genre:genreValue(map(tags).join('·'))}});
+ return {items:works,remembered:genreOptions([],map(genreOptions([],remembered)).concat(next)).slice(0,300),count};
+}
 export function insertExternalEpisode(items,workId,position,id,evidence,settings={}){
  const w=items.find(x=>x.id===workId);
  if(!w||w.hidden||!Number.isInteger(position)||position<1||position>w.episodes.length+1)throw Error('공개 작품과 삽입할 회차 위치를 선택하세요.');

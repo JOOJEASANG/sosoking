@@ -20,7 +20,7 @@ try{
  await page.evaluate(()=>window.blockMember=false);await page.locator('#memberGoogle').click();await page.locator('#memberLargeAvatar').waitFor({state:'visible'});
  assert.equal(await page.locator('#memberName').textContent(),'테스트 Google 프로필');assert.ok(await page.locator('#memberGoogle').isHidden());assert.ok(await page.locator('#memberAdmin').isHidden());assert.equal(new URL(page.url()).pathname,'/');
  await page.locator('#memberClose').click();await page.locator('#memberAvatar').waitFor({state:'visible'});
- assert.equal(await page.locator('#memberAvatar').getAttribute('src'),'https://lh3.googleusercontent.com/test-photo');
+ assert.equal(await page.locator('#memberAvatar').getAttribute('src'),'https://lh3.googleusercontent.com/test-photo');assert.ok(await page.locator('#memberLabel').isHidden());assert.equal(await page.locator('#memberAccount').getAttribute('data-signed-in'),'true');
  for(const [width,height] of [[320,700],[390,844],[844,390],[1280,800]]){
   await page.setViewportSize({width,height});const g=await page.locator('#memberAccount').evaluate(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:innerWidth,scroll:document.documentElement.scrollWidth}});assert.ok(g.left>=0&&g.right<=g.width+1&&g.scroll<=g.width+1,JSON.stringify(g));
  }
