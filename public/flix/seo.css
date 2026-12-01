@@ -56,3 +56,6 @@
 @media(prefers-reduced-motion:reduce){.seo-page .seo-card{transition:none}.seo-page .seo-card:hover{transform:none}}
 
 .seo-page [hidden]{display:none!important}
+
+/* Keep the creator workspace shortcut visible and all menu targets touch accessible. */
+.public-header .public-nav a{min-height:44px}.public-header-cta{min-height:44px}
