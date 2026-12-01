@@ -259,7 +259,7 @@ service cloud.firestore {
     && request.resource.data.keys().hasOnly(['name','bio','tools','noteTitle','note','news','channel','video','updatedAt'])
     && studioContent(request.resource.data) && request.resource.data.updatedAt == request.time
     && (resource == null || request.time >= resource.data.updatedAt + duration.value(30,'s'));
-   allow delete: if false;
+   allow delete: if flixAdmin();
   }
   match /flixCreatorReviews/{uid} {
    allow get: if flixAdmin() || (flixMember() && request.auth.uid == uid);
@@ -354,7 +354,7 @@ service cloud.firestore {
    allow update: if flixAdmin() && resource.data.state == 'pending'
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','updatedAt'])
     && request.resource.data.state in ['reviewed','declined'] && request.resource.data.updatedAt == request.time;
-   allow delete: if false;
+   allow delete: if flixAdmin();
   }
   match /flixCreatorChannels/{channelId} {
    allow get: if flixAdmin();
@@ -386,7 +386,7 @@ service cloud.firestore {
    allow update: if flixAdmin() && resource.data.state == 'pending'
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','updatedAt'])
     && request.resource.data.state in ['approved','declined'] && request.resource.data.updatedAt == request.time;
-   allow delete: if false;
+   allow delete: if flixAdmin();
   }
   // END FLIX CREATOR APPROVALS
   // BEGIN FLIX CREATOR OUTREACH

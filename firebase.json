@@ -54,6 +54,28 @@
           }
         ]
       }
+    ],
+    "redirects": [
+      {
+        "source": "/en",
+        "destination": "/",
+        "type": 301
+      },
+      {
+        "source": "/en/rights{,/**}",
+        "destination": "/rights/",
+        "type": 301
+      },
+      {
+        "source": "/en/policy{,/**}",
+        "destination": "/terms/",
+        "type": 301
+      },
+      {
+        "source": "/en/**",
+        "destination": "/",
+        "type": 301
+      }
     ]
   },
   "firestore": {

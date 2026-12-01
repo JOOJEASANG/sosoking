@@ -54,6 +54,15 @@ try{
  await page.locator('#hero').waitFor({state:'visible'});
  assert.equal(await page.locator('#viewerConsent').isVisible(),false);
  const live=await browser.newPage();await live.route('https://**',route=>route.abort());await live.route('**/cloud-catalog.js',route=>route.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return null}export async function readRecommendations(){return null}'}));let staleReads=0;await live.route('**/catalog.json',route=>{staleReads++;return route.continue()});await live.route(base+'/',route=>route.fulfill({contentType:'text/html',body:fs.readFileSync('dist-public/index.html','utf8').replace('<html lang="ko">','<html lang="ko" data-live-catalog="required">')}));await live.addInitScript(()=>localStorage.setItem('sosoking.flix.policyConsent','2026-11-30-v1'));await live.goto(base+'/');await live.locator('#catalogLoading').filter({hasText:'작품을 불러오지 못했어요'}).waitFor();assert.equal(staleReads,0,'production must not resurrect deployment snapshot when cloud is unavailable');await live.close();
+ // A long-open list may contain a work removed by the operator before the click.
+ const removed=await browser.newPage();await removed.route('https://**',route=>route.abort());
+ const original=fs.readFileSync('dist-public/catalog.json','utf8');
+ await removed.route('**/cloud-catalog.js',route=>route.fulfill({contentType:'text/javascript',body:'let reads=0;export async function readPublicCatalog(){return ++reads===1?'+original+':[]}export async function readRecommendations(){return null}'}));
+ await removed.route(base+'/',route=>route.fulfill({contentType:'text/html',body:fs.readFileSync('dist-public/index.html','utf8').replace('<html lang="ko">','<html lang="ko" data-live-catalog="required">')}));
+ await removed.addInitScript(()=>localStorage.setItem('sosoking.flix.policyConsent','2026-11-30-v1'));
+ await removed.goto(base+'/');await removed.locator('#hero .primary').click();
+ await removed.locator('#notice').filter({hasText:'선택한 작품 또는 회차가 현재 공개 목록에 없습니다.'}).waitFor();
+ assert.equal(await removed.locator('#watch').isVisible(),false,'a removed title cannot open a player from an old list');await removed.close();
  assert.equal(errors.length,0,errors.join('; '));
  console.log('Startup regressions passed: consent gating, optional login outage, module reload recovery');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}
