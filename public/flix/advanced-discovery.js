@@ -4,3 +4,7 @@ export function advancedMatch(w,{episodes='',runtime='',year=''}={}){
  return (!episodes||(episodes==='single'?n===1:episodes==='short'?n>=2&&n<=5:n>=6))&&(!runtime||t!==null&&(runtime==='long'?t>7200:t<=Number(runtime)*60))&&(!year||latest.slice(0,4)===year);
 }
 export function sortWorks(works,sort){if(!sort)return works;return [...works].sort((a,b)=>{if(sort==='title')return (a.displayTitle||a.title).localeCompare(b.displayTitle||b.title,'ko');if(sort==='episodes')return b.episodes.length-a.episodes.length||a.title.localeCompare(b.title);if(sort==='duration')return (workRuntime(a)??Infinity)-(workRuntime(b)??Infinity)||a.title.localeCompare(b.title);return String(b.episodes.map(e=>e.publishedAt||'').sort().at(-1)||'').localeCompare(String(a.episodes.map(e=>e.publishedAt||'').sort().at(-1)||''))})}
+
+// A one-episode work still in production is a series, not a standalone film.
+export function workFormat(w){return (w.episodes.length>1||w.status==='연재 중'||w.tracking?.enabled===true||Number(w.season)>0)?'시리즈':'단편'}
+export function matchesWorkType(w,type){return !type||(type==='단편'||type==='시리즈'?workFormat(w)===type:w.type===type)}

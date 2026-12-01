@@ -79,7 +79,7 @@ await page.getByRole('button',{name:'홈',exact:true}).click();await page.getByR
    });
    const {main,footer,vw}=geometry;
    assert.ok(Math.abs(main.left-footer.left)<=1&&Math.abs(main.right-footer.right)<=1&&Math.abs(main.contentLeft-footer.contentLeft)<=1&&Math.abs(main.contentRight-footer.contentRight)<=1,'footer/main alignment '+width+' '+JSON.stringify(geometry));
-   assert.ok(Math.abs(main.width-Math.min(vw,width>=1051?1320:1180))<=1,'preserve viewer shell '+width+' '+JSON.stringify(geometry));
+   assert.ok(Math.abs(main.width-Math.min(vw,1320))<=1,'preserve viewer shell '+width+' '+JSON.stringify(geometry));
  }
  await page.setViewportSize({width:320,height:700});
  await page.goto(base+'/works/seocho-24/?ep=2');

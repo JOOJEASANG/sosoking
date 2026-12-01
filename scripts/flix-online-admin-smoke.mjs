@@ -174,8 +174,8 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.locator('#catalogFile').setInputFiles({name:'empty-catalog.json',mimeType:'application/json',buffer:Buffer.from('[]')});
  await page.waitForFunction(()=>document.querySelector('#catalogFile').value==='');
  assert.ok(await page.evaluate(async()=>(await import('/admin/admin.js')).getOnlineCatalog().some(w=>w.title==='초안 보존 검증')),'cancelled import must keep the unpublished draft');
- const dockAlignment=await page.evaluate(()=>{const content=document.querySelector('.studio-content').getBoundingClientRect(),dock=document.querySelector('#studioMobileDock').getBoundingClientRect();return Math.abs(content.left-dock.left)+Math.abs(content.right-dock.right)});
- assert.ok(dockAlignment<=2,'desktop action dock must align with editor content');
+ for(const width of [768,900,901,1280,1320,1440,1920,2560]){await page.setViewportSize({width,height:800});const dockAlignment=await page.evaluate(()=>{const content=document.querySelector('.studio-content').getBoundingClientRect(),dock=document.querySelector('#studioMobileDock').getBoundingClientRect();return Math.abs(content.left-dock.left)+Math.abs(content.right-dock.right)});assert.ok(dockAlignment<=2,'desktop action dock must align with editor content at '+width+'px; deviation '+dockAlignment)}
+ await page.setViewportSize({width:1280,height:800});
 
  // Exclude non-registerable candidates and delete registered works via mocked writes.
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.setOnlineCatalog(await(await fetch('/catalog.json')).json());a.connectCuration(async(kind,ids,add)=>{window.moderationExcluded=ids;return {excluded:add?ids:[],held:[],trusted:[]}});a.setOnlineCandidates([{title:'일반 영상 테스트',creator:'테스트 채널',videoId:'ccccccc0001',duration:'PT8M',discoveryKind:'popular'}]);a.connectWorkDelete(async ids=>{window.deletedWorks=ids;const old=a.getOnlineCatalog();a.acceptQuickCatalog(old.filter(w=>!ids.includes(w.id)));return {count:ids.length,removed:1}})});
