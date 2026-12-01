@@ -24,6 +24,16 @@ try{
   assert.ok(await page.locator('.approval-tabs button').first().isVisible());
   assert.ok((await page.locator('[data-tone="primary"]').boundingBox()).height>=44);
  }
+ // Exercise the actual local planner module without Firebase or production writes.
+ await page.goto(base+'/creator-studio/approval/?tab=schedule');await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{const {mountProductionCalendar}=await import('/creator-studio/production-calendar.js');const root=document.querySelector('#body');root.hidden=false;root.replaceChildren();window.planner=mountProductionCalendar(root,{uid:'fixture-user',channel:'fixture-channel',today:'2026-12-02'})});
+ await page.getByRole('button',{name:'+ 일정 추가',exact:true}).click();await page.getByLabel('일정명',{exact:true}).fill('3화 영상 편집');await page.getByLabel('작업 단계',{exact:true}).selectOption('편집');await page.getByRole('button',{name:'저장',exact:true}).click();assert.match(await page.locator('.planner-events').textContent(),/3화 영상 편집/);assert.equal(await page.evaluate(()=>window.planner.getEvents().length),1);
+ await page.locator('.planner-events').getByRole('button',{name:'완료',exact:true}).click();assert.match(await page.locator('.planner-events').textContent(),/편집 · 완료/);
+ await page.evaluate(async()=>{const {mountProductionCalendar}=await import('/creator-studio/production-calendar.js');const root=document.querySelector('#body');root.replaceChildren();window.planner=mountProductionCalendar(root,{uid:'fixture-user',channel:'fixture-channel',today:'2026-12-02'})});assert.match(await page.locator('.planner-events').textContent(),/3화 영상 편집/);
+ await page.locator('.planner-events').getByRole('button',{name:'수정',exact:true}).click();await page.getByLabel('일정명',{exact:true}).fill('최종 편집');await page.getByRole('button',{name:'저장',exact:true}).click();assert.match(await page.locator('.planner-events').textContent(),/최종 편집/);await page.getByRole('button',{name:'다음 달',exact:true}).click();assert.match(await page.locator('.planner-toolbar h3').textContent(),/2027년 1월/);await page.getByRole('button',{name:'오늘',exact:true}).click();
+ for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'planner overflow '+width)}
+ page.once('dialog',d=>d.accept());await page.locator('.planner-events').getByRole('button',{name:'삭제',exact:true}).click();assert.equal(await page.evaluate(()=>window.planner.getEvents().length),0);
+ await page.evaluate(async()=>{const {mountProductionCalendar}=await import('/creator-studio/production-calendar.js');const root=document.querySelector('#body');root.replaceChildren();window.planner=mountProductionCalendar(root,{preview:true,today:'2026-12-02',storage:{getItem(){throw Error('preview read')},setItem(){throw Error('preview write')}}})});assert.ok(await page.getByRole('button',{name:'+ 일정 추가',exact:true}).isDisabled());assert.equal(await page.locator('.planner-events article').count(),2);
  assert.equal(errors.length,0,errors.join('; '));
  console.log('Creator directory, studio editor and approval layout passed at four widths (DOM fixtures; no production writes)');
 }finally{await browser?.close();server.close()}
