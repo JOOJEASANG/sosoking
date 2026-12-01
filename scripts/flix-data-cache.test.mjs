@@ -34,3 +34,33 @@ test('a pending read cannot overwrite a newer publication in another tab',async(
  await Promise.resolve();now=2000;cachePublicValue('publication-race',['new'],{now,store});resolve(['old']);
  assert.deepEqual(await pending,['new']);assert.deepEqual(cachedRecord('publication-race',10000,{now,store}).value,['new']);
 });
+
+test('manual refresh cannot reuse a concurrent cache-only read',async()=>{
+ const store=memory();let calls=0;const now=()=>1000;
+ cachePublicValue('force-race','old',{store,now:1000});
+ const options={ttl:10000,store,now,locks:null},fetch=async()=>{calls++;return 'new'};
+ const regular=cachedRead('force-race',fetch,options);
+ const forced=cachedRead('force-race',fetch,{...options,force:true});
+ assert.equal(await regular,'old');assert.equal(await forced,'new');assert.equal(calls,1);
+});
+test('an unavailable Web Lock falls back without retrying a failed fetch',async()=>{
+ const store=memory();let calls=0;
+ const denied={request:async()=>{throw Error('lock unavailable')}};
+ assert.equal(await cachedRead('denied-lock',async()=>{calls++;return 1},{ttl:10000,store,locks:denied}),1);
+ const working={request:async(_key,fn)=>fn()};
+ await assert.rejects(cachedRead('failed-fetch',async()=>{calls++;throw Error('offline')},{ttl:10000,store,locks:working}),/offline/);
+ assert.equal(calls,2);
+});
+test('a publication in the same millisecond wins over a pending old read',async()=>{
+ const store=memory();let resolve;const now=()=>1000;
+ cachePublicValue('same-ms','initial',{store,now:1000});
+ const pending=cachedRead('same-ms',()=>new Promise(r=>resolve=r),{ttl:10000,force:true,store,now,locks:null});
+ await Promise.resolve();
+ cachePublicValue('same-ms','published',{store,now:1000});resolve('old');
+ assert.equal(await pending,'published');
+});
+test('oversized records do not replace the cache with an unreadable entry',()=>{
+ const store=memory();cachePublicValue('large',1,{store,now:1000});
+ cachePublicValue('large','a'.repeat(750000),{store,now:1000});
+ assert.equal(store.getItem('large'),null);
+});
