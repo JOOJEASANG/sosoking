@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {Resvg} from '@resvg/resvg-js';
 import {build as bundle} from 'esbuild';
 import {generateSeo} from './flix-seo.mjs';
+import {englishShell} from './flix-english-shell.mjs';
 const src='public/flix',dest='dist-public';
 const asset=fs.readFileSync(path.join(src,'brand-icon-source.jpg'));
 const logo=fs.readFileSync(path.join(src,'brand-logo.webp'));
@@ -40,7 +41,7 @@ console.log('Online admin and public catalog client built');
 
 await bundle({entryPoints:['scripts/flix-analytics.mjs'],outfile:path.join(dest,'viewer-analytics.js'),bundle:true,format:'esm',platform:'browser',minify:true});
 
-const seoCatalog=JSON.parse(fs.readFileSync(process.env.FLIX_SEO_CATALOG||path.join(src,'catalog.json'),'utf8'));if(process.env.FLIX_SEO_CATALOG){fs.writeFileSync(path.join(dest,'catalog.json'),JSON.stringify(seoCatalog));const home=path.join(dest,'index.html');fs.writeFileSync(home,fs.readFileSync(home,'utf8').replace('<html lang="ko">','<html lang="ko" data-live-catalog="required">'));}const seoUrls=generateSeo(dest,seoCatalog);console.log('SEO pages:',seoUrls.length);
+const seoCatalog=JSON.parse(fs.readFileSync(process.env.FLIX_SEO_CATALOG||path.join(src,'catalog.json'),'utf8'));if(process.env.FLIX_SEO_CATALOG){fs.writeFileSync(path.join(dest,'catalog.json'),JSON.stringify(seoCatalog));const home=path.join(dest,'index.html');fs.writeFileSync(home,fs.readFileSync(home,'utf8').replace('<html lang="ko">','<html lang="ko" data-live-catalog="required">'));}const enHome=path.join(dest,'en','index.html');fs.mkdirSync(path.dirname(enHome),{recursive:true});fs.writeFileSync(enHome,englishShell(fs.readFileSync(path.join(dest,'index.html'),'utf8')));const seoUrls=generateSeo(dest,seoCatalog);const homeRoutes=fs.readFileSync(path.join(dest,'index.html'),'utf8').match(/<script type="application\/json" id="seoRoutes">[\s\S]*?<\/script>/)?.[0];if(homeRoutes)fs.writeFileSync(enHome,fs.readFileSync(enHome,'utf8').replace('</head>',()=>homeRoutes+'</head>'));console.log('SEO pages:',seoUrls.length);
 
 await bundle({entryPoints:['scripts/flix-viewer-stats.mjs'],outfile:path.join(dest,'viewer-stats.js'),bundle:true,format:'esm',platform:'browser',minify:true});
 
