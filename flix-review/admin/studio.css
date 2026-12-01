@@ -254,3 +254,22 @@ section[data-studio-panel]{padding:16px;border-radius:12px}section[data-studio-p
 
 /* Fixed artwork footprint and no browser scroll anchoring on the re-rendered list. */
 .creator-video img{display:block;flex:none;aspect-ratio:16/9;object-fit:cover}.creator-list{overflow-anchor:none;scroll-behavior:auto}#creatorListHeading{scroll-margin-top:14px}
+
+/* Compact operator design: quiet borders, small corners and accessible mobile actions. */
+:root{--control-radius:4px;--panel-radius:6px;--studio-bg:#101218;--studio-panel:#181b22;--studio-border:#303641;--studio-muted:#aab1bf}
+body{font-size:14px;line-height:1.5}
+button,input:not([type=checkbox]):not([type=radio]),select,textarea,.studio-content button,#studioNav button,#studioNav .studio-primary-nav,#studioMoreMenu button,#studioMobileDock button{border-radius:var(--control-radius);font-size:13px}
+button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=radio]),select,textarea{padding:7px 9px}
+.studio-content button{padding:6px 10px;min-height:36px}.studio-content label{font-size:13px}
+#authPanel,.studio-authenticated #authPanel,.studio-sidebar,section[data-studio-panel],#studioWorkflow,#studioMobileDock,.creator-source-panel,.creator-selection-panel,.creator-list,.creator-drop,.creator-channel-context,.creator-next-actions,.quick-episode-panel,#editor article,.work-secondary-tools>details,.candidate-group,.candidate-detail,.studio-note,.studio-more-menu{border-radius:var(--panel-radius);box-shadow:none}
+.studio-authenticated #studioMobileDock:not([hidden]){border-radius:6px;box-shadow:none;padding:8px 12px}
+#studioNav button,#studioNav .studio-primary-nav{border-radius:4px}.studio-sidebar{padding:10px}.studio-title h1{font-size:23px}
+.studio-content section[data-studio-panel]{padding:14px}.studio-content section[data-studio-panel]>h2{font-size:17px}
+.creator-board{gap:10px}.creator-source-panel,.creator-selection-panel{padding:10px}.creator-list,.creator-drop{padding:3px}.creator-video img{border-radius:4px}.creator-video .creator-select{border-radius:4px;min-height:36px;font-size:12px;padding:6px 10px}.creator-list-tools,.creator-panel-heading{gap:6px}.creator-list-tools button,.creator-panel-heading button{font-size:12px}
+.creator-review,.creator-selection-actions button,.work-action-row button,.episode-action-row button,.episode-toolbar button{border-radius:4px}
+.work-secondary-tools{gap:6px;margin:8px 0}.work-secondary-tools>details{padding:7px 9px}#editor{gap:7px 10px}#editor article{padding:7px 9px}#editor article .episode-edit-fields input{min-height:36px}
+#creatorRegister,#quickEpisodeAdd,#mobilePublish{background:#a92d46;border-color:#bf536a;color:white;font-weight:650}
+#removeWork,#deleteWorkSelected{background:#251b24;border-color:#66404d;color:#f4b1c1}
+@media(min-width:761px){#studioNav button,#studioNav .studio-primary-nav{min-height:38px;padding:7px 10px}#editor>label input,#editor>label select,#works,#workSearch{min-height:36px;padding:7px 9px}.quick-episode-panel button{min-height:38px}.episode-toolbar button{min-height:36px}}
+@media(max-width:760px){.studio-content section[data-studio-panel]{padding:10px}.studio-content button,.creator-video .creator-select,#studioMobileDock button{min-height:44px;font-size:12px}.studio-content input:not([type=checkbox]):not([type=radio]),.studio-content select,.studio-content textarea{font-size:16px;min-height:44px}.creator-source-panel,.creator-selection-panel{padding:8px}.studio-title h1{font-size:20px}.studio-authenticated #studioMobileDock:not([hidden]){padding:7px 10px;border-radius:4px}.studio-content .episode-toolbar button{font-size:12px}.studio-content #editor article .episode-edit-fields input{min-height:44px}}
+@media(max-width:600px){.studio-authenticated .studio-sidebar{border-radius:0;padding:4px 5px calc(6px + env(safe-area-inset-bottom,0px))}.studio-authenticated #studioMobileDock:not([hidden]){border-radius:0}.studio-authenticated #studioNav>button,.studio-authenticated #studioNav .studio-primary-nav{font-size:11px}}

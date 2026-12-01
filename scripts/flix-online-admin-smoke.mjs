@@ -202,6 +202,8 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.waitForFunction(()=>document.querySelector('#message').textContent.includes('삭제 완료'));
  assert.deepEqual(await page.evaluate(()=>window.deletedWorks),[deleteId]);
  assert.ok(await page.evaluate(async()=>!(await import('/admin/admin.js')).getOnlineCatalog().some(w=>w.id===window.deletedWorks[0])));
+ // Final compact style keeps square controls and accessible touch targets.
+ assert.ok(await page.locator('#mobileSave').evaluate(e=>parseFloat(getComputedStyle(e).borderTopLeftRadius)<=6));
  // Selecting or deselecting a lower mobile upload preserves both nested and page scroll offsets.
  await page.setViewportSize({width:390,height:844});await page.locator('#studioNav [data-panel=links]').click();
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');const channel='UC'+'m'.repeat(22);const rows=Array.from({length:28},(_,i)=>({videoId:'mob'+String(i).padStart(8,'0'),title:'스크롤 검증 '+(i+1)+'화',creator:'모바일 검증 제작자',channelId:channel,duration:'PT8M',publishedAt:'2026-11-20',verifiedPublic:true,aiEvidence:true,autoKind:'드라마',typeHint:'review'}));a.setRegisteredLookupIds([]);a.setCuration({});a.setOnlineLookupResult({verified:true,items:rows,channels:[channel],playlists:[],rejected:[]})});
