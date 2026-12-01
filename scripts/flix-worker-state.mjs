@@ -3,7 +3,7 @@ export function shouldReadScan(state,signal,policy,now=Date.now(),force=false,ha
  if(force||!state||state.pendingCatalogChange===true||state.policyVersion!==policy||state.signalRevision!==(signal?.revision||0)||state.state==='conflict'||(hasKey&&state.state==='api-key-missing'))return true;
  const checked=state.checkedAt?.toMillis?.();if(!Number.isFinite(checked)||checked>now)return true;
  if(state.state==='partial'&&state.retryAfter?.toMillis)return now>=state.retryAfter.toMillis();
- return now-checked>=21600000;
+ const general=state.generalAt?.toMillis?.();return now-checked>=21600000||hasKey&&Number.isFinite(general)&&now-general>=21600000;
 }
 
 export function compactScan(report,signalRevision=0){

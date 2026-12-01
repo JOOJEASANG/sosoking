@@ -2,7 +2,7 @@ import {advancedMatch,sortWorks} from './advanced-discovery.js?v=essential37';
 import {youtubeStatsIndex,youtubeCountLabel,sortYoutubeWorks,YOUTUBE_STATS_MAX_AGE} from './youtube-counts.js?v=ytcounts39';
 import {installMemberExperience,showWorkRating} from './member-experience-ui.js?v=exp35';
 import {relatedWorks,creatorWorks} from './experience-core.js?v=exp35';
-import {cachedRecord,CATALOG_CACHE} from './data-cache.js?v=cost30';
+import {cachedRecord,CATALOG_CACHE,RECOMMENDATIONS_CACHE,RECOMMENDATIONS_TTL} from './data-cache.js?v=cost30';
 import {dayKey,timePicks,calendarEntries,episodeCoverage,newSavedEpisodes,episodeFingerprint,monthReport,preferencePicks,reconcileHistory} from './binge-core.js?v=essential37';
 import {submissionVideoId} from './intake-core.js?v=service17';
 import {shareUrl} from './discovery-core.js?v=discovery20';
@@ -28,7 +28,9 @@ let youtubeIndex=youtubeStatsIndex(null);
 function fillYoutubeCount(el){const id=el.dataset.youtubeVideo,txt=youtubeCountLabel(youtubeIndex,id),date=txt?new Date(youtubeIndex.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'';el.hidden=!txt;el.textContent=(txt&&el.dataset.youtubeRepresentative?txt.replace('YouTube ','YouTube 대표 영상 · '):txt)+(txt&&el.dataset.youtubeDetail?' · '+date+' 기준':'');el.title=txt?'YouTube 원본 영상 전체 통계 · '+date+' 기준':'';}
 function youtubeCountNode(e,detail=false,representative=false){const el=node('span',undefined,'youtube-counts meta');el.dataset.youtubeVideo=e.videoId;if(detail)el.dataset.youtubeDetail='true';if(representative)el.dataset.youtubeRepresentative='true';fillYoutubeCount(el);return el;}
 function refreshYoutubeCounts(){document.querySelectorAll('[data-youtube-video]').forEach(fillYoutubeCount);}
-function acceptRecommendations(data){recommendations=data;youtubeIndex=youtubeStatsIndex(data?.youtubeStats);refreshYoutubeCounts();}
+function acceptRecommendations(data){recommendations=data;const next=youtubeStatsIndex(data?.youtubeStats);if(next.at>=youtubeIndex.at||!youtubeIndex.at||Date.now()-youtubeIndex.at>=YOUTUBE_STATS_MAX_AGE)youtubeIndex=next;refreshYoutubeCounts();}
+let recommendationToken=0,recommendationBusy=false,lastRecommendationCheck=0;
+function refreshRecommendations(force=false){if(recommendationBusy&&!force)return;const token=++recommendationToken;recommendationBusy=true;lastRecommendationCheck=Date.now();return cloudClient().then(m=>m.readRecommendations({force})).then(data=>{if(token!==recommendationToken||!data)return;acceptRecommendations(data);if(catalogReady&&!current){render();showSharedWork()}}).catch(()=>{}).finally(()=>{if(token===recommendationToken)recommendationBusy=false})}
 function visibleSort(items,sort){return sort==='ytViews'||sort==='ytLikes'?sortYoutubeWorks(items,sort==='ytViews'?'views':'likes',youtubeIndex):sortWorks(items,sort);}
 let favoriteSeen=read('favoriteSeen',{}),watchDays=read('watchDays',{}),preferredGenres=read('preferredGenres',[]),calendarMonth=dayKey().slice(0,7),calendarSaved=false,timeBudget=30;if(!favoriteSeen||typeof favoriteSeen!=='object'||Array.isArray(favoriteSeen))favoriteSeen={};if(!watchDays||typeof watchDays!=='object'||Array.isArray(watchDays))watchDays={};if(!Array.isArray(preferredGenres))preferredGenres=[];for(const key of Object.keys(watchDays))if(key<dayKey(Date.now()-92*86400000)||!/^\d{4}-\d{2}-\d{2}$/.test(key)||!watchDays[key]||typeof watchDays[key]!=='object'||Array.isArray(watchDays[key]))delete watchDays[key];
 function saveFavorites(){for(const id of Object.keys(favoriteSeen))if(!saved.includes(id))delete favoriteSeen[id];for(const w of catalog)if(saved.includes(w.id)&&!Array.isArray(favoriteSeen[w.id]))favoriteSeen[w.id]=w.episodes.map(episodeFingerprint);write('saved',saved);write('favoriteSeen',favoriteSeen)}
@@ -120,7 +122,7 @@ const bootToken=++catalogLoadToken;
 const onlineData=cloudClient().then(m=>m.readPublicCatalog()).catch(()=>null);
 let liveApplied=false;
 onlineData.then(data=>{if(bootToken===catalogLoadToken&&Array.isArray(data)){liveApplied=true;applyCatalog(data)}});
-cloudClient().then(m=>m.readRecommendations()).then(data=>{if(bootToken!==catalogLoadToken||!data)return;acceptRecommendations(data);heroIndex=0;if(catalogReady&&!current){render();showSharedWork()}}).catch(()=>{});
+void refreshRecommendations();
 void (async()=>{try{
  const staticData=productionCatalog?Promise.resolve(null):fetch('/catalog.json',{cache:'no-cache',signal:AbortSignal.timeout(10000)}).then(r=>{if(!r.ok)throw Error('catalog');return r.json()}).catch(()=>null);
  let timer;await Promise.race([onlineData,new Promise(resolve=>{timer=setTimeout(resolve,productionCatalog?15000:3500)})]);clearTimeout(timer);
@@ -135,12 +137,12 @@ $('refreshCatalog').onclick=async()=>{
   const m=await cloudClient();const data=await m.readPublicCatalog({force:true});
   if(token!==catalogLoadToken)return;if(!Array.isArray(data))throw Error('catalog');
   applyCatalog(data);status.textContent='최신 목록을 확인했습니다.';
-  m.readRecommendations({force:true}).then(value=>{if(token===catalogLoadToken&&value){acceptRecommendations(value);if(!current){render();showSharedWork()}}}).catch(()=>{});
+  void refreshRecommendations(true);
  }catch{status.textContent='최신 목록을 확인하지 못했습니다. 연결 상태를 확인해주세요.';}finally{b.disabled=false;}
 };
-window.addEventListener('storage',e=>{if(e.key!==CATALOG_CACHE)return;const row=cachedRecord(CATALOG_CACHE,productionCatalog?5*60000:24*3600000);if(row&&Array.isArray(row.value)){catalogLoadToken++;applyCatalog(row.value);$('catalogRefreshStatus').textContent='다른 탭에서 갱신한 최신 목록을 반영했습니다.'}});
+window.addEventListener('storage',e=>{if(e.key===RECOMMENDATIONS_CACHE){const row=cachedRecord(RECOMMENDATIONS_CACHE,RECOMMENDATIONS_TTL);if(row?.value){acceptRecommendations(row.value);if(catalogReady&&!current){render();showSharedWork()}}return;}if(e.key!==CATALOG_CACHE)return;const row=cachedRecord(CATALOG_CACHE,productionCatalog?5*60000:24*3600000);if(row&&Array.isArray(row.value)){catalogLoadToken++;applyCatalog(row.value);$('catalogRefreshStatus').textContent='다른 탭에서 갱신한 최신 목록을 반영했습니다.'}});
 if(productionCatalog){let liveCheckBusy=false;setInterval(async()=>{if(document.hidden||!current||liveCheckBusy)return;liveCheckBusy=true;const token=catalogLoadToken;try{const data=await (await cloudClient()).readPublicCatalog({force:true});if(token!==catalogLoadToken)return;if(!Array.isArray(data))throw Error('catalog');applyCatalog(data)}catch{if(token===catalogLoadToken&&current){closeWatch();$('notice').textContent='공개 상태를 확인할 수 없어 재생을 중지했습니다. 최신 목록을 확인해주세요.'}}finally{liveCheckBusy=false}},5*60000)}
-setInterval(()=>{if(youtubeIndex.at&&Date.now()-youtubeIndex.at>=YOUTUBE_STATS_MAX_AGE){youtubeIndex=youtubeStatsIndex(null);refreshYoutubeCounts();if(!current&&['ytViews','ytLikes'].includes($('sortFilter').value))render()}const list=recommendedWorks();if(!heroPaused&&!tvMode&&!current&&tab==='home'&&!type&&!genre&&!document.hidden&&!catalog.some(w=>w.featuredFixed)&&list.length>1&&!$('hero').matches(':hover')&&!$('hero').contains(document.activeElement)&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){heroIndex=(heroIndex+1)%list.length;hero(list[heroIndex])}},12000);
+setInterval(()=>{if(!document.hidden&&Date.now()-lastRecommendationCheck>=RECOMMENDATIONS_TTL)void refreshRecommendations();if(youtubeIndex.at&&Date.now()-youtubeIndex.at>=YOUTUBE_STATS_MAX_AGE){youtubeIndex=youtubeStatsIndex(null);refreshYoutubeCounts();if(!current&&['ytViews','ytLikes'].includes($('sortFilter').value))render()}const list=recommendedWorks();if(!heroPaused&&!tvMode&&!current&&tab==='home'&&!type&&!genre&&!document.hidden&&!catalog.some(w=>w.featuredFixed)&&list.length>1&&!$('hero').matches(':hover')&&!$('hero').contains(document.activeElement)&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){heroIndex=(heroIndex+1)%list.length;hero(list[heroIndex])}},12000);
 
 function showNext(remaining){const next=currentCompilation?null:current?.episodes[index+1],b=$('nextPrompt');b.hidden=!next||!Number.isFinite(remaining)||remaining>20;const near=!b.hidden;if(near)b.textContent='다음 '+next.number+'화 ▶'+(remaining>0?' · '+Math.ceil(remaining)+'초':'');if(near!==cinemaNearEnd){cinemaNearEnd=near;revealCinema(!near)}}
 function isCinema(){return document.fullscreenElement===$('cinema')||$('cinema').classList.contains('cinema-fallback')}

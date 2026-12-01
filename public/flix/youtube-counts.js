@@ -2,6 +2,7 @@
 export const YOUTUBE_STATS_MAX_AGE=24*3600000, YOUTUBE_STATS_REFRESH=6*3600000, YOUTUBE_STATS_LIMIT=3000;
 const videoId=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{11}$/.test(s);
 const count=n=>Number.isSafeInteger(n)&&n>=0?n:null;
+export function publicVideoSignature(items){return JSON.stringify([...new Set(items.filter(w=>!w.hidden).flatMap(w=>[...w.episodes,...(w.compilations||[]).filter(c=>!c.hidden)].map(e=>e.videoId)))].sort())}
 export function youtubeSnapshot(items,metadata,at=Date.now()){
  const ids=new Set(items.filter(w=>!w.hidden).flatMap(w=>[...w.episodes,...(w.compilations||[]).filter(c=>!c.hidden)].map(e=>e.videoId))),rows=[];
  for(const id of ids){if(rows.length>=YOUTUBE_STATS_LIMIT)break;const c=metadata.get(id);if(!videoId(id)||!c||c.verifiedPublic!==true)continue;const views=count(c.viewCount),likes=count(c.likeCount);if(views!==null||likes!==null)rows.push([id,views,likes])}
@@ -18,7 +19,7 @@ export function sortYoutubeWorks(works,field,index,now=Date.now()){
  return [...works].sort((a,b)=>{const x=youtubeValue(index,a.episodes[0]?.videoId,now)?.[field],y=youtubeValue(index,b.episodes[0]?.videoId,now)?.[field];return (y??-1)-(x??-1)});
 }
 // Reuse the recommendation write. Do not repeatedly write counts during forced scans.
-export function chooseYoutubeSnapshot(previous,next,now=Date.now()){
+export function chooseYoutubeSnapshot(previous,next,now=Date.now(),{videoChanged=false}={}){
  const old=validYoutubeSnapshot(previous,now),fresh=validYoutubeSnapshot(next,now);
- return fresh&&(!old||fresh.at>=old.at+YOUTUBE_STATS_REFRESH)?fresh:old;
+ return fresh&&(!old||videoChanged&&fresh.at>=old.at||fresh.at>=old.at+YOUTUBE_STATS_REFRESH)?fresh:old;
 }
