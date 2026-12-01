@@ -23,7 +23,7 @@ for(const address of urls){
  assert.equal(url.search+url.hash,'');
  assert.ok(url.pathname==='/'||/^\/(?:works|creators|category|completed|series|binge)\//.test(url.pathname),address);
  const html=read(path.join(url.pathname,'index.html'));
- assert.match(html,/<html lang="ko">/);
+ assert.match(html,/<html\b[^>]*\slang="ko"(?=\s|>)[^>]*>/,address+" must declare Korean language");
  assert.match(html,/<meta name="description" content="[^"]+"/);
  assert.match(html,/<title>[^<]+<\/title>/);
  assert.ok(html.includes('<link rel="canonical" href="'+address+'">'),address);

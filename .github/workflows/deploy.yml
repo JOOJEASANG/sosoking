@@ -26,6 +26,18 @@ jobs:
       - run: npm run check
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - name: Verify actual production build paths (empty and populated catalogs)
+        run: |
+          set -euo pipefail
+          snapshot="$(mktemp)"
+          trap 'rm -f "$snapshot"' EXIT
+          printf '[]' > "$snapshot"
+          FLIX_SEO_CATALOG="$snapshot" npm run build
+          npm run verify:release
+          grep -q 'data-live-catalog="required"' dist-public/index.html
+          FLIX_SEO_CATALOG=public/flix/catalog.json npm run build
+          npm run verify:release
+          grep -q 'data-live-catalog="required"' dist-public/index.html
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '21'}
       - run: npx --yes firebase-tools@15.24.0 emulators:exec --project demo-sosoking --only firestore 'node --test scripts/flix-admin-rules.test.mjs'
@@ -103,7 +115,7 @@ jobs:
       - name: Verify live root
         run: |
           for i in $(seq 1 12); do
-            if curl -fsS "https://sosoking-481e6.web.app/?verify=$GITHUB_SHA-$i" | grep -q 'viewer-entry.js?v=audit44' && curl -fsS "https://sosoking-481e6.web.app/admin/?verify=$GITHUB_SHA-$i" | grep -q 'id="authPanel"' && curl -fsS "https://sosoking-481e6.web.app/sitemap.xml?verify=$GITHUB_SHA-$i" | grep -q 'https://sosoking.co.kr/works/'; then exit 0; fi
+            if curl -fsS "https://sosoking-481e6.web.app/?verify=$GITHUB_SHA-$i" | grep -q 'data-live-catalog="required"' && curl -fsS "https://sosoking-481e6.web.app/admin/?verify=$GITHUB_SHA-$i" | grep -q 'id="authPanel"' && curl -fsS "https://sosoking-481e6.web.app/sitemap.xml?verify=$GITHUB_SHA-$i" | grep -q 'https://sosoking.co.kr/works/'; then exit 0; fi
             sleep 5
           done
           exit 1
