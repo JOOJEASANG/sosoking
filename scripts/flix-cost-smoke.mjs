@@ -90,12 +90,12 @@ await page.setViewportSize({width:900,height:500});
  await metricsPage.close();
  // The time-budget row must keep artwork aligned even when one title wraps.
  const layoutPage=await viewer({viewport:{width:1280,height:800}});
- const layoutWorks=[{...first,id:'layout-first',title:'장군님 출근하십니다',displayTitle:'',episodes:[{...first.episodes[0],number:1,title:'장군님 출근하십니다 - 1화 과거에서 돈 벌러 왔습니다',displayTitle:'',duration:800}]},{...first,id:'layout-second',title:'까칠한 북부대공',displayTitle:'',episodes:[{...first.episodes[0],videoId:'layout00001',number:1,title:'까칠한 북부대공 - 1화',displayTitle:'',duration:600}]}];
+ const layoutWorks=[{...first,id:'layout-first',title:'장군님 출근하십니다',displayTitle:'',episodes:[{...first.episodes[0],number:1,title:'장군님 출근하십니다 - 1화 과거에서 돈 벌러 왔습니다',displayTitle:'',start:0,end:800,duration:800}]},{...first,id:'layout-second',title:'까칠한 북부대공',displayTitle:'',episodes:[{...first.episodes[0],videoId:'layout00001',number:1,title:'까칠한 북부대공 - 1화',displayTitle:'',start:0,end:600,duration:600}]}];
  const layoutMetrics={ranked:[],popular:[],monthlyPopular:[],newWorks:[],youtubeStats:{at:Date.now(),rows:[[layoutWorks[0].episodes[0].videoId,123456,789],['layout00001',2000,null]]}};
  await layoutPage.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(layoutWorks)+'}export async function readRecommendations(){return '+JSON.stringify(layoutMetrics)+'}'}));
  await layoutPage.goto(base);
  await layoutPage.locator('#budgetResults .work').first().waitFor();
- await layoutPage.locator('#budgetResults .youtube-counts').first().filter({hasText:'조회 123,456회'}).waitFor();
+ await layoutPage.locator('#budgetResults .work[data-work="layout-first"] .youtube-counts').filter({hasText:'조회 123,456회'}).waitFor();
  assert.equal(await layoutPage.locator('#budgetResults .work').count(),2);
  const geometry=await layoutPage.locator('#budgetResults .work').evaluateAll(rows=>rows.map(r=>({top:r.querySelector('.art').getBoundingClientRect().top,height:r.querySelector('.art').getBoundingClientRect().height,meta:r.querySelector('.episode-card-meta').textContent})));
  assert.ok(Math.abs(geometry[0].top-geometry[1].top)<1&&Math.abs(geometry[0].height-geometry[1].height)<1);
