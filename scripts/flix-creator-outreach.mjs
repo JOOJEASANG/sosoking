@@ -1,10 +1,10 @@
-export const outreachStates={ready:'초대 준비',sent:'초대 안내 발송 완료',waiting:'회신 대기',replied:'회신 확인',declined:'참여 의사 없음',closed:'연락 종료'};
+export const outreachStates={ready:'안내 준비',sent:'안내문 발송 완료',waiting:'회신 대기',replied:'회신 확인',declined:'참여 의사 없음',closed:'연락 종료'};
 export const outreachMethods={none:'미발송',email:'이메일',channel:'채널에서 직접 연락',other:'기타 공식 연락처'};
 export function outreachDraft(name,work='',channelId=''){
  const n=String(name||'제작자').trim().slice(0,120),w=String(work||'').trim().slice(0,200);
- return {subject:'[소소킹] '+n+'님, AI 영상 제작자 공간에 초대합니다',body:[
+ return {subject:'[소소킹] '+n+'님께 제작자 지원 및 참여 안내',body:[
  n+'님, 안녕하세요.','AI 영화·드라마·애니메이션을 한곳에서 만나는 영상 큐레이션 플랫폼 소소킹(SOSOKING)입니다.',
- w?'제작자님의 작품 「'+w+'」을 더 많은 시청자에게 소개하고, 제작자님만의 작품 공간을 함께 만들어 가고 싶어 연락드렸습니다.':'제작자님의 작품을 더 많은 시청자에게 소개하고, 제작자님만의 작품 공간을 함께 만들어 가고 싶어 연락드렸습니다.',
+ w?'제작자님의 작품 「'+w+'」을 더 많은 시청자에게 소개하고, 제작자 전용 무료 서비스와 참여 방법을 안내드립니다.':'제작자님의 작품을 더 많은 시청자에게 소개하고, 제작자 전용 무료 서비스와 참여 방법을 안내드립니다.',
  '',
  '■ 소소킹에서 제공하는 무료 제작자 공간','• 제작자별 공개 페이지와 작품 목록','• 제작자 소개, 제작노트, 제작 과정 및 신작 소식','• 공식 YouTube 채널 연결과 제작자 페이지 공유','• 신규 작품 및 후속 회차 등록 신청','가입비 및 제작자 공간 이용료 없음',
  '',
