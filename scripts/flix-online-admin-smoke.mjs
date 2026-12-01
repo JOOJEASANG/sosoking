@@ -19,8 +19,8 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  for(const width of [320,360,390,412,768,900,1024,1440]){
    await page.setViewportSize({width,height:844});
    for(const panel of ['overview','works','links','intake','ops','backup']){
-     const tab=page.locator('#studioNav button[data-panel="'+panel+'"]');
-     if(['overview','intake','ops','backup'].includes(panel))await page.locator('#studioMore').click();
+     const tab=page.locator(panel==='intake'?'#studioApprovalNav':'#studioNav button[data-panel="'+panel+'"]');
+     if(['overview','ops','backup'].includes(panel))await page.locator('#studioMore').click();
      await tab.click();
      assert.equal(await tab.getAttribute('aria-pressed'),'true');
      assert.ok(await page.locator('section[data-studio-panel="'+panel+'"]').first().isVisible());
@@ -143,6 +143,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  // Finish the independent creator-board fixture before the existing clean desktop test.
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.markCatalogPublished()});
  await page.locator('#studioNav [data-panel=links]').click();
+ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const channel='UC'+'d'.repeat(22);a.setOnlineLookupResult({verified:true,channels:[channel],playlists:[],rejected:[],items:[{videoId:'direct00001',title:'직접 공개 테스트 1화',creator:'직접 공개 제작자',channelId:channel,duration:'PT8M',verifiedPublic:true,aiEvidence:true,autoKind:'드라마',typeHint:'review'}]});a.connectDirectPublish(async()=>{const w=a.getOnlineCatalog().find(w=>w.id==='yt-direct00001');if(!w||!w.adminReviewed||w.sourceChannelId!==channel)throw Error('직접 공개 검토 누락');window.directPublishCount=(window.directPublishCount||0)+1;a.markCatalogPublished()})});await page.locator('#creatorVideoList').getByRole('button',{name:'회차 선택'}).click();await page.locator('#creatorConfirm').check();await page.locator('#creatorRegister').click();await page.waitForFunction(()=>window.directPublishCount===1);assert.equal(await page.locator('#studioTitle').textContent(),'영상 등록');
  await dock.waitFor({state:'hidden'});
  assert.ok(await dock.isHidden());assert.ok(await page.locator('#studioMore').isVisible());assert.ok(await page.locator('#studioNav [data-panel=backup]').isHidden());
  // Desktop keeps the same actions available for long episode lists.

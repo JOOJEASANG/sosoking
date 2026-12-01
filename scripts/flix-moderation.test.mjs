@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {removedVideoIds,excludeOriginals,deleteWorksPlan} from './flix-moderation.mjs';
+import {removedVideoIds,excludeOriginals,deleteWorksPlan,suspendRightsVideo} from './flix-moderation.mjs';
 const a='aaaaaaa0001',b='bbbbbbb0001',c='ccccccc0001';
 const work=(id,...ids)=>({id,episodes:ids.map(videoId=>({videoId}))});
 test('deleting works preserves other works and excludes every unique removed original',()=>{
