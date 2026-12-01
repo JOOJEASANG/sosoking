@@ -24,7 +24,7 @@ async function processLookup(){
    const initial=seriesLookupResult(seed,[],{excluded:settings.excluded});
    const scan=await searchSeries(seed,initial.series.matchTitle);
    result=seriesLookupResult(seed,scan.found,{excluded:settings.excluded,truncated:scan.truncated,rejected:scan.rejected});
-  }else{const refs=parseYouTubeLinks(d.links),channelOnly=refs.length===1&&['channel','handle'].includes(refs[0].type);let skipVideoIds=[];if(channelOnly){const [cat,approvals]=await Promise.all([catalogRef.get(),db.collection('flixWorkApprovals').where('state','in',['pending','approved']).limit(301).get()]);if(approvals.size>300)throw Error('승인 대기 작품이 300개를 초과합니다. 완료·만료 요청을 먼저 정리하세요.');skipVideoIds=registeredLookupIds(cat.exists?validateCatalog(JSON.parse(cat.data().json)):[],approvals.docs.map(s=>s.data()));}result=await lookupLinks(d.links,{key,searchFetcher:meteredSearch,skipVideoIds});}
+  }else{const refs=parseYouTubeLinks(d.links),channelOnly=refs.length===1&&['channel','handle'].includes(refs[0].type);let skipVideoIds=[];if(channelOnly){const [cat,approvals]=await Promise.all([catalogRef.get(),db.collection('flixWorkApprovals').where('state','in',['pending','approved','declined']).limit(301).get()]);if(approvals.size>300)throw Error('승인 대기 작품이 300개를 초과합니다. 완료·만료 요청을 먼저 정리하세요.');skipVideoIds=registeredLookupIds(cat.exists?validateCatalog(JSON.parse(cat.data().json)):[],approvals.docs.map(s=>s.data()));}result=await lookupLinks(d.links,{key,searchFetcher:meteredSearch,skipVideoIds});}
   if(Buffer.byteLength(JSON.stringify(result))>600000)throw Error('조회 결과가 너무 큽니다. 링크를 나누세요.');
  }catch(e){error=String(e.message||'조회 실패').slice(0,300)}
  await db.runTransaction(async tx=>{

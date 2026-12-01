@@ -19,3 +19,5 @@ test('stale selection and a full exclusion list fail without a partial deletion'
  assert.throws(()=>excludeOriginals(settings,[a]),/500/);
  assert.equal(settings.excluded.length,500);
 });
+
+test('whole work opt-out hides all episodes and blocks all associated originals',()=>{const w={id:'a',episodes:[{videoId:'abcdefghijk'},{videoId:'lmnopqrstuv'}],compilations:[{videoId:'zyxwvutsrqp'}]};const r=suspendRightsVideo([w],'zyxwvutsrqp',{}, {whole:true});assert.equal(r.items[0].hidden,true);assert.deepEqual(new Set(r.settings.excluded),new Set(['abcdefghijk','lmnopqrstuv','zyxwvutsrqp']))});
