@@ -137,3 +137,23 @@ export function episodeReplacement(work,oldEpisode,id,evidence,items,settings={}
  if(!episode.duration||!Number.isFinite(episode.duration))throw Error('영상 길이를 확인하지 못했습니다.');
  return {channel,episode:{...episode,...(oldEpisode.displayTitle?{displayTitle:oldEpisode.displayTitle}:{})},warnings:manualVideoWarnings(c)};
 }
+
+// Keep the existing catalog genre string compatible with older releases.
+export function genreTags(value){
+ const seen=new Set(),out=[];
+ for(const part of String(value??'').normalize('NFKC').split(/[·,、/;|\n]+/u)){
+  const label=part.trim().replace(/\s+/gu,' '),key=label.toLocaleLowerCase('ko');
+  if(label&&!seen.has(key)){seen.add(key);out.push(label)}
+ }
+ return out;
+}
+export function genreValue(value){
+ const tags=genreTags(value),joined=tags.join('·');
+ if(!tags.length||tags.length>8||tags.some(t=>t.length>24)||joined.length>80)throw Error('장르는 1~8개, 각 24자 이하, 전체 80자 이하로 입력하세요.');
+ return joined;
+}
+export const hasGenre=(value,tag)=>genreTags(value).some(g=>g.toLocaleLowerCase('ko')===String(tag).toLocaleLowerCase('ko'));
+export function genreOptions(works,remembered=[]){
+ const values=[...remembered,...works.map(w=>w.genre)].flatMap(genreTags);
+ return genreTags(values.join('·')).sort((a,b)=>a.localeCompare(b,'ko'));
+}

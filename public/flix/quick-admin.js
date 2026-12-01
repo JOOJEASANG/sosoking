@@ -8,6 +8,7 @@ export function setQuickAdmin(conn,profile){
 export function installQuickEditor(getCurrent,onSaved){
  const dialog=$('quickEditor'),form=$('quickEditorForm'),root=$('quickEpisodes'),status=$('quickEditStatus');
  if(!dialog)return;
+ form.elements.genre.placeholder='예: 액션, 판타지, 사극';
  const input=(name,value,type='text')=>{const e=document.createElement('input');e.type=type;e.name=name;e.value=value??'';return e};
  const label=(text,child)=>{const e=document.createElement('label');e.textContent=text;e.append(child);return e};
  function set(name,value){const e=form.elements[name];if(e.type==='checkbox')e.checked=!!value;else e.value=value??''}
