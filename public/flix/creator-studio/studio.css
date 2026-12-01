@@ -18,3 +18,6 @@ main{max-width:1200px}.directory-head,.directory-tools,.profile-actions{display:
 body:not(.private-studio) .hero{background:linear-gradient(120deg,#2b2636,#171c26 75%);border-radius:20px;padding:clamp(25px,5vw,54px);margin:20px 0 26px}body:not(.private-studio) .creator-card{border-radius:14px;box-shadow:0 10px 30px #0002}body:not(.private-studio) .creator-card:hover{border-color:#ff788780}body:not(.private-studio) .creator-card-body{padding:18px}body:not(.private-studio) .work-thumb{height:auto;aspect-ratio:16/9;object-fit:cover}body:not(.private-studio) .works{align-items:start}body:not(.private-studio) .work-card strong{line-height:1.45}body:not(.private-studio) #detail{border-radius:18px}
 
 .studio-actions>a{display:inline-flex;align-items:center;min-height:44px;padding:9px 14px;border:1px solid var(--border);border-radius:9px;background:#252a36;color:#f2f4f8;font-weight:650;text-decoration:none}
+
+/* Align creator directory, workspaces and header with the public viewer. */
+:root{--site-shell-max:1320px;--site-gutter:16px}body>header:not(.public-header),body>main,body>footer{width:100%;max-width:var(--site-shell-max);padding-inline:var(--site-gutter);margin-inline:auto}body>main{box-sizing:border-box}

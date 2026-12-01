@@ -192,3 +192,8 @@ body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#player
 .external-video-badge{display:block;color:#ffb0a8;font-size:12px;font-weight:650}.external-video-panel{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:24px;width:100%;min-height:180px}.external-video-link{display:inline-block;padding:12px 20px;border-radius:8px;color:white;background:#c72937;font-weight:700;text-decoration:none}#playerWrap.external-video{display:flex;align-items:center;justify-content:center;background:#181920}
 
 #playerWrap.external-video{position:relative;overflow:hidden;height:auto;min-height:220px}#playerWrap .external-video-panel{position:relative;isolation:isolate;min-height:220px;height:100%;box-sizing:border-box;color:#fff;overflow:hidden}#playerWrap .external-video-poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.36;z-index:-2}#playerWrap .external-video-panel:before{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#080a11bd,#080a1140);z-index:-1}#playerWrap .external-video-panel p{margin:0;color:#f0f0f4}#playerWrap .external-video-link{min-height:44px} 
+
+/* Shared desktop canvas; individual player and form limits remain intentional. */
+:root{--site-shell-max:1320px;--site-gutter:16px;--viewer-shell-max:var(--site-shell-max)}
+#mainContent,#siteFooter{max-width:var(--site-shell-max);padding-inline:var(--site-gutter)}
+@media(min-width:1051px){header.topbar{padding-inline:max(var(--site-gutter),calc((100% - var(--site-shell-max))/2 + var(--site-gutter)))}}
