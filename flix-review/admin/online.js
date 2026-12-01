@@ -38,7 +38,7 @@ connectOnlineLookup(async (text,{force=false,directOnly=false}={})=>{
  const series=text.startsWith('series:'),refs=parseYouTubeLinks(series?text.slice(7):text);
  if(series&&(refs.length!==1||refs[0].type!=='video'))throw Error('1화 영상 링크 한 개만 입력하세요.');
  stopLookupTimer();lookupMode='direct';lookupRequestId=null;lookupFallback='';const channelOnly=!series&&refs.length===1&&['channel','handle'].includes(refs[0].type);let skipVideoIds=[];if(channelOnly){$('lookupStatus').textContent='등록·승인 대기 영상 확인 중…';skipVideoIds=await channelExclusions(force);if(!sameUser(uid,token))throw Error('로그인 상태 변경');setRegisteredLookupIds(skipVideoIds);if(!force){const cached=channelCache.get(text,skipVideoIds);if(cached)return cached;}}
- if(!series){$('lookupStatus').textContent='유튜브 공식 API로 직접 조회 중…';const result=await tryDirectLookup(text,{config:browserLookupConfig,skipVideoIds,onFallback:r=>lookupFallback=r});if(!sameUser(uid,token))throw Error('로그인 상태 변경');if(result){if(channelOnly)channelCache.set(text,skipVideoIds,result);return result;}}
+ if(!series){$('lookupStatus').textContent='유튜브 공식 API로 직접 조회 중…';const result=await tryDirectLookup(text,{config:browserLookupConfig,skipVideoIds,allowExternal:true,onFallback:r=>lookupFallback=r});if(!sameUser(uid,token))throw Error('로그인 상태 변경');if(result){if(channelOnly)channelCache.set(text,skipVideoIds,result);return result;}}
  if(directOnly)throw Error('직접 영상 조회 실패: '+(lookupFallback||'브라우저 API 연결을 확인하세요.')+' · 잠시 후 다시 시도하세요.');
  const ref=doc(db,'flixAutomation','lookup'),id=crypto.randomUUID();lookupMode='queued';lookupRequestId=id;
  try{
