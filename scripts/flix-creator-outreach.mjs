@@ -36,3 +36,8 @@ export async function copyAndVisit(channelId,text,{openTab,writeText}){
  try{if(tab&&!tab.closed){tab.location.replace(url);return {copied:true,opened:true}}}catch{try{tab?.close()}catch{}}
  return {copied:true,opened:false}
 }
+
+// Template tokens are rendered once, never evaluated as code or interpreted as HTML.
+export function defaultOutreachTemplate(){const d=outreachDraft('{{creator}}');return {subject:d.subject,body:d.body.replace('제작자님의 작품을 더 많은','{{work}}을 더 많은').replace('https://sosoking.co.kr/creator-studio/approval/','{{studioUrl}}')};}
+export function validateOutreachTemplate(value){const subject=String(value?.subject||'').trim(),body=String(value?.body||'').trim();if(!subject||subject.length>300||/[\r\n]/.test(subject)||!body||body.length>6000)throw Error('제목 한 줄 300자, 본문 6,000자 이내로 입력하세요.');for(const match of (subject+'\n'+body).matchAll(/\{\{([^{}]+)\}\}/g))if(!['creator','work','studioUrl'].includes(match[1]))throw Error('지원하지 않는 자동 입력 항목: '+match[1]);if(!body.includes('{{studioUrl}}'))throw Error('본문에 제작자 공간 주소 {{studioUrl}}를 유지하세요.');return {subject,body};}
+export function renderOutreachTemplate(template,name,work='',channelId=''){if(!template)return outreachDraft(name,work,channelId);const d=validateOutreachTemplate(template),n=String(name||'제작자').trim().slice(0,120),w=String(work||'').trim().slice(0,200),values={creator:n.replace(/[\r\n]+/g,' '),work:w?'제작자님의 작품 「'+w.replace(/[\r\n]+/g,' ')+'」':'제작자님의 작품',studioUrl:'https://sosoking.co.kr/creator-studio/approval/'+(/^UC[A-Za-z0-9_-]{22}$/.test(channelId)?'?channel='+channelId:'')};const fill=s=>s.replace(/\{\{(creator|work|studioUrl)\}\}/g,(_,k)=>values[k]);return {subject:fill(d.subject),body:fill(d.body)}}

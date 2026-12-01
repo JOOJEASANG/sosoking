@@ -411,6 +411,44 @@ service cloud.firestore {
     && request.resource.data.updatedAt == request.time;
    allow delete: if false;
   }
+  // Shared operator-only outreach template; no public or creator access.
+  match /flixCreatorSettings/outreachTemplate {
+   allow get: if flixAdmin();
+   allow list: if false;
+   allow create,update: if flixAdmin()
+    && request.resource.data.keys().hasAll(['subject','body','updatedAt'])
+    && request.resource.data.keys().hasOnly(['subject','body','updatedAt'])
+    && studioText(request.resource.data.subject,300) && request.resource.data.subject.size() > 0
+    && request.resource.data.subject.matches('^[^\\r\\n]+
+  // BEGIN FLIX CREATOR OUTREACH
+  match /flixCreatorOutreach/{channelId} {
+   allow get: if flixAdmin();
+   allow list: if flixAdmin() && request.query.limit <= 30;
+   allow create,update: if flixAdmin() && studioChannel(channelId)
+    && exists(/databases/$(database)/documents/flixCreatorChannels/$(channelId))
+    && request.resource.data.keys().hasOnly(['name','state','method','note','sentAt','updatedAt'])
+    && studioText(request.resource.data.name,120)
+    && request.resource.data.state in ['ready','sent','waiting','replied','declined','closed']
+    && request.resource.data.method in ['none','email','channel','other']
+    && studioText(request.resource.data.note,500)
+    && request.resource.data.updatedAt == request.time
+    && (request.resource.data.sentAt == null || request.resource.data.sentAt == request.time || (resource != null && request.resource.data.sentAt == resource.data.sentAt))
+    && (request.resource.data.state == 'ready' || request.resource.data.sentAt != null)
+    && (request.resource.data.sentAt == null || request.resource.data.method != 'none');
+   allow delete: if flixAdmin();
+  }
+  // END FLIX CREATOR OUTREACH
+  // END FLIX ADMIN RULES
+  // Former event/group data is retained in Firestore, not exposed by this redesigned app.
+  // Reinstatement requires the archived code and a deliberate rules migration.
+  match /{document=**} { allow read, write: if false; }
+ }
+}
+)
+    && studioText(request.resource.data.body,6000) && request.resource.data.body.size() > 0
+    && request.resource.data.updatedAt == request.time;
+   allow delete: if flixAdmin();
+  }
   // END FLIX CREATOR APPROVALS
   // BEGIN FLIX CREATOR OUTREACH
   match /flixCreatorOutreach/{channelId} {

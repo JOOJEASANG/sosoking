@@ -20,3 +20,5 @@ test('creator outreach upgrades exact previous rules only',()=>{const old=fs.rea
 test('launch hardening accepts exact archive and rejects unrelated rule changes',()=>{const old=fs.readFileSync('docs/archive/firestore-before-launch-audit-20261201.rules','utf8');assert.equal(checkRules(p,old),'apply');assert.throws(()=>checkRules(p,old+'\n// unrelated'),/differ/)});
 
 test('request delete upgrade is restricted to exact archived baseline',()=>{const old=fs.readFileSync('docs/archive/firestore-before-role-workspaces-20261201.rules','utf8');assert.equal(checkRules(p,old),'apply');assert.throws(()=>checkRules(p,old+'\n// unrelated'),/differ/)});
+
+test('feedback and outreach template upgrade only known previous rules',()=>{const old=fs.readFileSync('docs/archive/firestore-before-feedback-template-20261202.rules','utf8');assert.equal(checkRules(p,old),'apply');assert.throws(()=>checkRules(p,old+'\n// unrelated change'),/differ/);assert.throws(()=>checkRules(p.replace('studioText(request.resource.data.body,1500)','studioText(request.resource.data.body,15000)'),old),/differ/)});
