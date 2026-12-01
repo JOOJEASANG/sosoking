@@ -13,9 +13,9 @@ test('single YouTube URL or ID, reject foreign domains and multiple links',()=>{
  assert.throws(()=>episodeReplacementId('https://example.com/watch?v=bbbbbbbbbbb'));
  assert.throws(()=>episodeReplacementId('https://youtu.be/bbbbbbbbbbb https://youtu.be/ccccccccccc'));
 });
-test('replace the selected episode, preserve ordinal and display title, reset old timing',()=>{
+test('replace the selected episode, preserve ordinal, replace metadata and reset old timing',()=>{
  const p=episodeReplacement(work,old,candidate.videoId,[candidate],[work]);
- assert.deepEqual(p.episode,{number:1,title:'작품 1화',displayTitle:'첫 회',videoId:candidate.videoId,start:0,duration:120,publishedAt:'2026-02-01'});
+ assert.deepEqual(p.episode,{number:1,title:'작품 1화',videoId:candidate.videoId,start:0,duration:120,publishedAt:'2026-02-01'});
  const next=[{...work,episodes:[p.episode]}];
  assert.equal(adminPublicationWorks([work],next,[candidate]).length,1);
  assert.deepEqual(removedVideoIds([work],next),[old.videoId]);
@@ -29,4 +29,12 @@ test('reject unverified, different channel, duplicate, restricted and compilatio
  const legacy={...work};delete legacy.sourceChannelId;
  assert.throws(()=>episodeReplacement(legacy,old,candidate.videoId,[candidate],[legacy],{},old.videoId));
  assert.equal(episodeReplacement(legacy,old,candidate.videoId,[candidate,{...candidate,videoId:old.videoId}],[legacy],{},old.videoId).channel,channel);
+});
+
+test('same video refresh keeps its intentional chapter range; old display title is opt-in',()=>{
+ const refreshed={...candidate,videoId:old.videoId};
+ const p=episodeReplacement(work,old,old.videoId,[refreshed],[work]);
+ assert.deepEqual(p.episode,{number:1,title:'작품 1화',videoId:old.videoId,start:20,end:40,duration:20,publishedAt:'2026-02-01'});
+ assert.equal(episodeReplacement(work,old,candidate.videoId,[candidate],[work],{},undefined,{keepDisplayTitle:true}).episode.displayTitle,'첫 회');
+ assert.throws(()=>episodeReplacement(work,old,candidate.videoId,[{...candidate,publishedAt:null}],[work]),/공개일/);
 });
