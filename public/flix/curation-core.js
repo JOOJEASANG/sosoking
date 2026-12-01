@@ -180,3 +180,12 @@ export function insertExternalEpisode(items,workId,position,id,evidence,settings
  const episodes=[...w.episodes];episodes.splice(position-1,0,e);
  return items.map(x=>x.id===workId?{...w,sourceChannelId:channel,adminReviewed:true,episodes:episodes.map((e,i)=>({...e,number:i+1})),...(w.finalEpisode!==undefined?{finalEpisode:episodes.length}: {})}:x);
 }
+
+/** Check only the playback mode of an existing original; never replace its metadata. */
+export function verifiedPlaybackMode(work,id,evidence,settings={}){
+ if(!work?.episodes.some(e=>e.videoId===id))throw Error('이미 등록된 회차를 선택하세요.');
+ const c=evidence.find(x=>x.videoId===id),block=manualVideoBlock(c,settings);
+ if(block)throw Error(block);
+ if(work.sourceChannelId&&work.sourceChannelId!==c.channelId)throw Error('기존 공식 제작자 채널과 다릅니다.');
+ return {channel:c.channelId,externalOnly:c.externalOnly===true};
+}
