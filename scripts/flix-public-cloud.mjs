@@ -7,8 +7,9 @@ import {cachedRead,CATALOG_CACHE,RECOMMENDATIONS_CACHE,CATALOG_TTL,RECOMMENDATIO
 export function readPublicCatalog({force=false}={}) {
   return cachedRead(CATALOG_CACHE,async()=>{
     const db=getFirestore(await firebaseApp()),snap=await getDocFromServer(doc(db,'flixPublic','catalog'));
-    return snap.exists()?JSON.parse(snap.data().json):null;
-  },{ttl:CATALOG_TTL,force,validate:value=>value===null?null:validateCatalog(value)});
+    if(!snap.exists())throw Error('공개 목록을 찾을 수 없습니다.');
+    return JSON.parse(snap.data().json);
+  },{ttl:CATALOG_TTL,force,validate:validateCatalog});
 }
 
 export function readRecommendations({force=false}={}) {
