@@ -13,7 +13,7 @@ const works=catalog.filter(work=>!work.hidden);
 const sitemap=read('sitemap.xml');
 const urls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
 assert.equal(new Set(urls).size,urls.length,'Duplicate sitemap URL');
-for(const route of ['/','/works/','/creators/','/en/'])assert.ok(urls.includes(origin+route),route);
+for(const route of ['/','/works/','/creators/'])assert.ok(urls.includes(origin+route),route);
 for(const work of catalog)assert.equal(urls.includes(origin+'/works/'+work.id+'/'),!work.hidden,work.id);
 const creators=new Set(works.map(work=>work.creator));
 for(const creator of new Set(catalog.map(work=>work.creator)))assert.equal(urls.includes(origin+creatorUrl(creator)),creators.has(creator),creator);
@@ -21,9 +21,9 @@ for(const address of urls){
  const url=new URL(address);
  assert.equal(url.origin,origin,'Incorrect canonical domain');
  assert.equal(url.search+url.hash,'');
- assert.ok(url.pathname==='/'||url.pathname==='/en/'||/^\/(?:works|creators|category|completed|series|binge)\//.test(url.pathname),address);
+ assert.ok(url.pathname==='/'||/^\/(?:works|creators|category|completed|series|binge)\//.test(url.pathname),address);
  const html=read(path.join(url.pathname,'index.html'));
- assert.match(html,url.pathname==='/en/'?/<html\b[^>]*\slang="en"(?=\s|>)[^>]*>/:/<html\b[^>]*\slang="ko"(?=\s|>)[^>]*>/,address+" must declare its language");
+ assert.match(html,/<html\b[^>]*\slang="ko"(?=\s|>)[^>]*>/,address+" must declare its language");
  assert.match(html,/<meta name="description" content="[^"]+"/);
  assert.match(html,/<title>[^<]+<\/title>/);
  assert.ok(html.includes('<link rel="canonical" href="'+address+'">'),address);
@@ -32,7 +32,7 @@ for(const address of urls){
  const schemas=[...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(match=>JSON.parse(match[1]));
  assert.ok(schemas.some(schema=>schema['@context']==='https://schema.org'&&schema.url===address),address);
 }
-const home=read('index.html');const en=read('en/index.html');for(const id of ['mainNav','memberAccount','languageSwitch','hero','listing','watch','viewerConsent','viewerConsentAccept','memberDialog'])assert.ok(home.includes('id="'+id+'"')&&en.includes('id="'+id+'"'),'Shared viewer ID '+id);assert.equal(home.includes('data-live-catalog="required"'),en.includes('data-live-catalog="required"'));assert.ok(en.includes('/viewer-entry.js?v=language20261201'));assert.doesNotMatch(en,/\/en\/app\.js/);
+const home=read('index.html');assert.ok(!fs.existsSync(path.join(root,'en')),'Retired English pages');assert.doesNotMatch(home,/languageSwitch|hreflang="en"|href="\/en\//);assert.ok(fs.existsSync(path.join(root,'admin/creators/index.html')));assert.match(read('admin/creators/index.html'),/noindex,nofollow/);
 assert.ok(home.includes('href="'+host+'"'));
 const routes=JSON.parse(home.match(/id="seoRoutes">([\s\S]*?)<\/script>/)?.[1]||'null');
 assert.deepEqual(routes?.works,works.map(work=>work.id));

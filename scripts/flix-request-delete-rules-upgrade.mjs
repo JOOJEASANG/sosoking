@@ -1,0 +1,1 @@
+export function requestDeleteRulesUpgrade(s){for(const col of ['flixCreatorClaims','flixCreatorWorkRequests','flixCreatorDrafts']){const re=new RegExp('(match /'+col+'/\\{uid\\} \\{[\\s\\S]*?)allow delete: if false;');if(!re.test(s))throw Error('Missing request collection '+col);s=s.replace(re,'$1allow delete: if flixAdmin();')}return s}

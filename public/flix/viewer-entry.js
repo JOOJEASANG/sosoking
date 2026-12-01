@@ -1,5 +1,3 @@
-import {installEnglishUi} from './viewer-locale.js?v=language20261201';
-installEnglishUi();
 const KEY='sosoking.flix.policyConsent',VERSION='2026-11-30-v1';
 const dialog=document.getElementById('viewerConsent');
 const accept=document.getElementById('viewerConsentAccept');
@@ -12,7 +10,7 @@ async function start(){
  if(started)return;
  started=true;
  try{
-  await import('/flix.js?v=language20261201');
+  await import('/flix.js?v=roles20261201');
  }catch{
   status.textContent='서비스를 시작하지 못했습니다. 새로고침 후 다시 시도하세요.';
   // Failed module imports can be retained for this document. A user-requested
