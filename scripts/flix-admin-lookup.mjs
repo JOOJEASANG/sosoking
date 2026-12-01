@@ -1,5 +1,5 @@
 import {parseYouTubeLinks,lookupLinks} from './flix-link-lookup.mjs';
-export async function tryDirectLookup(input,{config,lookup=lookupLinks,skipVideoIds=[],onFallback=()=>{}}={}){
+export async function tryDirectLookup(input,{config,lookup=lookupLinks,skipVideoIds=[],allowExternal=false,onFallback=()=>{}}={}){
  const refs=parseYouTubeLinks(input);
  // Explicit video IDs and one official channel use the existing restricted browser key.
  // Upload-list calls are inexpensive; search.list and playlists stay server-side.
@@ -7,7 +7,7 @@ export async function tryDirectLookup(input,{config,lookup=lookupLinks,skipVideo
  try{
   const key=(await config())?.publicApiKey;
   if(typeof key!=='string'||!key.trim()){onFallback('브라우저 조회 키 미설정');return null;}
-  return await lookup(input,{key,skipVideoIds});
+  return await lookup(input,{key,skipVideoIds,allowExternal});
  }catch(e){onFallback(e?.message||'직접 조회 실패');return null}
 }
 export function lookupQueueStatus(data,now=Date.now()){

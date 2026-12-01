@@ -23,3 +23,11 @@ export function chooseYoutubeSnapshot(previous,next,now=Date.now(),{videoChanged
  const old=validYoutubeSnapshot(previous,now),fresh=validYoutubeSnapshot(next,now);
  return fresh&&(!old||videoChanged&&fresh.at>=old.at||fresh.at>=old.at+YOUTUBE_STATS_REFRESH)?fresh:old;
 }
+
+ // Never fabricate zeroes or copy the counts from a different video ID.
+export function youtubeCountDisplay(index,id,now=Date.now()){
+ const s=youtubeValue(index,id,now);
+ if(!s)return 'YouTube 조회수·좋아요 확인 중';
+ const parts=[s.views===null?'조회수 정보 없음':'조회 '+s.views.toLocaleString('ko-KR')+'회',s.likes===null?'좋아요 정보 없음':'좋아요 '+s.likes.toLocaleString('ko-KR')];
+ return 'YouTube '+parts.join(' · ');
+}

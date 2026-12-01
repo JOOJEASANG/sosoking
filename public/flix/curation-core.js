@@ -39,9 +39,9 @@ export function explicitChapters(title,description,total){
 }
 export function candidateEpisodes(c,number=1){
  const duration=String(c.duration||'').match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/),total=duration?Number(duration[1]||0)*3600+Number(duration[2]||0)*60+Number(duration[3]||0):0;
- const base={title:c.title,videoId:c.videoId,start:0,...(total>0?{duration:total}:{}),...(c.publishedAt?{publishedAt:c.publishedAt.slice(0,10)}:{})};
+ const base={title:c.title,videoId:c.videoId,start:0,...(c.externalOnly===true?{externalOnly:true}:{}),...(total>0?{duration:total}:{}),...(c.publishedAt?{publishedAt:c.publishedAt.slice(0,10)}:{})};
  const chapters=Array.isArray(c.chapters)?c.chapters:[],range=compilationRange(c.title);
- if(number===1&&range&&chapters.length===range.count&&chapters.every((x,i)=>x.number===i+1&&Number.isInteger(x.start)&&Number.isInteger(x.end)&&x.end-x.start>=30&&x.start===(i?chapters[i-1].end:0))&&chapters.at(-1).end===total)return chapters.map(x=>({...base,number:x.number,start:x.start,end:x.end,duration:x.end-x.start,displayTitle:x.label||x.number+'화'}));
+ if(!c.externalOnly&&number===1&&range&&chapters.length===range.count&&chapters.every((x,i)=>x.number===i+1&&Number.isInteger(x.start)&&Number.isInteger(x.end)&&x.end-x.start>=30&&x.start===(i?chapters[i-1].end:0))&&chapters.at(-1).end===total)return chapters.map(x=>({...base,number:x.number,start:x.start,end:x.end,duration:x.end-x.start,displayTitle:x.label||x.number+'화'}));
  return [{...base,number}];
 }
 export function authorSynopsis(description){const text=String(description||'').normalize('NFKC');const m=text.match(/(?:^|\n)\s*(?:줄거리|작품\s*소개|시놉시스|synopsis|plot)\s*[:：]?\s*([^\n]+(?:\n(?!\s*(?:#|https?:|[0-9]+:|제작|출연|구독|크레딧))[^\n]+){0,2})/i);const s=m?.[1]?.trim()||'';return s.length>=25&&!/https?:\/\/|@|#[^\s]+/.test(s)?s.slice(0,500):''}
@@ -91,7 +91,7 @@ export function matchingCompilationWorks(items,c){
  if(!identity||!channelId(c.channelId))return [];
  return items.filter(w=>!w.hidden&&w.type!=='영화'&&w.sourceChannelId===c.channelId&&workSeriesKeys(w).has(identity.key)&&w.episodes.length>0&&w.episodes.every(e=>!compilationIdentity(e.title)));
 }
-export function addCompilation(items,workId,c,{manual=false}={}){
+export function addCompilation(items,workId,c,{manual=false}={}){if(c?.externalOnly)throw Error('외부 재생 제한 영상은 일반 회차로 등록하세요.');
  const target=items.find(w=>w.id===workId),identity=compilationIdentity(c.title);
  if(!target||target.hidden||target.type==='영화'||!videoId(c.videoId)||!channelId(c.channelId)||c.verifiedPublic!==true||(!manual&&c.nonOriginal===true)||c.adultLabel===true||!c.title?.trim()||!sameCreator(target,{creator:c.creator,sourceChannelId:c.channelId}))throw Error('같은 제작자의 검증된 통합본만 연결할 수 있습니다.');
  if(!manual&&(!identity||matchingCompilationWorks(items,c).length!==1||matchingCompilationWorks(items,c)[0].id!==target.id||target.automationLocked))throw Error('동일 작품 여부를 관리자에게 확인하세요.');
@@ -110,7 +110,7 @@ export function quickEpisodePlan(items,workId,ids,evidence,settings={},{allowTit
 
 // Manual editorial eligibility is independent of discovery/ranking heuristics.
 export function manualVideoBlock(c,{excluded=[],held=[],registered=[]}={}){if(!c||c.verifiedPublic!==true)return '공식 API 공개·재생 확인 필요';if(c.adultLabel)return '성인 콘텐츠 분류 · 등록 제한';if(excluded.includes(c.videoId))return '제외 또는 공개 해제된 영상';if(held.includes(c.videoId))return '보류된 영상';if(registered.includes(c.videoId))return '이미 등록 또는 기존 승인 기록에 포함된 영상';if(!videoId(c.videoId)||!channelId(c.channelId))return '원본 영상 또는 채널 ID 확인 필요';return ''}
-export function manualVideoWarnings(c){return [c?.typeHint==='trailer'?'예고편·티저로 자동 분류됨':'',c?.nonOriginal?'요약·리뷰로 자동 분류됨 · 원본 권리 확인 필요':'',c?.aiEvidence!==true&&c?.aiHint!==true?'AI 제작 여부 직접 확인 필요':''].filter(Boolean)}
+export function manualVideoWarnings(c){return [c?.externalOnly?'외부 재생 제한 · YouTube에서 시청':'',c?.typeHint==='trailer'?'예고편·티저로 자동 분류됨':'',c?.nonOriginal?'요약·리뷰로 자동 분류됨 · 원본 권리 확인 필요':'',c?.aiEvidence!==true&&c?.aiHint!==true?'AI 제작 여부 직접 확인 필요':''].filter(Boolean)}
 
 // Title heuristics are advisory for explicitly reviewed manual selections only.
 export function manualSeriesWarning(rows,target){const keys=new Set(rows.map(c=>sourceEpisode(c.title)?.key).filter(Boolean));const expected=target?workSeriesKeys(target):null;return target?[...keys].some(k=>!expected.has(k))?'원본 제목에서 기존 작품명과 다른 이름이 감지되었습니다. 같은 작품인지 직접 확인하세요.':'':keys.size>1?'원본 제목에서 서로 다른 작품명이 감지되었습니다. 같은 작품의 회차라면 직접 확인 후 등록할 수 있습니다.':''}
@@ -165,4 +165,18 @@ export const hasGenre=(value,tag)=>genreTags(value).some(g=>g.toLocaleLowerCase(
 export function genreOptions(works,remembered=[]){
  const values=[...remembered,...works.map(w=>w.genre)].flatMap(genreTags);
  return genreTags(values.join('·')).sort((a,b)=>a.localeCompare(b,'ko'));
+}
+
+export function insertExternalEpisode(items,workId,position,id,evidence,settings={}){
+ const w=items.find(x=>x.id===workId);
+ if(!w||w.hidden||!Number.isInteger(position)||position<1||position>w.episodes.length+1)throw Error('공개 작품과 삽입할 회차 위치를 선택하세요.');
+ const c=evidence.find(x=>x.videoId===id),seed=evidence.find(x=>x.videoId===w.episodes[0].videoId),channel=w.sourceChannelId||(seed?.verifiedPublic===true&&seed.channelId);
+ const block=manualVideoBlock(c,{...settings,registered:items.flatMap(originalIds)});
+ if(block)throw Error(block);
+ if(c.externalOnly!==true)throw Error('외부 재생 제한 영상만 이 메뉴에서 삽입하세요.');
+ if(!channelId(channel)||c.channelId!==channel)throw Error('동일한 공식 제작자 채널의 영상만 추가할 수 있습니다.');
+ if(c.typeHint==='trailer'||c.typeHint==='compilation'||compilationIdentity(c.title))throw Error('본편 회차 영상만 추가하세요.');
+ const e=candidateEpisodes(c,position)[0];if(!e.duration||!e.publishedAt||!e.title)throw Error('공식 영상 정보가 부족합니다.');
+ const episodes=[...w.episodes];episodes.splice(position-1,0,e);
+ return items.map(x=>x.id===workId?{...w,sourceChannelId:channel,adminReviewed:true,episodes:episodes.map((e,i)=>({...e,number:i+1})),...(w.finalEpisode!==undefined?{finalEpisode:episodes.length}: {})}:x);
 }
