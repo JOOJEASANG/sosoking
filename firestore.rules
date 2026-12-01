@@ -388,6 +388,29 @@ service cloud.firestore {
     && request.resource.data.state in ['approved','declined'] && request.resource.data.updatedAt == request.time;
    allow delete: if flixAdmin();
   }
+  // Private creator feedback: one current request per authenticated creator.
+  match /flixCreatorFeedback/{uid} {
+   allow get: if flixAdmin() || (activeCreator() && request.auth.uid == uid);
+   allow list: if flixAdmin() && request.query.limit <= 30;
+   allow create,update: if activeCreator() && request.auth.uid == uid
+    && request.resource.data.keys().hasAll(['category','title','body','name','channelId','state','reply','updatedAt'])
+    && request.resource.data.keys().hasOnly(['category','title','body','name','channelId','state','reply','updatedAt'])
+    && request.resource.data.category in ['feature','design','bug','other']
+    && studioText(request.resource.data.title,100) && request.resource.data.title.size() > 0
+    && studioText(request.resource.data.body,1500) && request.resource.data.body.size() > 0
+    && request.resource.data.name == creatorRole(uid).name
+    && request.resource.data.channelId == creatorRole(uid).channelId
+    && request.resource.data.state == 'pending' && request.resource.data.reply == ''
+    && request.resource.data.updatedAt == request.time
+    && (resource == null || (resource.data.state in ['completed','declined'] && request.time >= resource.data.updatedAt + duration.value(60,'s')));
+   allow update: if flixAdmin() && resource.data.state in ['pending','reviewing']
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','reply','updatedAt'])
+    && request.resource.data.state in ['reviewing','completed','declined']
+    && studioText(request.resource.data.reply,1000)
+    && (request.resource.data.state == 'reviewing' || request.resource.data.reply.size() > 0)
+    && request.resource.data.updatedAt == request.time;
+   allow delete: if false;
+  }
   // END FLIX CREATOR APPROVALS
   // BEGIN FLIX CREATOR OUTREACH
   match /flixCreatorOutreach/{channelId} {
