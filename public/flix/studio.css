@@ -197,3 +197,7 @@ body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#player
 :root{--site-shell-max:1320px;--site-gutter:16px;--viewer-shell-max:var(--site-shell-max)}
 #mainContent,#siteFooter{max-width:var(--site-shell-max);padding-inline:var(--site-gutter)}
 @media(min-width:1051px){header.topbar{padding-inline:max(var(--site-gutter),calc((100% - var(--site-shell-max))/2 + var(--site-gutter)))}}
+
+/* Compact public viewer, consistent spacing without reducing touch targets. */
+#quickTools{gap:6px;margin:10px 0 16px}#quickTools button,#quickTools a{font-size:13px;padding:7px 11px;border-radius:8px;min-height:44px}.section{margin-bottom:24px}.section-head{margin-bottom:8px;gap:8px}.section-head h2{font-size:clamp(17px,1.7vw,22px)}.work .details{padding:8px 3px;gap:3px}.work strong{font-size:14px;line-height:1.4}.work .details .meta,.youtube-counts{font-size:12px;line-height:1.45}#types,#genres{gap:6px;margin-block:9px}.chips button{padding-inline:10px;font-size:13px;min-height:40px}#filters{gap:8px;margin-block:10px}#filters select{font-size:14px}.advanced-filters{gap:8px}.watch-heading h2{line-height:1.35}
+@media(max-width:600px){#quickTools{gap:6px;margin:8px 0 14px}#quickTools button,#quickTools a{font-size:12px;min-height:44px}.section{margin-bottom:20px}.work strong{font-size:13px}.work .details .meta,.youtube-counts{font-size:11px}.chips button{min-height:44px;font-size:12px}.section-head h2{font-size:18px}.section-head .text-button{font-size:12px}}

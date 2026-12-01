@@ -21,3 +21,7 @@ body:not(.private-studio) .hero{background:linear-gradient(120deg,#2b2636,#171c2
 
 /* Align creator directory, workspaces and header with the public viewer. */
 :root{--site-shell-max:1320px;--site-gutter:16px}body>header:not(.public-header),body>main,body>footer{width:100%;max-width:var(--site-shell-max);padding-inline:var(--site-gutter);margin-inline:auto}body>main{box-sizing:border-box}
+
+/* Compact creator directory and management forms. */
+.workspace-hero{padding:14px 16px;margin:10px 0}.workspace-hero h1{font-size:24px}.workspace-tabs{gap:6px;margin:10px 0}.workspace-tabs a,.approval-tabs button,.studio-actions>a{font-size:13px;min-height:44px;padding:8px 12px}.studio-actions{gap:6px}.approval-list article{padding:12px;margin-block:8px}.approval-list article h2,.approval-list article h3{font-size:17px;margin-block:6px}.approval-list article p{font-size:13px;line-height:1.5}.creator-card-body{padding:14px!important}.profile-nav{gap:6px}.profile-nav a{font-size:13px}.profile-actions{gap:8px}
+@media(max-width:600px){.workspace-hero h1{font-size:21px}.workspace-tabs a,.approval-tabs button{font-size:12px}.approval-list article{padding:10px}.creator-card-body{padding:10px!important}}
