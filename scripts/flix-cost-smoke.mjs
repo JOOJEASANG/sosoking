@@ -88,6 +88,15 @@ await page.setViewportSize({width:900,height:500});
  await metricsPage.locator('#youtubeOriginalStats').filter({hasText:'조회 123,456회'}).waitFor();
  assert.match(await metricsPage.locator('#youtubeOriginalStats').textContent(),/좋아요 789.*기준/);
  await metricsPage.close();
+ // A delayed statistics response remains valid after a different tab publishes the catalog.
+ const racePage=await viewer();await racePage.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(items)+'}export function readRecommendations(){return new Promise(r=>window.resolveMetrics=r)}'}));
+ await racePage.goto(base);await racePage.waitForFunction(()=>typeof window.resolveMetrics==='function');
+ await racePage.evaluate(async data=>{const m=await import('/data-cache.js');m.cachePublicValue(m.CATALOG_CACHE,data);window.dispatchEvent(new StorageEvent('storage',{key:m.CATALOG_CACHE}));},items);
+ await racePage.evaluate(data=>window.resolveMetrics(data),metricFixture);
+ await racePage.getByRole('button',{name:'작품',exact:true}).click();
+ await racePage.locator('#listing .work[data-work="'+first.id+'"] .youtube-counts').first().filter({hasText:'조회 123,456회'}).waitFor();
+ await racePage.close();
+
  const compilationPage=await viewer({viewport:{width:390,height:840}});
  const alternate={videoId:'testcomp001',title:'전체 몰아보기 원본',duration:1800,from:1,to:5};
  const withCompilation=items.map(w=>w.id===first.id?{...w,compilations:[alternate]}:w);
