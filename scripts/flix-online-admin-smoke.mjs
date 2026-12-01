@@ -19,8 +19,8 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  for(const width of [320,360,390,412,768,900,1024,1440]){
    await page.setViewportSize({width,height:844});
    for(const panel of ['overview','works','links','intake','ops','backup']){
-     const tab=page.locator('#studioNav button[data-panel="'+panel+'"]');
-     if(['overview','intake','ops','backup'].includes(panel))await page.locator('#studioMore').click();
+     const tab=page.locator(panel==='intake'?'#studioApprovalNav':'#studioNav button[data-panel="'+panel+'"]');
+     if(['overview','ops','backup'].includes(panel))await page.locator('#studioMore').click();
      await tab.click();
      assert.equal(await tab.getAttribute('aria-pressed'),'true');
      assert.ok(await page.locator('section[data-studio-panel="'+panel+'"]').first().isVisible());
@@ -35,7 +35,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    assert.equal(columns,width<=900?1:2);
  }
 
- assert.equal(await page.locator('#studioNav > button').count(),3);assert.equal(await page.locator('#studioWorkTabs').count(),0);assert.ok(await page.locator('#studioApprovalNav').isVisible());assert.equal(await page.locator('#studioCreatorNav a').count(),2);await page.locator('#studioMore').click();assert.ok(await page.locator('#studioMoreMenu a[href="/creator-studio/approval/?mode=admin"]').isVisible());await page.keyboard.press('Escape');assert.equal(await page.locator('#stageDialog').count(),1);
+ assert.equal(await page.locator('#studioNav > button').count(),3);assert.equal(await page.locator('#studioWorkTabs').count(),0);assert.ok(await page.locator('#studioApprovalNav').isVisible());assert.equal(await page.locator('#studioApprovalNav').getAttribute('href'),'/admin/?panel=intake');assert.equal(await page.locator('#studioCreatorNav a').count(),2);await page.locator('#studioMore').click();assert.ok(await page.locator('#studioMoreMenu a[href="/creator-studio/approval/?mode=admin"]').isVisible());await page.keyboard.press('Escape');assert.equal(await page.locator('#stageDialog').count(),1);
  // Mobile menu, edit dock and collapsible episode editor. Load the real
  // editor with a local catalog fixture: draft state must come from actual
  // input/change events, not a synthetic status that a blur can overwrite.
@@ -118,7 +118,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.setViewportSize({width:1280,height:800});
  await page.locator('#studioNav [data-panel=links]').click();
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');const channel='UC'+'c'.repeat(22),items=[2,1].map(n=>({title:'AI 드라마 강철주먹 '+n+'화',creator:'테스트 제작자',channelId:channel,videoId:'ccccccc000'+n,duration:'PT8M',publishedAt:'2026-11-20',source:'https://youtu.be/ccccccc000'+n,aiEvidence:true,verifiedPublic:true,autoKind:'드라마',typeHint:'review'}));items.push({...items[0],videoId:'ccccccc0003',title:'일반 드라마 줄거리 요약',nonOriginal:true,aiEvidence:false},{...items[0],videoId:'ccccccc0004',title:'강철주먹 1~2화 몰아보기',duration:'PT20M',typeHint:'compilation',aiEvidence:true});a.setOnlineLookupResult({verified:true,items,rejected:[],channels:[channel],playlists:[]})});
- assert.equal(await page.locator('#creatorVideoList article').count(),4);await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.setRegisteredLookupIds(new Set(['ccccccc0003']));document.querySelector('#creatorVideoSearch').dispatchEvent(new Event('input'))});assert.equal(await page.locator('#creatorVideoList article').count(),3);assert.equal(await page.locator('#creatorVideoList article').filter({hasText:'일반 드라마 줄거리 요약'}).count(),0);assert.ok(await page.locator('#creatorChannelManage').isVisible());assert.match(await page.locator('#creatorChannelManage').getAttribute('href'),/channel=UC/);assert.ok(await page.locator('#creatorRegister').isVisible());assert.ok(await page.locator('#creatorVideoManager').isVisible());assert.ok(await page.locator('#standardRegistration').isHidden());
+ assert.equal(await page.locator('#creatorVideoList article').count(),4);await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.setRegisteredLookupIds(new Set(['ccccccc0003']));document.querySelector('#creatorVideoSearch').dispatchEvent(new Event('input'))});assert.equal(await page.locator('#creatorVideoList article').count(),3);assert.equal(await page.locator('#creatorVideoList article').filter({hasText:'일반 드라마 줄거리 요약'}).count(),0);assert.ok(await page.locator('#creatorChannelManage').isVisible());assert.match(await page.locator('#creatorChannelManage').getAttribute('href'),/channel=UC/);assert.ok(await page.locator('#creatorRegister').isVisible());assert.equal(await page.locator('#creatorRegister').textContent(),'선택 작품 공개');assert.ok(await page.locator('#creatorVideoManager').isVisible());assert.ok(await page.locator('#standardRegistration').isHidden());
  await page.locator('#creatorFilterOptions > summary').click();await page.locator('#creatorOnlyAI').check();
  assert.equal(await page.locator('#creatorVideoList article').count(),3);
  await page.locator('#creatorVideoList article').first().dragTo(page.locator('#creatorEpisodeDrop'));
@@ -143,6 +143,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  // Finish the independent creator-board fixture before the existing clean desktop test.
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.markCatalogPublished()});
  await page.locator('#studioNav [data-panel=links]').click();
+ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const channel='UC'+'d'.repeat(22);a.setOnlineLookupResult({verified:true,channels:[channel],playlists:[],rejected:[],items:[{videoId:'direct00001',title:'직접 공개 테스트 1화',creator:'직접 공개 제작자',channelId:channel,duration:'PT8M',verifiedPublic:true,aiEvidence:true,autoKind:'드라마',typeHint:'review'}]});a.connectDirectPublish(async()=>{const w=a.getOnlineCatalog().find(w=>w.id==='yt-direct00001');if(!w||!w.adminReviewed||w.sourceChannelId!==channel)throw Error('직접 공개 검토 누락');window.directPublishCount=(window.directPublishCount||0)+1;a.markCatalogPublished()})});await page.locator('#creatorVideoList').getByRole('button',{name:'회차 선택'}).click();await page.locator('#creatorConfirm').check();await page.locator('#creatorRegister').click();await page.waitForFunction(()=>window.directPublishCount===1);assert.equal(await page.locator('#studioTitle').textContent(),'영상 등록');
  await dock.waitFor({state:'hidden'});
  assert.ok(await dock.isHidden());assert.ok(await page.locator('#studioMore').isVisible());assert.ok(await page.locator('#studioNav [data-panel=backup]').isHidden());
  // Desktop keeps the same actions available for long episode lists.

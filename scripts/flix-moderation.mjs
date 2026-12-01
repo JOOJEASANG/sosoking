@@ -20,10 +20,10 @@ export function deleteWorksPlan(items,ids,settings) {
 
 // Rights notices are not treated as proof of infringement. An authenticated owner
 // may promptly suspend access while verifying the notice, without erasing history.
-export function suspendRightsVideo(items,videoId,settings={}){
+export function suspendRightsVideo(items,videoId,settings={},{whole=false}={}){
  if(!/^[A-Za-z0-9_-]{11}$/.test(videoId||''))throw Error('원본 영상 ID 오류');
- const affected=[];const next=items.map(w=>{const episode=w.episodes.some(e=>e.videoId===videoId),alternate=(w.compilations||[]).some(c=>c.videoId===videoId);if(!episode&&!alternate)return w;affected.push(w.id);return episode?{...w,hidden:true}:{...w,compilations:w.compilations.map(c=>c.videoId===videoId?{...c,hidden:true}:c)}});
- return {items:next,affected,settings:excludeOriginals(settings,[videoId])};
+ const affected=[],blocked=new Set([videoId]);const next=items.map(w=>{const episode=w.episodes.some(e=>e.videoId===videoId),alternate=(w.compilations||[]).some(c=>c.videoId===videoId);if(!episode&&!alternate)return w;affected.push(w.id);if(whole){for(const id of originalIds(w))blocked.add(id);return {...w,hidden:true}}return episode?{...w,hidden:true}:{...w,compilations:w.compilations.map(c=>c.videoId===videoId?{...c,hidden:true}:c)}});
+ return {items:next,affected,settings:excludeOriginals(settings,[...blocked])};
 }
 // A confirmed exclusion must be explicitly removed before an excluded original
 // can be re-exposed via any ordinary catalog publication or quick edit.
