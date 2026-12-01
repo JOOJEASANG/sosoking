@@ -18,3 +18,12 @@ export function ratingDelta(aggregate,oldScore,score){
  if(!Number.isSafeInteger(count)||!Number.isSafeInteger(total)||count<0||total<count||total>count*5)throw Error('평점 데이터 오류');
  return {count,total};
 }
+
+// Do not repeat a series name already embedded in its episode title.
+const titleKey=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/(?:\b(?:ep(?:isode)?\.?|part)\s*\d+|\d+\s*(?:화|회|편))/giu,'').replace(/[^\p{L}\p{N}]+/gu,'');
+export function episodeCardTitle(work,episode){
+ const title=episode.displayTitle?.trim()||episode.title||'',series=work.displayTitle?.trim()||work.title||'';
+ const a=titleKey(title),b=titleKey(series);
+ const repeated=!!(a&&b&&(a===b||a.includes(b)||b.includes(a)));
+ return {title,series:repeated?'':series};
+}
