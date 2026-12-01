@@ -32,6 +32,6 @@ assert.match(read('register-sw.js'),/serviceWorker\.register\('\/sw\.js'\)/);
 // offline catalogs or authentication responses through a fetch handler.
 assert.match(read('sw.js'),/caches\.delete/);
 assert.doesNotMatch(read('sw.js'),/addEventListener\(['"]fetch['"]/);
-for(const retired of ['daily.html','community.html','event.html','js/life.js'])assert.ok(!fs.existsSync(path.join(root,retired)),retired);
+for(const retired of ['daily.html','community.html','event.html','js/life.js','old-phone.html','election.html','ferry.html','orders.html','settlement.html','memories.html','tools.html','my.html','data/local-ferry.json'])assert.ok(!fs.existsSync(path.join(root,retired)),retired);
 assert.equal(read('admin/validation.js'),fs.readFileSync('scripts/flix-catalog-validation.mjs','utf8'),'Published editor must use the public catalog validator');
 console.log('AI video PWA and release asset verification passed');
