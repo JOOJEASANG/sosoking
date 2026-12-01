@@ -183,3 +183,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#playerWrap iframe:fullscreen) #mainNav{visibility:hidden}body.cinema-open #mainNav{pointer-events:none}@media(max-width:1000px),(display-mode:standalone),(display-mode:minimal-ui),(hover:none) and (pointer:coarse){body.watching{padding-bottom:calc(67px + env(safe-area-inset-bottom,0px))}body.cinema-open{padding-bottom:0}#watch button,#watch a{scroll-margin-bottom:80px}}
 
 .header-account{display:flex;align-items:center;justify-content:flex-end;flex:none;min-width:0}.header-account #memberAccount{margin:0}.site-chrome .header-account{min-width:0}
+
+/* Preserve full captions with a fixed thumbnail slot across all viewport sizes. */
+.work .art img{height:100%;width:100%;object-fit:cover}
+.work strong{display:block;-webkit-line-clamp:unset;overflow:visible;white-space:normal}
+.work .details .meta{margin-top:0}
