@@ -61,3 +61,7 @@
 .public-header .public-nav a{min-height:44px}.public-header-cta{min-height:44px}
 
 :root{--site-shell-max:1320px;--site-gutter:16px}.public-header-inner{width:min(100%,var(--site-shell-max));padding-inline:var(--site-gutter)}.seo-page main,.seo-footer{width:100%;max-width:var(--site-shell-max)!important;padding-inline:var(--site-gutter);box-sizing:border-box}.seo-format-filter{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 18px}.seo-format-filter button{min-height:40px;border-radius:999px;padding:8px 16px;font-size:14px}.seo-format-filter button[aria-pressed=true]{border-color:#ff7887;background:#39252f;color:#fff}
+
+/* Shared public pages use a calmer spacing rhythm. */
+.seo-page main{padding-top:20px}.public-header-inner{min-height:66px;gap:16px}.public-header .public-nav a{font-size:13px;padding-inline:10px}.seo-page .seo-list{gap:12px}.seo-card-body{padding:13px}.seo-card-body strong{font-size:15px;line-height:1.4}.seo-page .seo-card-meta{font-size:12px}.seo-format-filter{gap:6px;margin:8px 0 14px}.seo-format-filter button{min-height:44px;font-size:13px}.seo-page .seo-nav{gap:8px;margin-block:12px}.seo-page .seo-episodes li{padding:10px}
+@media(max-width:600px){.public-header-inner{min-height:0;gap:6px 10px}.seo-page main{padding-top:12px}.seo-page .seo-list{gap:9px}.seo-card-body{padding:10px}.seo-card-body strong{font-size:13px}.seo-page .seo-card-meta{font-size:11px}}
