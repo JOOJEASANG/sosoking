@@ -1,5 +1,5 @@
 import {parseYouTubeLinks,lookupLinks} from './flix-link-lookup.mjs';
-export async function tryDirectLookup(input,{config,lookup=lookupLinks,skipVideoIds=[],allowExternal=false,onFallback=()=>{}}={}){
+export async function tryDirectLookup(input,{config,lookup=lookupLinks,skipVideoIds=[],resolveChannelExclusions,allowExternal=false,onFallback=()=>{}}={}){
  const refs=parseYouTubeLinks(input);
  // Explicit video IDs and one official channel use the existing restricted browser key.
  // Upload-list calls are inexpensive; search.list and playlists stay server-side.
@@ -7,7 +7,7 @@ export async function tryDirectLookup(input,{config,lookup=lookupLinks,skipVideo
  try{
   const key=(await config())?.publicApiKey;
   if(typeof key!=='string'||!key.trim()){onFallback('브라우저 조회 키 미설정');return null;}
-  return await lookup(input,{key,skipVideoIds,allowExternal});
+  return await lookup(input,{key,skipVideoIds,resolveChannelExclusions,allowExternal});
  }catch(e){onFallback(e?.message||'직접 조회 실패');return null}
 }
 export function lookupQueueStatus(data,now=Date.now()){
@@ -30,4 +30,14 @@ export function registeredLookupIds(catalog,approvals=[],now=Date.now()){const i
 export function createChannelLookupCache({ttl=300000,max=12,now=Date.now}={}){const entries=new Map();const signature=ids=>[...ids].sort().join(' ');return {get(key,ids){const e=entries.get(key);if(!e||now()-e.at>=ttl||e.signature!==signature(ids)){entries.delete(key);return null}return {...structuredClone(e.result),cached:true}},set(key,ids,result){if(!result?.verified||result.lookupWarning)return;entries.delete(key);entries.set(key,{at:now(),signature:signature(ids),result:structuredClone(result)});while(entries.size>max)entries.delete(entries.keys().next().value)},clear(){entries.clear()}}}
 
 // Firestore approval rules permit at most 30 documents per query, including administrators.
-export async function readApprovalPages(fetchPage,{max=300}={}){const rows=[];let cursor=null;for(;;){const snap=await fetchPage(cursor,30);if(!Array.isArray(snap.docs)||snap.docs.length>30)throw Error('승인 기록 조회 형식 오류');for(const d of snap.docs)rows.push(d.data());if(rows.length>max)throw Error('기존 승인 기록이 저장 한도를 초과합니다. 운영 기록을 확인하세요.');if(snap.docs.length<30)return rows;cursor=snap.docs.at(-1)}}
+export async function readApprovalPages(fetchPage,{max=Infinity}={}){const rows=[];let cursor=null;for(;;){const snap=await fetchPage(cursor,30);if(!Array.isArray(snap.docs)||snap.docs.length>30)throw Error('승인 기록 조회 형식 오류');for(const d of snap.docs)rows.push(d.data());if(rows.length>max)throw Error('기존 승인 기록이 저장 한도를 초과합니다. 운영 기록을 확인하세요.');if(snap.docs.length<30)return rows;const next=snap.docs.at(-1);if(cursor&&next.id===cursor.id)throw Error('승인 기록 페이지가 반복되었습니다. 다시 조회하세요.');cursor=next}}
+
+const channelPattern=/^UC[A-Za-z0-9_-]{22}$/;
+// Query only an API-verified source channel, using the existing single-field index.
+// Read all pages rather than losing earlier rights decisions after 300 records.
+export async function readChannelApprovalRecords(channel,states,fetchPage){
+ if(!channelPattern.test(channel||''))throw Error('공식 채널 ID 확인 필요');
+ const rows=await readApprovalPages((cursor,size)=>fetchPage(channel,cursor,size));
+ if(rows.some(row=>row.channelId!==channel))throw Error('승인 기록 채널 불일치');
+ return rows.filter(row=>states.includes(row.state));
+}
