@@ -35,3 +35,8 @@ assert.doesNotMatch(read('sw.js'),/addEventListener\(['"]fetch['"]/);
 for(const retired of ['daily.html','community.html','event.html','js/life.js','old-phone.html','election.html','ferry.html','orders.html','settlement.html','memories.html','tools.html','my.html','data/local-ferry.json'])assert.ok(!fs.existsSync(path.join(root,retired)),retired);
 assert.equal(read('admin/validation.js'),fs.readFileSync('scripts/flix-catalog-validation.mjs','utf8'),'Published editor must use the public catalog validator');
 console.log('AI video PWA and release asset verification passed');
+
+// Every deployed HTML route must load the common link-button stylesheet in its head.
+let htmlCount=0;
+function verifyLinkButtons(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())verifyLinkButtons(file);else if(entry.name.endsWith('.html')){const source=fs.readFileSync(file,'utf8'),head=source.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1];assert.ok(head,'Explicit head missing: '+file);assert.equal((head.match(/href="\/link-buttons\.css\?v=20261202"/g)||[]).length,1,'Common link stylesheet missing or duplicated: '+file);htmlCount++}}}
+verifyLinkButtons(root);assert.ok(htmlCount>7);assert.match(read('admin/index.html'),/<\/head><body>[\s\S]*?id="authPanel"[\s\S]*?<script type="module" src="\.\/online\.js"><\/script><\/body><\/html>/);console.log('Shared link styling verified on '+htmlCount+' HTML pages');
