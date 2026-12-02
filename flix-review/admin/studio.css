@@ -289,3 +289,68 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
 .episode-updates{margin:8px 0 14px;padding:10px 12px;background:#171b23;border:1px solid var(--studio-border);border-radius:6px}.episode-updates>summary{font-size:14px;font-weight:650;cursor:pointer}.episode-updates>p{margin:6px 0;font-size:12px}.episode-update-note{color:var(--studio-muted)}.episode-update-group{border-top:1px solid var(--studio-border);padding:9px 0;margin:0!important;background:transparent!important;border-radius:0!important;box-shadow:none!important}.episode-update-group h3{font-size:14px;margin:0}.episode-update-group>p{font-size:12px;margin:4px 0}.episode-update-row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:9px;align-items:start;padding:7px 0;border-top:1px solid #ffffff0b}.episode-update-row img{width:84px;aspect-ratio:16/9;object-fit:cover;border-radius:4px}.episode-update-row strong{font-size:13px;overflow-wrap:anywhere}.episode-update-row p{font-size:12px;margin:4px 0;color:var(--studio-muted)}.episode-update-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.episode-update-actions a{font-size:12px;display:inline-flex;align-items:center;min-height:36px}.episode-update-actions button{font-size:12px;min-height:36px}.episode-updates-shortcut{margin-bottom:8px!important;background:#322530!important;color:#ffd0db!important;border-color:#704657!important}@media(max-width:760px){.episode-updates{padding:8px}.episode-update-row{grid-template-columns:72px minmax(0,1fr);gap:7px}.episode-update-row img{width:72px}.episode-update-actions a,.episode-update-actions button{min-height:44px}}
 
 .creator-episode-filter{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:7px 0!important;min-height:36px;font-size:13px}.creator-episode-filter input{flex:none;margin:0}.creator-episode-filter small{font-size:11px;color:var(--studio-muted);font-weight:400}@media(max-width:600px){.creator-episode-filter{min-height:44px;gap:5px}.creator-episode-filter small{flex-basis:100%;padding-left:20px}}
+
+/* Final operator density: explicit box sizing prevents generic article/form rules
+   from stretching action controls and native checkboxes. */
+#workspace #editor .episode-edit-row{display:block;position:relative;padding:6px 9px;margin:4px 0;border-radius:4px}
+#workspace #editor .episode-edit-row>details{display:block;min-width:0;margin:0;padding:0}
+#workspace #editor .episode-edit-row>.episode-row-actions{position:absolute;right:8px;top:6px;display:flex;align-items:center;justify-content:flex-end;gap:3px;width:auto;height:auto;min-height:0;margin:0;padding:0}
+#workspace #editor .episode-row-actions>button{display:inline-grid;place-items:center;flex:0 0 30px;width:30px;min-width:30px;max-width:30px;height:30px;min-height:30px;max-height:30px;padding:0;margin:0;align-self:center;border-radius:4px}
+#workspace #editor .episode-edit-summary{min-height:34px;padding:6px 104px 5px 2px;font-size:13px;line-height:1.45}
+#workspace #editor .episode-edit-row>details[open]>.episode-edit-summary{margin-bottom:5px}
+#workspace #editor .episode-edit-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;gap:4px 8px;padding:0;margin:0}
+#workspace #editor .episode-edit-fields>label{grid-column:auto;display:block;min-width:0;margin:0!important;padding:0;font-size:12px!important;line-height:1.4}
+#workspace #editor .episode-edit-fields>label[data-episode-field=title],#workspace #editor .episode-edit-fields>label[data-episode-field=displayTitle]{grid-column:span 2}
+#workspace #editor .episode-edit-fields>label[data-episode-field=publishedAt]{grid-column:auto}
+#workspace #editor .episode-edit-fields>label>input:not([type=checkbox]){display:block;width:100%;height:32px;min-height:32px;max-height:32px;margin:3px 0 0;padding:5px 7px;border-radius:4px;font-size:13px}
+#workspace #editor .episode-edit-fields>.episode-mode-label{grid-column:span 3;align-self:end;font-size:12px;margin:0 0 5px;padding:0}
+#workspace #editor .episode-edit-fields>.episode-link-replacement,#workspace #editor .episode-edit-fields>.episode-health-notice{grid-column:1/-1}
+#workspace #editor .episode-link-replacement{display:grid;gap:5px;min-width:0;padding:6px 0 0;margin:0;border-top:1px solid var(--studio-border)}
+#workspace .episode-link-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#workspace .episode-link-head a{font-size:12px;line-height:1.3;min-height:30px;display:inline-flex;align-items:center}
+#workspace .episode-link-head .admin-icon-action{height:30px;min-height:30px;width:30px;min-width:30px}
+#workspace .episode-replacement-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:4px 8px}
+#workspace #editor .episode-replacement-input{margin:0;font-size:12px;min-width:0}
+#workspace #editor .episode-replacement-input input{width:100%;height:32px;min-height:32px;margin:3px 0 0;padding:5px 8px}
+#workspace #editor .episode-replacement-form>button{width:auto;min-height:32px;height:32px;align-self:end;margin:0;padding:4px 9px;font-size:12px}
+#workspace #editor .episode-keep-label{grid-column:1/-1;display:flex;align-items:center;gap:6px;min-height:24px;margin:0!important;font-size:12px}
+#workspace #editor input[type=checkbox],#workspace input[type=checkbox]{appearance:auto;width:16px!important;min-width:16px!important;max-width:16px!important;height:16px!important;min-height:16px!important;max-height:16px!important;flex:0 0 16px;margin:0 5px 0 0!important;padding:0!important;vertical-align:middle}
+#workspace #editor .episode-link-hint,#workspace #editor .episode-link-replacement>p{margin:0;font-size:12px;line-height:1.4}
+#workspace #editor .episode-link-replacement>p[role=status]:empty{display:none}
+#workspace #editor .episode-link-replacement>img:not([hidden]){width:120px;border-radius:4px}
+#workspace .quick-episode-panel{padding:9px 10px;margin:8px 0;border-radius:4px}
+#workspace .quick-episode-panel h3{font-size:14px;margin:0 0 3px}
+#workspace .quick-episode-panel p{font-size:12px;margin:3px 0}
+#workspace .quick-episode-panel p:empty{display:none}
+#workspace .quick-episode-panel textarea{min-height:46px;height:58px;margin:4px 0;resize:vertical}
+#workspace .quick-episode-panel button{width:auto;min-height:34px;padding:5px 10px;margin:3px 0}
+#workspace .quick-episode-panel details{margin:6px 0;padding:4px 0}
+#workspace .work-secondary-tools{align-items:start}
+#workspace .catalog-review-row,#workspace .compilation-edit-row{padding:6px 0;gap:5px;align-items:center;border-radius:4px}
+#workspace .catalog-review-row>div,#workspace .compilation-edit-row>span{flex:1 1 140px;min-width:0}
+#workspace .creator-staged-actions{display:flex;align-items:center;gap:4px;margin-top:5px}
+#workspace .creator-staged-actions button,#workspace .catalog-review-row button,#workspace .compilation-edit-row button{flex:0 0 auto;align-self:center}
+#workspace .creator-episode-filter{min-height:26px}
+#workspace #editor>label:has(textarea) textarea{min-height:64px;height:76px;resize:vertical}
+#workspace #editor fieldset label{margin:4px 0;line-height:1.5;font-size:13px}
+#workspace #editor fieldset p{font-size:12px;margin:4px 0}
+#workspace #editor .episode-toolbar{margin-top:6px;gap:5px}
+#workspace .episode-action-row{justify-content:flex-start;gap:6px}
+#workspace .episode-action-row button{flex:0 0 auto}
+@media(max-width:760px){
+ #workspace #editor .episode-edit-row{padding:5px 6px}
+ #workspace #editor .episode-edit-row>.episode-row-actions{right:5px;top:5px;gap:2px}
+ #workspace #editor .episode-row-actions>button{flex-basis:36px;width:36px;min-width:36px;max-width:36px;height:44px;min-height:44px;max-height:44px}
+ #workspace #editor .episode-edit-summary{min-height:46px;padding:7px 116px 6px 2px}
+ #workspace #editor .episode-edit-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 6px}
+ #workspace #editor .episode-edit-fields>label[data-episode-field=title],#workspace #editor .episode-edit-fields>label[data-episode-field=displayTitle],#workspace #editor .episode-edit-fields>label[data-episode-field=videoId]{grid-column:1/-1}
+ #workspace #editor .episode-edit-fields>.episode-mode-label{grid-column:1/-1}
+ #workspace #editor .episode-edit-fields>label>input:not([type=checkbox]),#workspace #editor .episode-replacement-input input{min-height:44px;height:44px;max-height:none;font-size:16px}
+ #workspace .episode-link-head .admin-icon-action{width:44px;min-width:44px;height:44px;min-height:44px}
+ #workspace .episode-link-head a,#workspace #editor .episode-replacement-form>button,#workspace .quick-episode-panel button{min-height:44px}
+ #workspace .episode-replacement-form{grid-template-columns:minmax(0,1fr)}
+ #workspace #editor .episode-replacement-form>button{justify-self:start;height:44px}
+ #workspace #editor .episode-keep-label{min-height:44px}
+ #workspace #editor input[type=checkbox],#workspace input[type=checkbox]{width:20px!important;min-width:20px!important;max-width:20px!important;height:20px!important;min-height:20px!important;max-height:20px!important;flex-basis:20px}
+ #workspace .creator-episode-filter{min-height:44px}
+}
