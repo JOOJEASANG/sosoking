@@ -32,7 +32,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
      assert.ok(result.scroll<=width+1 && !result.overflow.length,width+'px '+panel+': '+JSON.stringify(result));
    }
    const columns=await page.locator('.workspace-shell').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
-   assert.equal(columns,width<=900?1:2);
+   assert.equal(columns,width<=900?1:2);if(width<=900){const nav=await page.locator('.studio-sidebar').evaluate(el=>({position:getComputedStyle(el).position,bottom:el.getBoundingClientRect().bottom,viewport:innerHeight}));assert.equal(nav.position,'fixed');assert.ok(Math.abs(nav.bottom-nav.viewport)<=2)}
  }
 
  assert.equal(await page.locator('#studioNav > button').count(),3);assert.equal(await page.locator('#studioWorkTabs').count(),0);assert.ok(await page.locator('#studioApprovalNav').isVisible());assert.equal(await page.locator('#studioApprovalNav').getAttribute('href'),'/admin/?panel=intake');assert.equal(await page.locator('#studioCreatorNav a').count(),1);assert.ok(await page.locator('#studioCreatorsNav').isVisible());assert.equal(await page.locator('#studioCreatorsNav').getAttribute('href'),'/admin/creators/');assert.equal(await page.locator('#studioMoreMenu a[href="/creator-studio/approval/?mode=admin"]').count(),0);assert.equal(await page.locator('#studioNav [data-panel=genres]').count(),0);assert.equal(await page.locator('#stageDialog,#stageApproval').count(),0);
