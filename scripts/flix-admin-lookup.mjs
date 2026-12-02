@@ -41,3 +41,9 @@ export async function readChannelApprovalRecords(channel,states,fetchPage){
  if(rows.some(row=>row.channelId!==channel))throw Error('승인 기록 채널 불일치');
  return rows.filter(row=>states.includes(row.state));
 }
+
+// A persisted queue record belongs to its originating explicit request, not the login session.
+// Never revive a previous channel merely because the same administrator signed in again.
+export function shouldShowLookupSnapshot(row,{uid,mode,requestId}={}){
+ return !!uid&&mode==='queued'&&typeof requestId==='string'&&requestId.length>0&&row?.owner===uid&&row.id===requestId;
+}
