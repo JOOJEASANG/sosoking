@@ -12,3 +12,6 @@ export function creatorWorkMetrics(works,snapshot,now=Date.now()){
  });
  return {at:index.at,rows};
 }
+
+// Only the enabled, server-verified creator role (or explicit preview fixture) supplies the name.
+export function creatorBrandName(role){return role?.enabled===true&&typeof role.name==='string'&&role.name.trim()?role.name.trim():'제작자 스튜디오'}
