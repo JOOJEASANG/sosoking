@@ -1,5 +1,5 @@
 import {validateCatalog} from './flix-catalog-validation.mjs';
-import {removedVideoIds,excludeOriginals} from './flix-moderation.mjs';
+import {removedVideoIds,excludeOriginals,assertNoNewExcludedPublication} from './flix-moderation.mjs';
 // Compare exact content rather than just revision: unrelated catalog edits do not block a safe rollback.
 export function autoJournal(before,after,maxBytes=250000){
  const old=new Map(before.map(w=>[w.id,w])),entries=[];let skipped=0,bytes=2;
@@ -17,5 +17,6 @@ export function restoreAutoWork(items,entry,settings={}){
  const afterIds=new Set(entry.after.episodes.map(e=>e.videoId));
  if(entry.before&&(entry.before.hidden&&!entry.after.hidden||entry.before.episodes.some(e=>!afterIds.has(e.videoId))))throw Error('이전 원본 재검증이 필요한 변경입니다. 작품 관리에서 직접 확인하세요.');
  const next=validateCatalog(entry.before?items.map(w=>w.id===entry.id?entry.before:w):items.filter(w=>w.id!==entry.id)),removed=removedVideoIds(items,next);
+ assertNoNewExcludedPublication(items,next,settings);
  return {items:next,removed,settings:excludeOriginals(settings,removed)};
 }

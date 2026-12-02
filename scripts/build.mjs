@@ -63,3 +63,7 @@ await bundle({entryPoints:['scripts/flix-creator-studio.mjs'],outfile:path.join(
 
 await bundle({entryPoints:['scripts/flix-creator-approval.mjs'],outfile:path.join(dest,'creator-studio','approval','app.js'),bundle:true,format:'esm',platform:'browser',minify:true});
 const creatorAdmin=path.join(dest,'admin','creators');fs.mkdirSync(creatorAdmin,{recursive:true});fs.writeFileSync(path.join(creatorAdmin,'index.html'),fs.readFileSync(path.join(dest,'creator-studio','approval','index.html'),'utf8').replace('data-workspace="creator"','data-workspace="admin"').replace('<title>제작자 공간 | 소소킹</title>','<title>제작자 관리 | 소소킹 관리자</title>').replace('제작자 공간</h1>','제작자 관리</h1>'));
+
+// Load one shared link-button system after all page-specific styles, including generated SEO routes.
+function polishPageLinks(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())polishPageLinks(file);else if(entry.name.endsWith('.html')){let html=fs.readFileSync(file,'utf8');if(!html.includes('</head>'))throw Error('Missing HTML head: '+file);if(process.env.FLIX_SEO_CATALOG&&html.includes('id="seoWorkContent"'))html=html.replace('<html lang="ko">','<html lang="ko" data-live-catalog="required">');html=html.replace('</head>','<link rel="stylesheet" href="/link-buttons.css?v=20261202"></head>');fs.writeFileSync(file,html)}}}
+polishPageLinks(dest);

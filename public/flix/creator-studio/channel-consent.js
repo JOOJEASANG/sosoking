@@ -15,6 +15,13 @@ export function newVisibleChannels(before,after){
  const old=new Map(before.map(w=>[w.id,w]));
  return [...new Set(after.filter(w=>!w.hidden&&/^UC[A-Za-z0-9_-]{22}$/.test(w.sourceChannelId||'')&&[...visible(w)].some(id=>!visible(old.get(w.id)).has(id))).map(w=>w.sourceChannelId))];
 }
+// Read consent in the same transaction as each admin publication.
+export async function assertChannelPublicationAllowed(before,after,readConsent){
+ const channels=newVisibleChannels(before,after);
+ if(channels.length>20)throw Error('한 번에 20개 이하의 채널을 공개하세요.');
+ const records=await Promise.all(channels.map(readConsent));
+ if(records.some(record=>record?.state==='withdrawn'))throw Error('소개 동의를 철회한 채널의 영상은 다시 공개할 수 없습니다.');
+}
 const el=(tag,content)=>{const e=document.createElement(tag);if(content!==undefined)e.textContent=content;return e};
 export function mountChannelConsent(root,{record=null,preview=false,channelName='',save,withdraw}={}){
  const section=el('section');section.className='channel-consent';section.id='channelConsent';

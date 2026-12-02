@@ -29,7 +29,8 @@ function applyLiveGenres(items){
  }
  search?.dispatchEvent(new Event('input'));
 }
-async function refreshGenres(force=false){const token=++refreshToken;lastCheck=Date.now();try{const {readPublicCatalog}=await import('./cloud-catalog.js');const items=await readPublicCatalog({force});if(token===refreshToken)applyLiveGenres(items)}catch{}}
+function hideUnverifiedDetail(){const detail=document.getElementById('seoWorkContent'),unavailable=document.getElementById('seoWorkUnavailable');if(!detail||!unavailable)return;detail.hidden=true;unavailable.hidden=false;const robots=document.querySelector('meta[name="robots"]');if(robots)robots.content='noindex,follow'}
+async function refreshGenres(force=false){const token=++refreshToken;lastCheck=Date.now();try{const {readPublicCatalog}=await import('./cloud-catalog.js');const items=await readPublicCatalog({force});if(token!==refreshToken)return;if(!Array.isArray(items))throw Error('catalog unavailable');applyLiveGenres(items)}catch{if(token===refreshToken&&document.documentElement.dataset.liveCatalog==='required')hideUnverifiedDetail()}}
 if(workNodes.length){
  const cached=cachedRecord(CATALOG_CACHE,CATALOG_TTL);if(cached&&Array.isArray(cached.value))applyLiveGenres(cached.value);
  void refreshGenres();
