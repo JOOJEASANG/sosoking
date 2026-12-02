@@ -1,4 +1,4 @@
-import {registeredLookupIds} from './flix-admin-lookup.mjs';
+import {registeredLookupIds,readChannelApprovalRecords} from './flix-admin-lookup.mjs';
 import {readLookupRequest} from './flix-cost-reads.mjs';
 import {shouldReadScan,compactScan,scanFailed} from './flix-worker-state.mjs';
 import {initializeApp,applicationDefault} from 'firebase-admin/app';import {getFirestore,FieldValue,Timestamp} from 'firebase-admin/firestore';import {getAuth} from 'firebase-admin/auth';import {lookupLinks,parseYouTubeLinks} from './flix-link-lookup.mjs';import {validateCatalog} from './flix-catalog-validation.mjs';import {POLICY_VERSION} from './flix-discovery-policy.mjs';import {cleanCuration,metadataFields,originalIds,compilationItems,visibleCompilations,compilationIdentity} from '../public/flix/curation-core.js';import {dispatchPush} from './flix-push-worker.mjs';import {rankWorks,retainCompleteRankings,RECOMMENDATION_VERSION} from './flix-recommendations.mjs';import {dayOf} from './flix-stats-core.mjs';import {searchBudget,reserveSearch,trackingSuggestions,shouldScan} from './flix-operations-core.mjs';import {isFullEpisode} from './flix-discovery-policy.mjs';import {hideAgeRestricted} from './flix-auto-publish.mjs';
@@ -25,7 +25,14 @@ async function processLookup(){
    const initial=seriesLookupResult(seed,[],{excluded:settings.excluded});
    const scan=await searchSeries(seed,initial.series.matchTitle);
    result=seriesLookupResult(seed,scan.found,{excluded:settings.excluded,truncated:scan.truncated,rejected:scan.rejected});
-  }else{const refs=parseYouTubeLinks(d.links),channelOnly=refs.length===1&&['channel','handle'].includes(refs[0].type);let skipVideoIds=[];if(channelOnly){const [cat,approvals]=await Promise.all([catalogRef.get(),db.collection('flixWorkApprovals').where('state','in',['pending','approved','declined']).limit(301).get()]);if(approvals.size>300)throw Error('기존 승인 기록이 300개를 초과합니다. 기록 정리가 필요합니다.');skipVideoIds=registeredLookupIds(cat.exists?validateCatalog(JSON.parse(cat.data().json)):[],approvals.docs.map(s=>s.data()));}result=await lookupLinks(d.links,{key,searchFetcher:meteredSearch,skipVideoIds,allowExternal:true});}
+  }else{
+   const resolveChannelExclusions=async channel=>{
+    const [cat,approvals]=await Promise.all([catalogRef.get(),readChannelApprovalRecords(channel,['pending','approved','declined'],async(id,cursor,size)=>{let q=db.collection('flixWorkApprovals').where('channelId','==',id).orderBy('__name__').select('channelId','state','expiresAt','work').limit(size);if(cursor)q=q.startAfter(cursor);return q.get()})]);
+    if(!cat.exists)throw Error('운영 카탈로그가 없습니다.');
+    return registeredLookupIds(validateCatalog(JSON.parse(cat.data().json)),approvals);
+   };
+   result=await lookupLinks(d.links,{key,searchFetcher:meteredSearch,resolveChannelExclusions,allowExternal:true});
+  }
   if(Buffer.byteLength(JSON.stringify(result))>600000)throw Error('조회 결과가 너무 큽니다. 링크를 나누세요.');
  }catch(e){error=String(e.message||'조회 실패').slice(0,300)}
  await db.runTransaction(async tx=>{
