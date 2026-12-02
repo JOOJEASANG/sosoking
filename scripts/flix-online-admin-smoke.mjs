@@ -18,9 +18,9 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  });
  for(const width of [320,360,390,412,768,900,1024,1440]){
    await page.setViewportSize({width,height:844});
-   for(const panel of ['overview','works','links','intake','ops','backup']){
+   for(const panel of ['overview','works','links','updates','genres','moderation','review','stats','intake','ops','backup']){
      const tab=page.locator(panel==='intake'?'#studioApprovalNav':'#studioNav button[data-panel="'+panel+'"]');
-     if(['overview','ops','backup'].includes(panel))await page.locator('#studioMore').click();
+     if(await tab.isHidden())await page.locator('#studioMore').click();
      await tab.click();
      assert.equal(await tab.getAttribute('aria-pressed'),'true');
      assert.ok(await page.locator('section[data-studio-panel="'+panel+'"]').first().isVisible());
@@ -35,7 +35,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    assert.equal(columns,width<=900?1:2);
  }
 
- assert.equal(await page.locator('#studioNav > button').count(),3);assert.equal(await page.locator('#studioWorkTabs').count(),0);assert.ok(await page.locator('#studioApprovalNav').isVisible());assert.equal(await page.locator('#studioApprovalNav').getAttribute('href'),'/admin/?panel=intake');assert.equal(await page.locator('#studioCreatorNav a').count(),1);assert.ok(await page.locator('#studioCreatorsNav').isVisible());assert.equal(await page.locator('#studioCreatorsNav').getAttribute('href'),'/admin/creators/');await page.locator('#studioMore').click();assert.equal(await page.locator('#studioMoreMenu a[href="/creator-studio/approval/?mode=admin"]').count(),0);await page.keyboard.press('Escape');assert.equal(await page.locator('#stageDialog,#stageApproval').count(),0);
+ assert.equal(await page.locator('#studioNav > button').count(),3);assert.equal(await page.locator('#studioWorkTabs').count(),0);assert.ok(await page.locator('#studioApprovalNav').isVisible());assert.equal(await page.locator('#studioApprovalNav').getAttribute('href'),'/admin/?panel=intake');assert.equal(await page.locator('#studioCreatorNav a').count(),1);assert.ok(await page.locator('#studioCreatorsNav').isVisible());assert.equal(await page.locator('#studioCreatorsNav').getAttribute('href'),'/admin/creators/');assert.equal(await page.locator('#studioMoreMenu a[href="/creator-studio/approval/?mode=admin"]').count(),0);assert.ok(await page.locator('#studioNav [data-panel=genres]').isVisible());assert.equal(await page.locator('#stageDialog,#stageApproval').count(),0);
  // Mobile menu, edit dock and collapsible episode editor. Load the real
  // editor with a local catalog fixture: draft state must come from actual
  // input/change events, not a synthetic status that a blur can overwrite.
@@ -167,6 +167,12 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  assert.match(await page.locator('#workSearchStatus').textContent(),/검색 결과 0개/);
  assert.equal(await page.locator('#works').inputValue(),'seocho-24','search must preserve the active editor');
  await page.locator('#workSearch').fill('');
+ await page.setViewportSize({width:1440,height:900});
+ assert.ok(await page.locator('#workMasterList').isVisible());
+ assert.ok(await page.locator('#workMasterList .work-master-item[aria-pressed=true]').isVisible());
+ const masterGeometry=await page.locator('.work-master-detail').evaluate(e=>{const [a,b]=[...e.children].map(x=>x.getBoundingClientRect());return {left:a.right,right:b.left}});
+ assert.ok(masterGeometry.left<=masterGeometry.right);
+ await page.setViewportSize({width:390,height:844});
  const firstTitle=page.locator('#episodes article').first().locator('[data-field=title]');
  await page.locator('#episodes article summary').first().click();
  const episodeTitle=await firstTitle.inputValue();await firstTitle.fill('');
@@ -198,13 +204,13 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.locator('#mobileSave').click();
  assert.ok(await page.evaluate(async(id)=>{const w=(await import('/admin/admin.js')).getOnlineCatalog().find(w=>w.id===id);return w.finalEpisode===w.episodes.length},checkId));
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.setOnlineCatalog(await(await fetch('/catalog.json')).json());a.selectWorkForEditing(a.getOnlineCatalog()[0].id)});
- if(!await page.locator('#workToolsPanel').evaluate(e=>e.open))await page.locator('#workToolsPanel > summary').click();await page.locator('#catalogReviewPanel summary').click();
+ await page.locator('#studioNav [data-panel=moderation]').click();assert.ok(await page.locator('#catalogReviewPanel').isVisible());
  await page.locator('#catalogReviewFilter').selectOption('all');
  assert.ok(await page.locator('#catalogReviewList article').count()>0);
  await page.locator('#catalogReviewList article').first().getByRole('button',{name:'검토 완료',exact:true}).click();
  assert.ok(await page.evaluate(async(id)=>(await import('/admin/admin.js')).getOnlineCatalog().find(w=>w.id===id).adminReviewed,checkId));
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.setOnlineCatalog(await(await fetch('/catalog.json')).json());a.selectWorkForEditing(a.getOnlineCatalog()[0].id)});
- const deleteId=await page.locator('#works').inputValue();
+ await page.locator('#studioNav [data-panel=works]').click();const deleteId=await page.locator('#works').inputValue();
  page.once('dialog',d=>d.accept());
  await page.locator('#removeWork').click();
  await page.waitForFunction(()=>document.querySelector('#message').textContent.includes('삭제 완료'));
@@ -228,7 +234,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  // Icon controls, genre rename preview and explicit catalog publication boundary.
  await page.locator('#studioNav [data-panel=works]').click();await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.selectWorkForEditing(a.getOnlineCatalog()[0].id)});
  assert.equal(await page.locator('.adminhead .backlink').getAttribute('aria-label'),'시청 사이트');assert.equal(await page.locator('.adminhead .backlink svg').count(),1);assert.equal(await page.locator('#confirmFinal').textContent(),'회차마감');const firstEpisode=page.locator('#episodes > article').first();assert.equal(await firstEpisode.getByRole('button',{name:'회차 삭제',exact:true}).locator('svg').count(),1);assert.ok(await firstEpisode.getByRole('button',{name:'회차 삭제',exact:true}).isVisible());assert.ok(await firstEpisode.getByRole('button',{name:'위로 이동',exact:true}).isDisabled());page.once('dialog',d=>d.dismiss());const originalRows=await page.locator('#episodes > article').count();await firstEpisode.getByRole('button',{name:'회차 삭제',exact:true}).click();assert.equal(await page.locator('#episodes > article').count(),originalRows);
- if(!await page.locator('#workToolsPanel').evaluate(e=>e.open))await page.locator('#workToolsPanel > summary').click();await page.locator('.genre-manage summary').click();const oldGenre=await page.locator('#genreRenameFrom option').nth(1).getAttribute('value');assert.ok(oldGenre);await page.locator('#genreRenameFrom').selectOption(oldGenre);await page.locator('#genreRenameTo').fill('테스트 장르명');page.once('dialog',d=>d.accept());await page.locator('#genreRename').click();assert.match(await page.locator('#genreRenameStatus').textContent(),/변경 완료/);assert.ok(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().some(w=>w.genre.includes('테스트 장르명'))||!!localStorage.getItem('sosoking.flix.admin.genreOptions.v1')?.includes('테스트 장르명')}));
+ if(await page.locator('#studioNav [data-panel=genres]').isHidden())await page.locator('#studioMore').click();await page.locator('#studioNav [data-panel=genres]').click();assert.ok(await page.locator('.genre-manage').isVisible());const oldGenre=await page.locator('#genreRenameFrom option').nth(1).getAttribute('value');assert.ok(oldGenre);await page.locator('#genreRenameFrom').selectOption(oldGenre);await page.locator('#genreRenameTo').fill('테스트 장르명');page.once('dialog',d=>d.accept());await page.locator('#genreRename').click();assert.match(await page.locator('#genreRenameStatus').textContent(),/변경 완료/);assert.ok(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().some(w=>w.genre.includes('테스트 장르명'))||!!localStorage.getItem('sosoking.flix.admin.genreOptions.v1')?.includes('테스트 장르명')}));
  // Review-only update list: same work/channel, no publication or lookup until explicit approval.
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');const fixture={id:'yt-direct00001',title:'후속 검증 작품',displayTitle:'후속 검증 작품',creator:'후속 검증 제작자',genre:'기타',language:'한국어',type:'드라마',status:'연재 중',description:'후속 회차 후보 회귀 검사용 작품',addedAt:'2026-12-01',sourceChannelId:'UC'+'d'.repeat(22),adminReviewed:true,automationLocked:true,tracking:{enabled:false,autoPublish:false,matchTitle:'후속 검증 작품'},episodes:[{number:1,title:'후속 검증 작품 1화',videoId:'direct00001',start:0,duration:90}]};a.setOnlineCatalog([fixture]);a.setEpisodeUpdates([{workId:fixture.id,videoId:'newupdate01',title:'후속 검증 작품 2화',episode:2,channelId:fixture.sourceChannelId,externalOnly:true,publishedAt:'2026-12-01',checkedAt:Date.now()}],{eligible:1,state:{used:1}})});
  await page.locator('#studioNav [data-panel=links]').click();assert.match(await page.locator('#episodeUpdatesShortcut').textContent(),/후보 1개/);await page.locator('#episodeUpdatesShortcut').click();assert.match(await page.locator('#episodeUpdatesList').textContent(),/YouTube 전용/);await page.locator('#episodeUpdatesList').getByRole('button',{name:'회차 추가 준비'}).click();assert.equal(await page.locator('#quickEpisodeLinks').inputValue(),'https://www.youtube.com/watch?v=newupdate01');assert.equal(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(x=>x.id==='yt-direct00001').episodes.length}),1);
