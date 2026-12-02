@@ -17,15 +17,32 @@ try{
   assert.equal(await page.locator('#profiles .creator-card').count(),3);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'directory overflow '+width);
   for(const a of await page.locator('header nav a').all())assert.ok((await a.boundingBox()).height>=44);
-  await page.goto(base+'/creator-studio/approval/');await page.locator('#heading').waitFor();assert.equal(await page.locator('html').getAttribute('data-workspace'),'creator');assert.equal(await page.locator('header nav a').count(),1);assert.ok(await page.locator('#body').isHidden());assert.equal(await page.locator('#publicBottomNav').count(),0);
+  await page.goto(base+'/creator-studio/approval/');await page.locator('#creatorWorkspaceNav').waitFor({state:'visible'});assert.equal(await page.locator('html').getAttribute('data-workspace'),'creator');assert.equal(await page.locator('header nav a').count(),1);assert.ok(await page.locator('#body').isVisible());assert.equal(await page.locator('#creatorWorkspaceNav a').count(),5);assert.match(await page.locator('#body').textContent(),/예시 AI 스튜디오/);assert.equal(await page.locator('#publicBottomNav').count(),0);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'guest preview overflow '+width);
   await page.goto(base+'/admin/creators/');await page.locator('#heading').waitFor();assert.equal(await page.locator('html').getAttribute('data-workspace'),'admin');assert.ok(await page.locator('#body').isHidden());
   await page.evaluate(()=>{const root=document.querySelector('#body');root.hidden=false;root.innerHTML='<nav class="approval-tabs"><button aria-pressed="true">인증 신청</button><button>작품 신청</button><button>소개 신청</button><button>등록 채널</button></nav><section class="approval-list"><article><span class="state-label" data-state="approved">제작자 동의 완료</span><h2>작품 제목</h2><p></p><button data-tone="primary">승인</button><button class="request-delete">신청 삭제</button></article></section>';root.querySelector('p').textContent='UC'+'a'.repeat(120)});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'approval overflow '+width);
   assert.ok(await page.locator('.approval-tabs button').first().isVisible());
   assert.ok((await page.locator('[data-tone="primary"]').boundingBox()).height>=44);
  }
+ // Public preview must work without Firebase and never issue auth/database requests.
+ const guestRequests=[];const monitor=req=>{if(/firebase|googleapis|identitytoolkit|securetoken/i.test(req.url()))guestRequests.push(req.url())};
+ page.on('request',monitor);
+ const scoped='UC'+'d'.repeat(22);
+ await page.goto(base+'/creator-studio/approval/?preview=creator&channel='+scoped);
+ await page.locator('.creator-owned-works').waitFor();
+ assert.equal(await page.locator('#creatorWorkspaceNav a').count(),5);
+ for(const [tab,selector] of [['schedule','.production-planner'],['submit','#body form'],['profile','#body form'],['feedback','.creator-feedback'],['works','.creator-owned-works']]){
+  await page.locator('#creatorWorkspaceNav a[href*="tab='+tab+'"],#creatorWorkspaceNav a[href*="preview=creator"]:not([href*="tab="])').filter({hasText:{schedule:'제작 일정',submit:'등록 신청',profile:'내 소개',feedback:'요청사항',works:'내 작품'}[tab]}).click();
+  await page.locator(selector).first().waitFor({state:'visible'});
+  assert.match(page.url(),new RegExp('channel='+scoped));
+  assert.match(await page.locator('#status').textContent(),/예시 데이터/);
+  assert.ok(await page.locator('#body form button:not([disabled])').count()===0);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'guest tab overflow '+tab);
+ }
+ assert.deepEqual(guestRequests,[],'explicit guest preview must not fetch Firebase configuration or private data');
+ page.off('request',monitor);
  // Exercise the actual local planner module without Firebase or production writes.
- await page.goto(base+'/creator-studio/approval/?tab=schedule');await page.setViewportSize({width:390,height:844});
+ await page.goto(base+'/creator-studio/approval/?preview=creator&tab=schedule');await page.locator('.production-planner').waitFor();await page.setViewportSize({width:390,height:844});
  await page.evaluate(async()=>{const {mountProductionCalendar}=await import('/creator-studio/production-calendar.js');const root=document.querySelector('#body');root.hidden=false;root.replaceChildren();window.planner=mountProductionCalendar(root,{uid:'fixture-user',channel:'fixture-channel',today:'2026-12-02'})});
  await page.getByRole('button',{name:'+ 일정 추가',exact:true}).click();await page.getByLabel('일정명',{exact:true}).fill('3화 영상 편집');await page.getByLabel('작업 단계',{exact:true}).selectOption('편집');assert.ok(await page.getByLabel('작업 단계',{exact:true}).evaluate(e=>parseFloat(getComputedStyle(e).borderTopLeftRadius)<=6));await page.getByRole('button',{name:'저장',exact:true}).click();assert.match(await page.locator('.planner-events').textContent(),/3화 영상 편집/);assert.equal(await page.evaluate(()=>window.planner.getEvents().length),1);
  await page.locator('.planner-events').getByRole('button',{name:'완료',exact:true}).click();assert.match(await page.locator('.planner-events').textContent(),/편집 · 완료/);
