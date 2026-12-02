@@ -31,6 +31,7 @@ try{
  await page.goto(base+'/creator-studio/approval/?preview=creator&channel='+scoped);
  await page.locator('.creator-owned-works').waitFor();
  assert.equal(await page.locator('#creatorWorkspaceNav a').count(),5);
+ assert.ok(await page.locator('#channelConsent').isVisible());assert.match(await page.locator('#channelConsent').textContent(),/현재 및 향후 공개 작품/);assert.ok(await page.locator('#channelConsent input').isDisabled());assert.ok(await page.getByRole('button',{name:'동의하기',exact:true}).isDisabled());
  for(const [tab,selector] of [['schedule','.production-planner'],['submit','#body form'],['profile','#body form'],['feedback','.creator-feedback'],['works','.creator-owned-works']]){
   await page.locator('#creatorWorkspaceNav a[href*="tab='+tab+'"],#creatorWorkspaceNav a[href*="preview=creator"]:not([href*="tab="])').filter({hasText:{schedule:'제작 일정',submit:'등록 신청',profile:'내 소개',feedback:'요청사항',works:'내 작품'}[tab]}).click();
   await page.locator(selector).first().waitFor({state:'visible'});
@@ -41,6 +42,9 @@ try{
  }
  assert.deepEqual(guestRequests,[],'explicit guest preview must not fetch Firebase configuration or private data');
  page.off('request',monitor);
+ // Check the real consent UI using mocked persistence, not production data.
+ await page.evaluate(async()=>{const {mountChannelConsent}=await import('/creator-studio/channel-consent.js');const root=document.querySelector('#body');root.replaceChildren();window.consentCalls=0;mountChannelConsent(root,{channelName:'Fixture',save:async()=>{window.consentCalls++}})});
+ assert.ok(await page.getByRole('button',{name:'동의하기',exact:true}).isDisabled());await page.locator('#channelConsent input').check();await page.getByRole('button',{name:'동의하기',exact:true}).click();assert.equal(await page.evaluate(()=>window.consentCalls),1);
  // Exercise the actual local planner module without Firebase or production writes.
  await page.goto(base+'/creator-studio/approval/?preview=creator&tab=schedule');await page.locator('.production-planner').waitFor();await page.setViewportSize({width:390,height:844});
  await page.evaluate(async()=>{const {mountProductionCalendar}=await import('/creator-studio/production-calendar.js');const root=document.querySelector('#body');root.hidden=false;root.replaceChildren();window.planner=mountProductionCalendar(root,{uid:'fixture-user',channel:'fixture-channel',today:'2026-12-02'})});
