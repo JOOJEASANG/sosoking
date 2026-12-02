@@ -85,6 +85,8 @@ await page.getByRole('button',{name:'홈',exact:true}).click();await page.getByR
  await page.goto(base+'/works/seocho-24/?ep=2');
  await page.locator('.seo-thumb').waitFor();
  await audit('320px SEO work detail');
+ // Simulate a removed or changed source without touching production.
+ const retired=await browser.newPage();try{await retired.route('https://**',route=>route.abort());await retired.route('**/cloud-catalog.js',route=>route.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return []}'}));await retired.goto(base+'/works/seocho-24/');await retired.locator('#seoWorkUnavailable').waitFor({state:'visible'});assert.equal(await retired.locator('#seoWorkContent').isVisible(),false);assert.equal(await retired.locator('meta[name="robots"]').getAttribute('content'),'noindex,follow');}finally{await retired.close();}
  await page.goto(base+'/creators/');
  await audit('320px SEO creator list');
 
