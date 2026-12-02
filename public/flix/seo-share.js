@@ -20,8 +20,8 @@ function applyLiveGenres(items){
  const detail=document.getElementById('seoWorkContent'),unavailable=document.getElementById('seoWorkUnavailable');
  if(detail&&unavailable){const id=detail.querySelector('[data-work-id]')?.dataset.workId;const valid=isCurrentDetail(current.get(id),detail.dataset.sourceSignature);detail.hidden=!valid;unavailable.hidden=valid;const robots=document.querySelector('meta[name="robots"]');if(robots)robots.content=valid?'index,follow':'noindex,follow';}
  for(const node of workNodes){const w=current.get(node.dataset.workId);
-  if(!w){if(node.matches('[data-discovery-card]')){node.dataset.unpublished='true';node.hidden=true}continue}
-  if(node.matches('[data-discovery-card]')){const image=node.querySelector('img');if(image&&w.episodes?.[0]?.videoId)image.src='https://i.ytimg.com/vi/'+w.episodes[0].videoId+'/hqdefault.jpg';}
+  if(!w||(node.dataset.recentSignature&&!isCurrentDetail(w,node.dataset.recentSignature))){if(node.matches('[data-discovery-card]')){node.dataset.unpublished='true';node.hidden=true}continue}
+  if(node.matches('[data-discovery-card]')&&!node.dataset.recentSignature){const image=node.querySelector('img');if(image&&w.episodes?.[0]?.videoId)image.src='https://i.ytimg.com/vi/'+w.episodes[0].videoId+'/hqdefault.jpg';}
   delete node.dataset.unpublished;
   const card=node.querySelector('[data-live-genre]'),detail=node.querySelector('[data-live-detail-genre]');
   if(card)card.textContent='AI '+w.type+' · '+w.genre;if(node.matches('[data-discovery-card]')){node.dataset.workFormat=workFormat(w);const meta=node.querySelector('[data-live-format]');if(meta)meta.textContent=workFormat(w)+' · '+w.creator+' · '+w.episodes.length+'개 영상';}
