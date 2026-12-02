@@ -65,3 +65,5 @@ html[data-workspace=admin] .creator-admin-content .approval-list{margin:0;min-wi
  html[data-workspace=admin] .creator-admin-sidebar .approval-tabs{grid-template-columns:minmax(0,1fr)}
  html[data-workspace=admin] .creator-admin-sidebar .workspace-extra>summary{font-size:12px;cursor:pointer;padding:6px}
 }
+
+.channel-consent{border:1px solid #343b48;background:#171b23;border-radius:6px;padding:14px;margin:12px 0;overflow-wrap:anywhere}.channel-consent h2{font-size:18px;margin:0 0 8px}.channel-consent p,.channel-consent li{font-size:13px;line-height:1.65}.channel-consent ul{padding-left:20px;margin:8px 0 12px}.channel-consent-check{display:flex;align-items:flex-start;gap:8px;margin:10px 0;line-height:1.6;font-size:14px}.channel-consent-check input[type=checkbox]{flex:0 0 18px;width:18px;height:18px;margin:3px 0 0;min-height:0}.channel-consent button{min-height:44px}.channel-consent button:disabled{opacity:.5;cursor:not-allowed}.channel-consent [role=status]:empty{display:none}
