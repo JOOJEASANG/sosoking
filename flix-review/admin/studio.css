@@ -354,3 +354,35 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
  #workspace #editor input[type=checkbox],#workspace input[type=checkbox]{width:20px!important;min-width:20px!important;max-width:20px!important;height:20px!important;min-height:20px!important;max-height:20px!important;flex-basis:20px}
  #workspace .creator-episode-filter{min-height:44px}
 }
+
+/* Daily work editor: compact entry points and progressive disclosure.
+   Form fields remain enabled and inside the same form for saving/validation. */
+#workspace section[data-studio-panel=works]>.work-picker{margin-top:4px}
+#workspace section[data-studio-panel=works]>h2{font-size:15px;margin:0 0 8px}
+#workspace section[data-studio-panel=works]>#workSearchStatus,#workspace section[data-studio-panel=works]>#editState{font-size:12px;margin:4px 0}
+#workspace .work-action-row{margin:6px 0;gap:6px}
+#workspace .work-action-row button{min-height:36px;font-size:13px;padding:5px 10px}
+#workspace #workUpdatesButton{background:#202630;border-color:var(--studio-border)}
+#workspace .work-editor-fold{min-width:0;border:1px solid var(--studio-border);border-radius:4px;background:#161a22;padding:0 10px;margin:6px 0;grid-column:1/-1}
+#workspace .work-editor-fold>summary{cursor:pointer;min-height:36px;padding:8px 0;font-size:13px;font-weight:650;line-height:1.5}
+#workspace .work-editor-fold[open]>summary{border-bottom:1px solid var(--studio-border);margin-bottom:8px}
+#workspace #workInfoPanel>summary{color:#e9d1d8}
+#workspace #workInfoPanel .work-info-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;padding:0 0 10px;min-width:0}
+#workspace #workInfoPanel .work-info-fields>label{margin:0;min-width:0;font-size:13px}
+#workspace #workInfoPanel .work-info-fields>label>input,#workspace #workInfoPanel .work-info-fields>label>select,#workspace #workInfoPanel .work-info-fields>label>textarea{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:36px;padding:7px 9px;margin:4px 0 0}
+#workspace #workInfoPanel .work-info-fields>label:has(textarea),#workspace #workInfoPanel .work-info-fields>.genre-picker,#workspace #workInfoPanel .work-info-fields>fieldset{grid-column:1/-1}
+#workspace #workInfoPanel textarea{min-height:76px;resize:vertical}
+#workspace #workInfoPanel fieldset{min-width:0;margin:0;padding:8px 10px}
+#workspace #workToolsPanel .work-tools-body{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding-bottom:10px}
+#workspace #workToolsPanel .work-tools-body>details{min-width:0;border:1px solid var(--studio-border);border-radius:4px;background:#1b2029;margin:0;padding:0 10px;overflow-wrap:anywhere}
+#workspace #workToolsPanel .work-tools-body>details>summary{min-height:36px;cursor:pointer;padding:8px 0;font-weight:650;font-size:13px}
+#workspace #workToolsPanel .work-tools-body>details[open]{padding-bottom:10px}
+#workspace #editor{margin-top:6px}
+#workspace #editor>.editor-required{display:none}
+#workspace #editor>.episode-toolbar{margin:4px 0 0}
+#workspace #episodeUpdatesPanel{margin:6px 0}
+@media(max-width:760px){
+ #workspace .work-action-row button,#workspace .work-editor-fold>summary,#workspace #workToolsPanel .work-tools-body>details>summary{min-height:44px}
+ #workspace #workInfoPanel .work-info-fields{grid-template-columns:minmax(0,1fr)}
+ #workspace #workInfoPanel .work-info-fields>label>input,#workspace #workInfoPanel .work-info-fields>label>select,#workspace #workInfoPanel .work-info-fields>label>textarea{min-height:44px;font-size:16px}
+}
