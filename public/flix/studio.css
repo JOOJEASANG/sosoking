@@ -263,12 +263,17 @@ body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#player
 .budget-progress:after{content:"";display:block;height:100%;width:var(--budget-progress,0%);background:#e893a4;border-radius:2px;transition:width .3s ease}
 @media(max-width:760px){
  #bingeHub .budget-stage{padding-top:10px}
- #bingeHub .budget-stage>.work{width:58%}
- #bingeHub .budget-stage>.work[data-position=left]{transform:translate(-25cqw,11px) scale(.77)}
- #bingeHub .budget-stage>.work[data-position=right]{transform:translate(25cqw,11px) scale(.77)}
+ #bingeHub .budget-stage>.work{width:52%}
+ #bingeHub .budget-stage>.work[data-position=left]{transform:translate(-28cqw,11px) scale(.77)}
+ #bingeHub .budget-stage>.work[data-position=right]{transform:translate(28cqw,11px) scale(.77)}
  #bingeHub .budget-stage>.work[data-position=far-left],#bingeHub .budget-stage>.work[data-position=far-right]{display:none}
  #bingeHub .budget-stage .work[data-position=center] .details{padding:8px;min-height:57px}
  #bingeHub .budget-stage .work[data-position=center] .card-play{width:36px;height:36px;font-size:14px}
  #bingeHub .budget-controls{margin-top:6px}
 }
 @media(prefers-reduced-motion:reduce){#bingeHub .budget-stage>.work,.budget-progress:after{transition:none}}
+
+/* Preserve a genuine hit target at the center of each adjacent card:
+   mobile center half-width 26cqw < 28cqw offset; outer extent
+   28cqw + (52cqw * .77 / 2) = 48.02cqw < 50cqw. */
+#bingeHub .budget-stage>.work{scroll-margin-block:100px}
