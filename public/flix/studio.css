@@ -280,3 +280,29 @@ body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#player
 
 /* Keep cards clear of the sticky header when focused or scrolled into view. */
 #bingeHub .budget-stage>.work{scroll-margin-block:100px}
+
+
+/* Account dialog: compact, aligned controls with safe scrolling on short screens. */
+#memberDialog{width:min(440px,calc(100% - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));margin:auto;inset:0;overflow:auto;overscroll-behavior:contain;scroll-padding:12px;border-radius:16px;background:#15171e;box-shadow:0 16px 48px #0008}
+#memberDialog .member-dialog-inner{padding:16px 18px 18px;text-align:center}
+#memberDialog #memberClose{display:grid;place-items:center;right:6px;top:6px;width:44px;height:44px;padding:0;color:var(--muted);border-radius:8px}
+#memberDialog .member-large-icon{width:56px;height:56px;margin:0 auto 6px}
+#memberDialog #memberLargeAvatar,#memberDialog #memberLargeIcon{width:56px;height:56px}
+#memberDialog #memberLargeIcon svg{width:32px;height:32px}
+#memberDialog #memberName{margin:0 30px 8px;font-size:19px;line-height:1.35}
+#memberDialog #memberSignedIn>p:first-child,#memberDialog #memberGuest>p:first-child{margin:0 0 12px;font-size:13px;line-height:1.55}
+#memberDialog #memberLibrary,#memberDialog .member-creator-entry{margin:0 0 10px;padding:12px;text-align:left;background:#1b1e27;border:1px solid #353945;border-radius:10px}
+#memberDialog #memberLibrary h3,#memberDialog .member-creator-entry strong{display:block;font-size:15px;font-weight:700;line-height:1.4;margin:0 0 4px}
+#memberDialog #memberLibrary>p.meta,#memberDialog .member-creator-entry p{margin:0 0 10px;font-size:12px;line-height:1.5}
+#memberDialog .member-library-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#memberDialog .member-library-actions button,#memberDialog .member-creator-entry a,#memberDialog #memberAdmin,#memberDialog #memberLogout,#memberDialog #memberGoogle{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:44px;margin:0;padding:8px 6px;border-radius:8px;font-size:13px;font-weight:650;line-height:1.35;text-align:center;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+#memberDialog #libraryUpload,#memberDialog #libraryDownload,#memberDialog #memberAdmin,#memberDialog #memberLogout{background:#262a35;border:1px solid #414653;color:var(--ink)}
+#memberDialog #libraryDelete{grid-column:1/-1;background:transparent;border:1px solid #67434b;color:#ffabb6}
+#memberDialog #memberAdmin{margin-bottom:10px}
+#memberDialog #memberLogout{background:transparent}
+#memberDialog #libraryStatus{margin:8px 0 0}
+#memberDialog #libraryStatus:empty{display:none}
+#memberDialog small{display:block;margin-top:10px;font-size:11px;line-height:1.45}
+#memberDialog button:focus-visible,#memberDialog a:focus-visible{outline:2px solid #f45b71;outline-offset:2px}
+@media(max-width:360px){#memberDialog .member-dialog-inner{padding:14px 12px}#memberDialog #memberLibrary,#memberDialog .member-creator-entry{padding:10px}#memberDialog .member-library-actions button{font-size:12px}}
+@media(max-height:480px){#memberDialog .member-dialog-inner{padding-block:12px}}
