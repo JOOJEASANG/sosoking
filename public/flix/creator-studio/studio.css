@@ -91,3 +91,17 @@ html[data-workspace=creator] #workspaceCreatorBrand:hover{background:transparent
 #workspaceCreatorName{display:block;font-size:clamp(19px,3.3vw,30px);font-weight:750;letter-spacing:-.04em;overflow-wrap:anywhere;max-width:100%}
 #workspaceCreatorBrand small{font-size:10px;letter-spacing:.17em;color:#ed9dac;font-weight:600}
 @media(max-width:480px){html[data-workspace=creator] #workspaceCreatorBrand{flex-basis:140px}#workspaceCreatorName{font-size:21px}}
+
+/* Shared administrator mobile destinations on creator management; creator preview stays separate. */
+#adminMobileNav{display:none}
+@media(max-width:900px){
+ html[data-workspace=admin] body:has(#adminMobileNav:not([hidden])){padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+ html[data-workspace=admin] body:has(#adminMobileNav:not([hidden])) #workspaceHeader{display:none}
+ html[data-workspace=admin] #adminMobileNav:not([hidden]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;inset:auto 0 0;z-index:50;gap:3px;margin:0;padding:4px max(5px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(5px,env(safe-area-inset-left,0px));background:#171a22;border-top:1px solid #303541}
+ html[data-workspace=admin] #adminMobileNav>:is(a,button){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:52px;line-height:1.25;font-size:11px;text-align:center;white-space:normal;margin:0;padding:5px 2px;background:#232735;border:1px solid #414754;border-radius:4px;color:#f2f4f8;text-decoration:none;font-weight:650}
+ #adminMobileNav svg{width:20px;height:20px;flex:none}
+ html[data-workspace=admin] #adminMobileNav>a[aria-current=page],#adminMobileMore[aria-expanded=true]{background:#392331;color:#ffc5d2;border-color:#754354}
+ #adminMobileMoreMenu:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:4px;position:absolute;bottom:calc(100% + 8px);right:5px;width:min(240px,calc(100% - 10px));max-height:min(65dvh,480px);overflow:auto;overscroll-behavior:contain;padding:8px;background:#20232d;border:1px solid #424655;border-radius:6px;box-shadow:0 8px 24px #0009}
+ #adminMobileMoreMenu a{display:flex;align-items:center;justify-content:flex-start;text-align:left;min-height:44px;padding:8px 12px;background:#232735;color:#f2f4f8}
+ html[data-workspace=admin] #body :is(button,a,input,textarea,select){scroll-margin-bottom:90px}
+}

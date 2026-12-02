@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);
 let ready=false,panels=new Map(),active='overview',draftState={editing:false,draft:false};
 const titles={overview:'운영 현황',works:'등록 작품',links:'영상 등록',updates:'신규 회차',moderation:'작품 검토·숨김',review:'수집·제외 관리',stats:'시청 통계',intake:'공개 해제 요청',ops:'운영 비용',backup:'데이터 관리'};
 const morePanels=['overview','updates','moderation','review','stats','ops','backup'];
-const mobile=matchMedia('(max-width:600px)');
+const mobile=matchMedia('(max-width:900px)');
 const icons={overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',works:'M4 5h16v14H4z M4 9h16 M9 5v4 M15 5v4',links:'M12 5v14 M5 12h14',review:'M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5',more:'M4 12h1 M11 12h1 M18 12h1'};
 function icon(name){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width',name==='more'?'3':'1.8');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',icons[name]);svg.append(path);return svg}
 function makeButton(id,label){const b=document.createElement('button');b.type='button';b.id=id;b.textContent=label;return b}
