@@ -10,6 +10,7 @@ const root=path.resolve('dist-public'),host=origin+'/';
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
 const catalog=validateCatalog(JSON.parse(read('catalog.json')));
 const works=catalog.filter(work=>!work.hidden);
+if(read('index.html').includes('data-live-catalog="required"')){assert.ok(catalog.every(w=>!w.hidden&&!(w.compilations||[]).some(c=>c.hidden)),'Hosting snapshot exposes unpublished content');}
 const sitemap=read('sitemap.xml');
 const urls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
 assert.equal(new Set(urls).size,urls.length,'Duplicate sitemap URL');

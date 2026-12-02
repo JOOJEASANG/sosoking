@@ -4,6 +4,8 @@ import {createHash} from 'node:crypto';
 import {Resvg} from '@resvg/resvg-js';
 import {build as bundle} from 'esbuild';
 import {generateSeo,publicHeader} from './flix-seo.mjs';
+import {publicCatalogSnapshot} from '../public/flix/publication-view.js';
+import {validateCatalog} from './flix-catalog-validation.mjs';
 const src='public/flix',dest='dist-public';
 const asset=fs.readFileSync(path.join(src,'brand-icon-source.jpg'));
 const logo=fs.readFileSync(path.join(src,'brand-logo.webp'));
@@ -40,7 +42,7 @@ console.log('Online admin and public catalog client built');
 
 await bundle({entryPoints:['scripts/flix-analytics.mjs'],outfile:path.join(dest,'viewer-analytics.js'),bundle:true,format:'esm',platform:'browser',minify:true});
 
-const seoCatalog=JSON.parse(fs.readFileSync(process.env.FLIX_SEO_CATALOG||path.join(src,'catalog.json'),'utf8'));if(process.env.FLIX_SEO_CATALOG){fs.writeFileSync(path.join(dest,'catalog.json'),JSON.stringify(seoCatalog));const home=path.join(dest,'index.html');fs.writeFileSync(home,fs.readFileSync(home,'utf8').replace('<html lang="ko">','<html lang="ko" data-live-catalog="required">'));}for(const route of ['creator-studio','terms','privacy','rights']){const file=path.join(dest,route,'index.html');const html=fs.readFileSync(file,'utf8');fs.writeFileSync(file,html.replace(/<header>[\s\S]*?<\/header>/,()=>publicHeader('/'+route+'/')).replace('</head>','<link rel="stylesheet" href="/seo.css?v=square20261202"></head>'));}
+const seoCatalog=JSON.parse(fs.readFileSync(process.env.FLIX_SEO_CATALOG||path.join(src,'catalog.json'),'utf8'));if(process.env.FLIX_SEO_CATALOG){fs.writeFileSync(path.join(dest,'catalog.json'),JSON.stringify(publicCatalogSnapshot(validateCatalog(seoCatalog))));const home=path.join(dest,'index.html');fs.writeFileSync(home,fs.readFileSync(home,'utf8').replace('<html lang="ko">','<html lang="ko" data-live-catalog="required">'));}for(const route of ['creator-studio','terms','privacy','rights']){const file=path.join(dest,route,'index.html');const html=fs.readFileSync(file,'utf8');fs.writeFileSync(file,html.replace(/<header>[\s\S]*?<\/header>/,()=>publicHeader('/'+route+'/')).replace('</head>','<link rel="stylesheet" href="/seo.css?v=square20261202"></head>'));}
 const seoUrls=generateSeo(dest,seoCatalog);console.log('SEO pages:',seoUrls.length);
 
 await bundle({entryPoints:['scripts/flix-viewer-stats.mjs'],outfile:path.join(dest,'viewer-stats.js'),bundle:true,format:'esm',platform:'browser',minify:true});
