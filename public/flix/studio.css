@@ -237,11 +237,11 @@ body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#player
 #bingeHub .budget-stage>.work{grid-area:1/1;justify-self:center;align-self:start;width:min(36%,420px);min-width:0;max-width:100%;margin:0;padding:0;border:1px solid #ffffff16;border-radius:7px;background:#161820;transform-origin:50% 0;transition:transform .42s cubic-bezier(.22,.72,.25,1),opacity .34s ease,border-color .3s ease;opacity:1;overflow:hidden}
 #bingeHub .budget-stage>.work[data-position=center]{z-index:5;transform:translateX(0) scale(1);border-color:#d4869680;background:#22232c;box-shadow:0 9px 26px #0008,0 0 20px #c45d731c}
 #bingeHub .budget-stage>.work[data-position=left],#bingeHub .budget-stage>.work[data-position=right]{z-index:3;opacity:.76}
-#bingeHub .budget-stage>.work[data-position=left]{transform:translate(-25cqw,18px) scale(.82)}
-#bingeHub .budget-stage>.work[data-position=right]{transform:translate(25cqw,18px) scale(.82)}
+#bingeHub .budget-stage>.work[data-position=left]{transform:translate(-23cqw,18px) scale(.75)}
+#bingeHub .budget-stage>.work[data-position=right]{transform:translate(23cqw,18px) scale(.75)}
 #bingeHub .budget-stage>.work[data-position=far-left],#bingeHub .budget-stage>.work[data-position=far-right]{z-index:1;opacity:.46}
-#bingeHub .budget-stage>.work[data-position=far-left]{transform:translate(-37cqw,34px) scale(.64)}
-#bingeHub .budget-stage>.work[data-position=far-right]{transform:translate(37cqw,34px) scale(.64)}
+#bingeHub .budget-stage>.work[data-position=far-left]{transform:translate(-39cqw,34px) scale(.58)}
+#bingeHub .budget-stage>.work[data-position=far-right]{transform:translate(39cqw,34px) scale(.58)}
 #bingeHub .budget-stage>.work:not([data-position=center]):hover{opacity:1;border-color:#ffffff55}
 #bingeHub .budget-stage>.work:not([data-position=center]) .details,#bingeHub .budget-stage>.work:not([data-position=center]) .card-play,#bingeHub .budget-stage>.work:not([data-position=center]) .progress-track{display:none}
 #bingeHub .budget-stage .work .art{border:0;border-radius:6px 6px 0 0;aspect-ratio:16/9}
@@ -261,19 +261,22 @@ body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#player
 .budget-pagination{display:grid;justify-items:center;gap:5px;min-width:80px}
 .budget-progress{display:block;width:76px;height:3px;overflow:hidden;background:#ffffff19;border-radius:2px}
 .budget-progress:after{content:"";display:block;height:100%;width:var(--budget-progress,0%);background:#e893a4;border-radius:2px;transition:width .3s ease}
-@media(max-width:760px){
- #bingeHub .budget-stage{padding-top:10px}
- #bingeHub .budget-stage>.work{width:52%}
- #bingeHub .budget-stage>.work[data-position=left]{transform:translate(-28cqw,11px) scale(.77)}
- #bingeHub .budget-stage>.work[data-position=right]{transform:translate(28cqw,11px) scale(.77)}
+/* Mobile/tablet: conventional, non-overlapping three-column grid.
+   No transforms or moving hit targets on touch-sized screens. */
+@media(max-width:1000px){
+ #bingeHub .budget-stage{grid-template-columns:minmax(0,1fr) minmax(0,2.5fr) minmax(0,1fr);gap:6px;container-type:normal;padding:8px 0 4px;align-items:start}
+ #bingeHub .budget-stage>.work{width:100%;max-width:100%;margin:0;transition:none;transform:none}
+ #bingeHub .budget-stage>.work[data-position=center]{grid-area:1/2;transform:none;z-index:auto;box-shadow:0 4px 12px #0005}
+ #bingeHub .budget-stage>.work[data-position=left]{grid-area:1/1;transform:none;z-index:auto;margin-top:13px;opacity:.86}
+ #bingeHub .budget-stage>.work[data-position=right]{grid-area:1/3;transform:none;z-index:auto;margin-top:13px;opacity:.86}
  #bingeHub .budget-stage>.work[data-position=far-left],#bingeHub .budget-stage>.work[data-position=far-right]{display:none}
+ #bingeHub .budget-stage .budget-empty{grid-area:1/1/2/4}
  #bingeHub .budget-stage .work[data-position=center] .details{padding:8px;min-height:57px}
  #bingeHub .budget-stage .work[data-position=center] .card-play{width:36px;height:36px;font-size:14px}
+ #bingeHub .budget-stage .work[data-position=center] strong{font-size:clamp(13px,2vw,16px)}
  #bingeHub .budget-controls{margin-top:6px}
 }
 @media(prefers-reduced-motion:reduce){#bingeHub .budget-stage>.work,.budget-progress:after{transition:none}}
 
-/* Preserve a genuine hit target at the center of each adjacent card:
-   mobile center half-width 26cqw < 28cqw offset; outer extent
-   28cqw + (52cqw * .77 / 2) = 48.02cqw < 50cqw. */
+/* Keep cards clear of the sticky header when focused or scrolled into view. */
 #bingeHub .budget-stage>.work{scroll-margin-block:100px}
