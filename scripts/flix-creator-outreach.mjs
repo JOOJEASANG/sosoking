@@ -10,7 +10,8 @@ export function outreachDraft(name,work='',channelId=''){
  n+'님, 안녕하세요.',
  'AI 영화·드라마·애니메이션 전문 큐레이션 사이트 소소킹(SOSOKING)을 운영하고 있습니다.',
  '',
- (w?'제작자님의 작품 「'+w+'」을':'제작자님의 작품을')+' 더 많은 시청자에게 알리고자 일부 작품을 유튜브 공식 플레이어와 원본 링크로 소개하고 있으며, 이에 대한 소개 승인을 부탁드립니다.',
+ '스토리와 독창성, 작품 완성도를 기준으로 좋은 AI 작품을 선별하여 소개하고 있습니다.',
+ (w?'제작자님의 작품 「'+w+'」을':'제작자님의 작품을')+' 인상 깊게 감상하여 더 많은 시청자에게 소개하고 싶습니다. 일부 작품을 유튜브 공식 플레이어와 원본 링크로 소개하고 있으며, 이에 대한 소개 승인을 부탁드립니다.',
  '',
  '조회수는 유튜브 집계 기준에 따라 원본 영상에 반영되며, 유튜브 계정 연결 후 정상 등록된 좋아요와 댓글도 제작자님의 원본 영상에 반영됩니다.',
  '',
@@ -28,7 +29,7 @@ export function outreachDraft(name,work='',channelId=''){
 export function outreachComment(name,work='',channelId=''){
  const n=String(name||'제작자').trim().slice(0,120).replace(/[\r\n]+/g,' '),w=String(work||'').trim().slice(0,200).replace(/[\r\n]+/g,' ');
  return [n+'님, 안녕하세요. AI 영상 전문 큐레이션 사이트 소소킹을 운영하고 있습니다.',
- (w?'「'+w+'」을':'제작자님의 작품을')+' 유튜브 공식 플레이어와 원본 링크로 소개하고 있으며, 소개 승인을 부탁드립니다.',
+ (w?'「'+w+'」을':'제작자님의 작품을')+' 인상 깊게 감상하여 더 많은 시청자에게 소개하고 싶습니다. 좋은 AI 작품을 선별하여 유튜브 공식 플레이어와 원본 링크로 소개하고 있으며, 소개 승인을 부탁드립니다.',
  '조회수는 유튜브 집계 기준에 따라 원본 영상에 반영되며, 유튜브 계정 연결 후 정상 등록된 좋아요와 댓글도 제작자님의 원본 영상에 반영됩니다.',
  '원본 영상의 모든 권리는 제작자님 등 기존 권리자에게 있습니다.',
  '사이트를 둘러보신 후 소개 및 참여 여부를 자유롭게 결정해 주세요. 제작자님의 결정에 따라 반영하겠습니다.',
@@ -49,6 +50,6 @@ export async function copyAndVisit(channelId,text,{openTab,writeText}){
 }
 
 // Template tokens are rendered once, never evaluated as code or interpreted as HTML.
-export function defaultOutreachTemplate(){const d=outreachDraft('{{creator}}');return {subject:d.subject,body:d.body.replace('제작자님의 작품을 더 많은','{{work}}을 더 많은').replace(creatorPreviewUrl(),'{{studioUrl}}')};}
+export function defaultOutreachTemplate(){const d=outreachDraft('{{creator}}');return {subject:d.subject,body:d.body.replace('제작자님의 작품을 인상 깊게','{{work}}을 인상 깊게').replace(creatorPreviewUrl(),'{{studioUrl}}')};}
 export function validateOutreachTemplate(value){const subject=String(value?.subject||'').trim(),body=String(value?.body||'').trim();if(!subject||subject.length>300||/[\r\n]/.test(subject)||!body||body.length>6000)throw Error('제목 한 줄 300자, 본문 6,000자 이내로 입력하세요.');for(const match of (subject+'\n'+body).matchAll(/\{\{([^{}]+)\}\}/g))if(!['creator','work','studioUrl'].includes(match[1]))throw Error('지원하지 않는 자동 입력 항목: '+match[1]);if(!body.includes('{{studioUrl}}'))throw Error('본문에 제작자 공간 주소 {{studioUrl}}를 유지하세요.');return {subject,body};}
 export function renderOutreachTemplate(template,name,work='',channelId=''){if(!template)return outreachDraft(name,work,channelId);const d=validateOutreachTemplate(template),n=String(name||'제작자').trim().slice(0,120),w=String(work||'').trim().slice(0,200),values={creator:n.replace(/[\r\n]+/g,' '),work:w?'제작자님의 작품 「'+w.replace(/[\r\n]+/g,' ')+'」':'제작자님의 작품',studioUrl:creatorPreviewUrl(channelId)};const fill=s=>s.replace(/\{\{(creator|work|studioUrl)\}\}/g,(_,k)=>values[k]);return {subject:fill(d.subject),body:fill(d.body)}}
