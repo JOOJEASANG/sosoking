@@ -22,7 +22,7 @@ for(const address of urls){
  const url=new URL(address);
  assert.equal(url.origin,origin,'Incorrect canonical domain');
  assert.equal(url.search+url.hash,'');
- assert.ok(url.pathname==='/'||/^\/(?:works|creators|category|completed|series|binge)\//.test(url.pathname),address);
+ assert.ok(url.pathname==='/'||/^\/(?:works|creators|category|completed|series|binge|latest)\//.test(url.pathname),address);
  const html=read(path.join(url.pathname,'index.html'));
  assert.match(html,/<html\b[^>]*\slang="ko"(?=\s|>)[^>]*>/,address+" must declare its language");
  assert.match(html,/<meta name="description" content="[^"]+"/);
@@ -33,7 +33,10 @@ for(const address of urls){
  const schemas=[...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(match=>JSON.parse(match[1]));
  assert.ok(schemas.some(schema=>schema['@context']==='https://schema.org'&&schema.url===address),address);
 }
-const home=read('index.html');assert.ok(!fs.existsSync(path.join(root,'en')),'Retired English pages');assert.doesNotMatch(home,/languageSwitch|hreflang="en"|href="\/en\//);assert.ok(fs.existsSync(path.join(root,'admin/creators/index.html')));assert.match(read('admin/creators/index.html'),/noindex,nofollow/);
+const home=read('index.html');
+for(const route of ['/works/','/creators/'])assert.ok(home.includes('href="'+route+'"'),'Missing crawlable home link: '+route);
+const hasDated=works.some(w=>w.episodes.some(e=>e.publishedAt&&e.publishedAt<=new Date().toISOString().slice(0,10)));assert.equal(urls.includes(origin+'/latest/'),hasDated);assert.equal(home.includes('href="/latest/"'),hasDated);
+assert.ok(!fs.existsSync(path.join(root,'en')),'Retired English pages');assert.doesNotMatch(home,/languageSwitch|hreflang="en"|href="\/en\//);assert.ok(fs.existsSync(path.join(root,'admin/creators/index.html')));assert.match(read('admin/creators/index.html'),/noindex,nofollow/);
 assert.ok(home.includes('href="'+host+'"'));
 const routes=JSON.parse(home.match(/id="seoRoutes">([\s\S]*?)<\/script>/)?.[1]||'null');
 assert.deepEqual(routes?.works,works.map(work=>work.id));
