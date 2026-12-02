@@ -11,7 +11,7 @@ try{
  assert.ok(await page.locator('#memberGoogle').isDisabled());await page.locator('#memberClose').click();
  assert.ok(await page.locator('#hero').isVisible());
  // Mock only Firebase authentication; never create a real account.
- await page.route('**/member-auth.js',r=>r.fulfill({contentType:'text/javascript',body:`export async function connectMember(onChange){window.mockMemberChange=onChange;onChange(null);return {async signIn(){if(window.blockMember){const e=new Error();e.code='auth/popup-blocked';throw e}if(window.adminMember){onChange({name:'관리자',admin:true});return {admin:true}}onChange({name:'테스트 Google 프로필',photo:'https://lh3.googleusercontent.com/test-photo'});return {admin:false}},async signOut(){onChange(null)},async readWork(id){const items=await(await fetch('/catalog.json')).json();return items.find(w=>w.id===id)},async editWork(id,baseline,changes){window.testQuickEdit=changes;const items=await(await fetch('/catalog.json')).json();return items.map(w=>w.id===id?{...w,displayTitle:changes.displayTitle,episodes:w.episodes.map((e,i)=>({...e,displayTitle:changes.episodes[i].displayTitle}))}:w)}}}`}));
+ await page.route('**/member-auth.js',r=>r.fulfill({contentType:'text/javascript',body:`export async function connectMember(onChange){window.mockMemberChange=onChange;onChange(null);return {async signIn(){if(window.blockMember){const e=new Error();e.code='auth/popup-blocked';throw e}if(window.adminMember){onChange({name:'관리자',admin:true});return {admin:true}}onChange({name:'테스트 Google 프로필',photo:'https://lh3.googleusercontent.com/test-photo'});return {admin:false}},async signOut(){onChange(null)},async saveLibrary(){},async loadLibrary(){return null},async deleteLibrary(){},async readWork(id){const items=await(await fetch('/catalog.json')).json();return items.find(w=>w.id===id)},async editWork(id,baseline,changes){window.testQuickEdit=changes;const items=await(await fetch('/catalog.json')).json();return items.map(w=>w.id===id?{...w,displayTitle:changes.displayTitle,episodes:w.episodes.map((e,i)=>({...e,displayTitle:changes.episodes[i].displayTitle}))}:w)}}}`}));
  await page.route('https://lh3.googleusercontent.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#78aaee"/></svg>'}));
  await page.reload();await page.locator('#hero').waitFor({state:'visible'});
  await page.locator('#memberAccount').click();await page.waitForFunction(()=>!document.querySelector('#memberGoogle').disabled);
@@ -23,6 +23,20 @@ try{
  assert.equal(await page.locator('#memberAvatar').getAttribute('src'),'https://lh3.googleusercontent.com/test-photo');assert.ok(await page.locator('#memberLabel').isHidden());assert.equal(await page.locator('#memberAccount').getAttribute('data-signed-in'),'true');
  for(const [width,height] of [[320,700],[390,844],[844,390],[1280,800]]){
   await page.setViewportSize({width,height});const g=await page.locator('#memberAccount').evaluate(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:innerWidth,scroll:document.documentElement.scrollWidth}});assert.ok(g.left>=0&&g.right<=g.width+1&&g.scroll<=g.width+1,JSON.stringify(g));
+  await page.locator('#memberAccount').click();
+  await page.locator('#memberLibrary').waitFor({state:'visible'});
+  const layout=await page.locator('#memberDialog').evaluate(d=>{
+   const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
+   return {dialog:rect('memberDialog'),upload:rect('libraryUpload'),download:rect('libraryDownload'),remove:rect('libraryDelete'),logout:rect('memberLogout'),close:rect('memberClose'),avatar:rect('memberLargeAvatar'),viewport:innerHeight,width:innerWidth,scrollTop:d.scrollTop,scrollWidth:d.scrollWidth,clientWidth:d.clientWidth,focused:document.activeElement?.id};
+  });
+  assert.ok(layout.dialog.top>=0&&layout.dialog.bottom<=layout.viewport+1&&layout.dialog.left>=0&&layout.dialog.right<=layout.width+1,JSON.stringify(layout));
+  assert.ok(layout.scrollTop<=1&&layout.scrollWidth<=layout.clientWidth+1&&layout.close.top>=layout.dialog.top&&layout.avatar.top>=layout.dialog.top,JSON.stringify(layout));
+  assert.ok(Math.abs(layout.upload.width-layout.download.width)<=1&&Math.abs(layout.upload.top-layout.download.top)<=1&&layout.upload.right<=layout.download.left&&Math.abs(layout.remove.left-layout.upload.left)<=1&&Math.abs(layout.remove.right-layout.download.right)<=1,JSON.stringify(layout));
+  assert.ok([layout.upload,layout.download,layout.remove,layout.logout,layout.close].every(r=>r.height>=44),JSON.stringify(layout));
+  await page.locator('#memberLogout').scrollIntoViewIfNeeded();
+  assert.ok(await page.locator('#memberLogout').isVisible());
+  await page.locator('#memberClose').click();
+
  }
  await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({contentType:'application/javascript',body:'window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class{constructor(id,o){this.o=o;setTimeout(()=>o.events.onReady(),0)}getCurrentTime(){return 0}getDuration(){return 1000}getPlayerState(){return 2}destroy(){}}};window.onYouTubeIframeAPIReady();'}));
  await page.getByRole('button',{name:/서초동 24시 바로 시청/}).click();
