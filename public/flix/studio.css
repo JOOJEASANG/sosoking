@@ -231,3 +231,44 @@ body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#player
 
 /* Signed-in header shows only the photo (generic account icon on photo failure). */
 .header-account #memberAccount[data-signed-in=true]{width:44px;min-width:44px;min-height:44px;max-width:44px;padding:5px;border:0;background:transparent;border-radius:4px;gap:0}.header-account #memberAccount[data-signed-in=true] #memberLabel{display:none!important}.header-account #memberAccount[data-signed-in=true] #memberAvatar,.header-account #memberAccount[data-signed-in=true] #memberIcon{width:32px;height:32px;border-radius:50%}
+
+/* Layered cinema coverflow, scoped to time-budget recommendations. */
+#bingeHub .budget-stage{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;place-items:start center;isolation:isolate;position:relative;gap:0;overflow:hidden;padding:14px 0 5px;touch-action:pan-y;background:radial-gradient(ellipse at 50% 34%,#74415522 0%,transparent 65%)}
+#bingeHub .budget-stage>.work{grid-area:1/1;justify-self:center;align-self:start;width:min(36%,420px);min-width:0;max-width:100%;margin:0;padding:0;border:1px solid #ffffff16;border-radius:7px;background:#161820;transform-origin:50% 0;transition:transform .42s cubic-bezier(.22,.72,.25,1),opacity .34s ease,border-color .3s ease;opacity:1;overflow:hidden}
+#bingeHub .budget-stage>.work[data-position=center]{z-index:5;transform:translateX(0) scale(1);border-color:#d4869680;background:#22232c;box-shadow:0 9px 26px #0008,0 0 20px #c45d731c}
+#bingeHub .budget-stage>.work[data-position=left],#bingeHub .budget-stage>.work[data-position=right]{z-index:3;opacity:.76}
+#bingeHub .budget-stage>.work[data-position=left]{transform:translate(-72%,18px) scale(.82)}
+#bingeHub .budget-stage>.work[data-position=right]{transform:translate(72%,18px) scale(.82)}
+#bingeHub .budget-stage>.work[data-position=far-left],#bingeHub .budget-stage>.work[data-position=far-right]{z-index:1;opacity:.46}
+#bingeHub .budget-stage>.work[data-position=far-left]{transform:translate(-125%,34px) scale(.64)}
+#bingeHub .budget-stage>.work[data-position=far-right]{transform:translate(125%,34px) scale(.64)}
+#bingeHub .budget-stage>.work:not([data-position=center]):hover{opacity:1;border-color:#ffffff55}
+#bingeHub .budget-stage>.work:not([data-position=center]) .details,#bingeHub .budget-stage>.work:not([data-position=center]) .card-play,#bingeHub .budget-stage>.work:not([data-position=center]) .progress-track{display:none}
+#bingeHub .budget-stage .work .art{border:0;border-radius:6px 6px 0 0;aspect-ratio:16/9}
+#bingeHub .budget-stage .work:not([data-position=center]) .art{border-radius:6px}
+#bingeHub .budget-stage .work[data-position=center] .art::after{content:"";position:absolute;inset:40% 0 0;pointer-events:none;background:linear-gradient(transparent,#0e0e14a0)}
+#bingeHub .budget-stage .work[data-position=center] .card-play{display:grid;place-items:center;position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:44px;height:44px;border:1px solid #ffffff90;border-radius:50%;background:#11131bbb;color:#fff;font-size:17px;z-index:2;padding:0}
+#bingeHub .budget-stage .work .work-tag{z-index:2}
+#bingeHub .budget-stage .work[data-position=center] .details{padding:9px 12px;min-height:65px;gap:3px}
+#bingeHub .budget-stage .work[data-position=center] strong{font-size:clamp(13px,1.4vw,17px);line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#bingeHub .budget-stage .work[data-position=center] .meta{font-size:12px;line-height:1.4}
+#bingeHub .budget-stage .work:focus-visible{outline:2px solid #ffb0bc;outline-offset:-3px}
+#bingeHub .budget-stage .budget-empty{grid-area:1/1;text-align:center;padding:22px 8px}
+#bingeHub .budget-controls{gap:14px;margin-top:9px}
+#bingeHub .budget-controls button{display:grid;place-items:center;width:44px;min-width:44px;height:44px;padding:0;background:#20232c;border-color:#ffffff24}
+#bingeHub .budget-controls button:hover{border-color:#d48696;background:#3b2732}
+#bingeHub .budget-controls svg{width:21px;height:21px}
+.budget-pagination{display:grid;justify-items:center;gap:5px;min-width:80px}
+.budget-progress{display:block;width:76px;height:3px;overflow:hidden;background:#ffffff19;border-radius:2px}
+.budget-progress:after{content:"";display:block;height:100%;width:var(--budget-progress,0%);background:#e893a4;border-radius:2px;transition:width .3s ease}
+@media(max-width:760px){
+ #bingeHub .budget-stage{padding-top:10px}
+ #bingeHub .budget-stage>.work{width:58%}
+ #bingeHub .budget-stage>.work[data-position=left]{transform:translate(-67%,11px) scale(.77)}
+ #bingeHub .budget-stage>.work[data-position=right]{transform:translate(67%,11px) scale(.77)}
+ #bingeHub .budget-stage>.work[data-position=far-left],#bingeHub .budget-stage>.work[data-position=far-right]{display:none}
+ #bingeHub .budget-stage .work[data-position=center] .details{padding:8px;min-height:57px}
+ #bingeHub .budget-stage .work[data-position=center] .card-play{width:36px;height:36px;font-size:14px}
+ #bingeHub .budget-controls{margin-top:6px}
+}
+@media(prefers-reduced-motion:reduce){#bingeHub .budget-stage>.work,.budget-progress:after{transition:none}}

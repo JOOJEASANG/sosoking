@@ -8,6 +8,7 @@ import {submissionVideoId} from './intake-core.js?v=service17';
 import {shareUrl} from './discovery-core.js?v=discovery20';
 import {installQuickEditor} from './quick-admin.js?v=care36';
 import {visibleCompilations,genreTags,genreOptions,hasGenre} from './curation-core.js?v=comp40';
+import {coverflowPositions} from './budget-coverflow.js?v=cinematic20261202';
 const displayName=x=>x?.displayTitle?.trim()||x?.title||'';
 const workDescription=w=>w?.description||'';
 import {setVideo as setSocialVideo} from './youtube-social.js?v=studio13';
@@ -42,9 +43,10 @@ let budgetCards=[],budgetIndex=0,budgetSignature='',budgetSwipe=null,budgetSuppr
 function syncBudgetCards(){
  const count=budgetCards.length;if(!count)return;
  budgetIndex=(budgetIndex+count)%count;
- const prev=(budgetIndex+count-1)%count,next=(budgetIndex+1)%count;
- budgetCards.forEach((b,i)=>{const place=i===budgetIndex?'center':i===next?'right':i===prev?'left':'off';b.dataset.position=place;b.hidden=place==='off';b.setAttribute('aria-current',i===budgetIndex?'true':'false');b.tabIndex=i===budgetIndex?0:-1});
+ const positions=coverflowPositions(count,budgetIndex);
+ budgetCards.forEach((b,i)=>{const place=positions[i];b.dataset.position=place;b.hidden=place==='off';b.setAttribute('aria-current',i===budgetIndex?'true':'false');b.tabIndex=i===budgetIndex?0:-1});
  $('budgetPosition').textContent=(budgetIndex+1)+' / '+count;
+ $('budgetProgress').style.setProperty('--budget-progress',((budgetIndex+1)/count*100)+'%');
 }
 function moveBudget(delta){if(budgetCards.length>1){budgetIndex+=delta;syncBudgetCards()}}
 function renderBudget(picks){
