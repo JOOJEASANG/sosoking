@@ -386,3 +386,47 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
  #workspace #workInfoPanel .work-info-fields{grid-template-columns:minmax(0,1fr)}
  #workspace #workInfoPanel .work-info-fields>label>input,#workspace #workInfoPanel .work-info-fields>label>select,#workspace #workInfoPanel .work-info-fields>label>textarea{min-height:44px;font-size:16px}
 }
+
+/* Full desktop navigation; compact mobile navigation remains unchanged. */
+#studioNav .studio-nav-group-label{display:none}
+#workMasterList{display:none}
+#workDetailTitle{font-size:16px;margin:0 0 5px;overflow-wrap:anywhere}
+.work-master-detail,.work-master,.work-detail{min-width:0}
+.work-master-detail{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#workspace .work-master #workSearchStatus,#workspace .work-detail #editState{font-size:12px;margin:4px 0}
+#workspace .work-detail #editor{min-width:0}
+#workspace section[data-studio-panel=genres] .genre-manage,#workspace section[data-studio-panel=moderation] #catalogReviewPanel,#workspace section[data-studio-panel=updates] #episodeUpdatesPanel{margin:0;border:0;background:transparent;padding:0}
+#workspace section[data-studio-panel=genres] .genre-manage>summary,#workspace section[data-studio-panel=moderation] #catalogReviewPanel>summary,#workspace section[data-studio-panel=updates] #episodeUpdatesPanel>summary{display:none}
+#workspace section[data-studio-panel=genres] .genre-manage-fields{max-width:780px}
+#workspace section[data-studio-panel=moderation] #catalogReviewFilter{max-width:360px}
+@media(min-width:901px){
+ #workspace .studio-sidebar{max-height:calc(100dvh - 36px);overflow:auto;scrollbar-width:thin}
+ #workspace #studioNav{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+ #workspace #studioNav .studio-more-menu,#workspace #studioNav[data-more-open=true] .studio-more-menu{display:contents}
+ #workspace #studioNav #studioMore{display:none}
+ #workspace #studioNav .studio-nav-group-label{display:block;order:var(--menu-order);color:var(--studio-muted);font-size:11px;font-weight:700;padding:8px 7px 2px;letter-spacing:.2px}
+ #workspace #studioNav button[data-panel],#workspace #studioNav .studio-primary-nav{order:var(--menu-order);display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:8px;width:100%;min-height:36px;background:transparent;border-color:transparent;font-size:13px;line-height:1.35;padding:7px 8px}
+ #workspace #studioNav button[data-panel] svg,#workspace #studioNav .studio-primary-nav svg{display:block;width:17px;height:17px;flex:none}
+ #workspace #studioNav button[data-panel][aria-pressed=true],#workspace #studioNav .studio-primary-nav[aria-pressed=true]{background:#382532;border-color:#754354;color:#ffc5d2}
+ #workspace #studioNav button[data-panel]:hover,#workspace #studioNav .studio-primary-nav:hover{background:#262c36}
+ #workspace #studioNav .nav-full-label{display:inline}
+ #workspace #studioNav .nav-compact-label{display:none}
+ #workspace .studio-sidebar .studio-help{font-size:11px;margin-top:10px}
+}
+@media(min-width:1120px){
+ #workspace .work-master-detail{grid-template-columns:minmax(210px,27%) minmax(0,1fr);gap:14px;align-items:start}
+ #workspace .work-master{position:sticky;top:12px;min-width:0;background:#151820;border:1px solid var(--studio-border);border-radius:6px;padding:9px}
+ #workspace .work-master .work-picker{grid-template-columns:minmax(0,1fr);gap:0}
+ #workspace .work-master .work-picker>label:has(#works){display:none}
+ #workspace #workMasterList{display:flex;flex-direction:column;gap:4px;max-height:min(53dvh,580px);overflow:auto;scrollbar-width:thin;margin-top:8px;padding:2px}
+ #workspace #workMasterList .work-master-item{display:block;text-align:left;width:100%;min-width:0;padding:8px;border:1px solid #333946;background:#20242d;min-height:49px}
+ #workspace #workMasterList .work-master-item[aria-pressed=true]{background:#392633;border-color:#865064;color:#ffd2dc}
+ #workspace #workMasterList strong,#workspace #workMasterList small{display:block;overflow-wrap:anywhere;font-size:12px}
+ #workspace #workMasterList small{font-weight:400;color:var(--studio-muted);margin-top:3px;font-size:11px}
+ #workspace .work-master .work-action-row{flex-wrap:wrap}
+ #workspace .work-master #workUpdatesButton{flex:1 1 auto}
+ #workspace .work-detail{border-left:1px solid var(--studio-border);padding-left:14px}
+}
+@media(max-width:900px){
+ #workspace #studioNav[data-more-open=true] .studio-more-menu{max-height:min(65dvh,480px);overflow:auto;overscroll-behavior:contain}
+}
