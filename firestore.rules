@@ -473,6 +473,34 @@ service cloud.firestore {
     && (request.resource.data.sentAt == null || request.resource.data.method != 'none');
    allow delete: if flixAdmin();
   }
+  match /flixCommentEvidence/{channelId} {
+   allow get: if flixAdmin();
+   allow list: if flixAdmin() && request.query.limit <= 30;
+   allow create: if flixAdmin() && studioChannel(channelId)
+    && exists(/databases/$(database)/documents/flixCreatorChannels/$(channelId))
+    && request.resource.data.keys().hasOnly(['channelId','videoId','commentId','state','nextCheck','createdAt'])
+    && request.resource.data.channelId == channelId
+    && request.resource.data.videoId.matches('^[A-Za-z0-9_-]{11}
+  // END FLIX ADMIN RULES
+  // Former event/group data is retained in Firestore, not exposed by this redesigned app.
+  // Reinstatement requires the archived code and a deliberate rules migration.
+  match /{document=**} { allow read, write: if false; }
+ }
+}
+)
+    && request.resource.data.commentId.matches('^[A-Za-z0-9_-]{10,200}
+  // END FLIX ADMIN RULES
+  // Former event/group data is retained in Firestore, not exposed by this redesigned app.
+  // Reinstatement requires the archived code and a deliberate rules migration.
+  match /{document=**} { allow read, write: if false; }
+ }
+}
+)
+    && request.resource.data.state == 'pending'
+    && request.resource.data.nextCheck == 0
+    && request.resource.data.createdAt == request.time;
+   allow update,delete: if false;
+  }
   // END FLIX CREATOR OUTREACH
   // END FLIX ADMIN RULES
   // Former event/group data is retained in Firestore, not exposed by this redesigned app.
