@@ -28,6 +28,10 @@ try{
   if(width<=900){const nav=page.locator('#adminMobileNav');assert.equal(await nav.locator(':scope > a').count(),4);assert.equal(await nav.locator('[aria-current=page]').textContent(),'제작자 관리');const rect=await nav.boundingBox();assert.ok(Math.abs(rect.y+rect.height-844)<=2);await nav.locator('#adminMobileMore').click();assert.equal(await nav.locator('#adminMobileMoreMenu a').count(),7);assert.ok(await nav.locator('#adminMobileMoreMenu').isVisible());await page.keyboard.press('Escape');assert.ok(await nav.locator('#adminMobileMoreMenu').isHidden());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))}
 
   assert.ok((await page.locator('[data-tone="primary"]').boundingBox()).height>=44);
+  // Reproduce the real outreach checkbox markup without contacting Firebase.
+  await page.evaluate(()=>{const d=document.createElement('dialog');d.className='outreach-dialog';d.innerHTML='<form><label class="outreach-check"><input type="checkbox"><span>이번에 실제로 안내문을 발송했습니다.</span></label></form>';document.body.append(d);d.showModal()});
+  const row=page.locator('.outreach-check');const geometry=await row.evaluate(el=>{const input=el.querySelector('input'),span=el.querySelector('span'),a=input.getBoundingClientRect(),b=span.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(span);return {width:a.width,height:a.height,right:a.right,left:b.left,lines:r.getClientRects().length,overflow:el.scrollWidth>el.clientWidth+1}});
+  assert.equal(geometry.width,18);assert.equal(geometry.height,18);assert.ok(geometry.right<geometry.left);assert.equal(geometry.lines,1,'outreach text must fit one line at '+width);assert.equal(geometry.overflow,false);await row.locator('span').click();assert.ok(await row.locator('input').isChecked());await page.evaluate(()=>document.querySelector('.outreach-dialog').remove());
  }
  // Public preview must work without Firebase and never issue auth/database requests.
  const guestRequests=[];const monitor=req=>{if(/firebase|googleapis|identitytoolkit|securetoken/i.test(req.url()))guestRequests.push(req.url())};
