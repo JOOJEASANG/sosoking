@@ -306,3 +306,22 @@ body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#player
 #memberDialog button:focus-visible,#memberDialog a:focus-visible{outline:2px solid #f45b71;outline-offset:2px}
 @media(max-width:360px){#memberDialog .member-dialog-inner{padding:14px 12px}#memberDialog #memberLibrary,#memberDialog .member-creator-entry{padding:10px}#memberDialog .member-library-actions button{font-size:12px}}
 @media(max-height:480px){#memberDialog .member-dialog-inner{padding-block:12px}}
+
+/* Compact mobile quick tools, full text on desktop. */
+#quickTools .quick-icon,#quickTools .quick-short{display:none}
+#quickTools .quick-label{display:inline}
+#filters{display:grid;grid-template-columns:repeat(2,minmax(0,240px));align-items:center;gap:8px;margin-block:10px}
+#filters>#statusFilter,#filters>#timeFilter{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+#filters>#advancedFilters{grid-column:1/-1;min-width:0;max-width:100%;margin-top:2px}
+#filters .advanced-filters label{min-width:min(130px,100%)}
+@media(max-width:760px),(max-width:1000px) and (hover:none) and (pointer:coarse){
+ #quickTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0;margin:8px 0 14px;align-items:stretch;overflow:visible}
+ #quickTools>button:not(#installApp){display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;width:100%;min-width:0;min-height:56px;padding:5px 2px;line-height:1.2;font-size:11px;border-radius:4px}
+ #quickTools .quick-icon{display:block;width:23px;height:23px;flex:none}
+ #quickTools .quick-label{display:none}
+ #quickTools .quick-short{display:block;max-width:100%;font-size:11px;white-space:nowrap;line-height:1.2}
+ #quickTools>#installApp{grid-column:1/-1;grid-row:2;justify-self:stretch;min-height:44px}
+ #filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px}
+ #filters>#statusFilter,#filters>#timeFilter{min-height:44px;padding:6px 8px;font-size:14px}
+}
+@media(max-width:360px){#quickTools .quick-short{font-size:10px}#filters>#statusFilter,#filters>#timeFilter{font-size:13px}}
