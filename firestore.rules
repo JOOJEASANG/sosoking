@@ -462,17 +462,19 @@ service cloud.firestore {
    allow list: if flixAdmin() && request.query.limit <= 30;
    allow create,update: if flixAdmin() && studioChannel(channelId)
     && exists(/databases/$(database)/documents/flixCreatorChannels/$(channelId))
-    && request.resource.data.keys().hasOnly(['name','state','method','note','sentAt','updatedAt'])
+    && request.resource.data.keys().hasOnly(['name','state','method','note','sentAt','updatedAt','promoPostedAt'])
     && studioText(request.resource.data.name,120)
-    && request.resource.data.state in ['ready','sent','waiting','replied','agreed','declined','withdrawn','closed']
+    && request.resource.data.state in ['ready','sent','waiting','replied','agreed','agreedPromo','declined','withdrawn','closed']
     && request.resource.data.method in ['none','email','channel','other']
     && studioText(request.resource.data.note,500)
-    && (!(request.resource.data.state in ['agreed','declined','withdrawn']) || request.resource.data.note.size() > 0)
+    && (!(request.resource.data.state in ['agreed','agreedPromo','declined','withdrawn']) || request.resource.data.note.size() > 0)
+    && (resource == null || resource.data.get('promoPostedAt',null) == null || request.resource.data.get('promoPostedAt',null) == resource.data.promoPostedAt)
+    && (request.resource.data.get('promoPostedAt',null) == null || (resource != null && request.resource.data.promoPostedAt == resource.data.get('promoPostedAt',null)) || (resource != null && resource.data.state == 'agreedPromo' && request.resource.data.state == 'agreedPromo' && request.resource.data.promoPostedAt == request.time))
     && request.resource.data.updatedAt == request.time
     && (request.resource.data.sentAt == null || request.resource.data.sentAt == request.time || (resource != null && request.resource.data.sentAt == resource.data.sentAt))
     && (request.resource.data.state == 'ready' || request.resource.data.sentAt != null)
     && (request.resource.data.sentAt == null || request.resource.data.method != 'none');
-   allow delete: if flixAdmin();
+   allow delete: if flixAdmin() && resource.data.get('promoPostedAt',null) == null && !(resource.data.state in ['agreed','agreedPromo','declined','withdrawn']);
   }
   // END FLIX CREATOR OUTREACH
   // END FLIX ADMIN RULES
