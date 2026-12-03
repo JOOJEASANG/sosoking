@@ -1,3 +1,4 @@
+import {checkCommentEvidence} from './flix-comment-evidence-worker.mjs';
 import {registeredLookupIds,readChannelApprovalRecords} from './flix-admin-lookup.mjs';
 import {readLookupRequest} from './flix-cost-reads.mjs';
 import {shouldReadScan,compactScan,scanFailed} from './flix-worker-state.mjs';
@@ -106,6 +107,7 @@ async function processRefresh(){
 }
 await processLookup();if(!await processRefresh())await scan();
 if(process.env.FLIX_PUSH_ENABLED==='true'){try{const snap=await catalogRef.get(),d=snap.data();if(d)await dispatchPush(db,validateCatalog(JSON.parse(d.json)),d.revision)}catch(e){operationFailed=true;console.log('Push worker failed:',String(e.code||e.message||'unknown').slice(0,120))}}
+try{await checkCommentEvidence(db,key)}catch(e){operationFailed=true;console.log('Comment evidence check failed:',String(e.code||'unknown').slice(0,100))}
 try{await dispatchAdminAlerts(db,authorizedOwner)}catch(e){console.log('Admin notification check failed:',String(e.code||'unknown').slice(0,100))}
 const result=latestScan||{};
 const logTime=value=>value?.toDate?.().toISOString()||null;
