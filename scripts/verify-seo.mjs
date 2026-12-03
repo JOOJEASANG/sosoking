@@ -34,6 +34,7 @@ for(const address of urls){
  assert.ok(schemas.some(schema=>schema['@context']==='https://schema.org'&&schema.url===address),address);
 }
 const home=read('index.html');
+const footer=home.match(/<details class="footer-settings footer-fold" id="footerDetails">[\s\S]*?<\/details>/)?.[0];assert.ok(footer,'Missing collapsed site information');for(const route of ['/rights/','/privacy/','/terms/','/works/','/creators/'])assert.ok(footer.includes('href="'+route+'"'),'Missing footer link: '+route);assert.ok(footer.includes('id="analyticsToggle"'));
 for(const route of ['/works/','/creators/'])assert.ok(home.includes('href="'+route+'"'),'Missing crawlable home link: '+route);
 const hasDated=works.some(w=>w.episodes.some(e=>e.publishedAt&&e.publishedAt<=new Date().toISOString().slice(0,10)));assert.equal(urls.includes(origin+'/latest/'),hasDated);assert.equal(home.includes('href="/latest/"'),hasDated);
 assert.ok(!fs.existsSync(path.join(root,'en')),'Retired English pages');assert.doesNotMatch(home,/languageSwitch|hreflang="en"|href="\/en\//);assert.ok(fs.existsSync(path.join(root,'admin/creators/index.html')));assert.match(read('admin/creators/index.html'),/noindex,nofollow/);
