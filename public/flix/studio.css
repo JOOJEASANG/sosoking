@@ -325,3 +325,6 @@ body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#player
  #filters>#statusFilter,#filters>#timeFilter{min-height:44px;padding:6px 8px;font-size:14px}
 }
 @media(max-width:360px){#quickTools .quick-short{font-size:10px}#filters>#statusFilter,#filters>#timeFilter{font-size:13px}}
+
+/* Explicit series navigation retains season-specific playback and records. */
+#seasonPanel{padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--public-stroke,#363943);min-width:0}#seasonPanel h3{margin:0 0 8px;font-size:15px;overflow-wrap:anywhere}#seasonButtons{display:flex;flex-wrap:wrap;gap:6px}#seasonButtons button{min-height:44px;padding:8px 12px;font-size:13px;white-space:normal;max-width:100%}#seasonButtons button[aria-pressed=true]{background:#482632;border-color:#c66b80;color:#ffd1d9}
