@@ -77,3 +77,24 @@
 .seo-page .seo-card,.seo-page .seo-detail-hero,.seo-page .seo-hero,.seo-page .seo-toolbar,.seo-page .seo-episodes li,.seo-thumb,body:has(.public-header) .creator-card,body:has(.public-header) .directory-tools,body:has(.public-header) #detail{border-radius:6px;box-shadow:none}
 .seo-format-filter button{font-size:13px;padding:6px 12px;min-height:38px}.seo-card-body{padding:10px 12px}.seo-page .seo-episodes li{padding:8px}.seo-page .seo-nav{gap:6px}
 @media(max-width:760px){.seo-format-filter button{min-height:44px}.seo-page input,.seo-page select{font-size:16px}}
+
+/* Compact public footer: native disclosure keeps real, crawlable links accessible. */
+.site-footer .footer-top{padding-bottom:8px;border-bottom:0}
+.site-footer .footer-bottom{padding-top:0;align-items:flex-start;gap:8px 20px}
+.site-footer .footer-brand img{width:140px}
+.site-footer .footer-copy{min-width:0;flex:1 1 260px}
+.site-footer .footer-copy p{margin:0 0 2px;font-size:12px;line-height:1.55}
+.site-footer .footer-fold,.seo-footer .footer-fold{flex:0 1 460px;min-width:0;width:100%;max-width:100%;box-sizing:border-box;border-top:1px solid #ffffff14}
+.site-footer .footer-fold summary,.seo-footer .footer-fold summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;box-sizing:border-box;padding:8px 0;list-style:none;text-align:left;color:#b6b7c0;cursor:pointer;font-weight:500;font-size:13px}
+.footer-fold summary::-webkit-details-marker{display:none}
+.footer-fold summary::after{content:"";width:8px;height:8px;flex:none;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-right:4px}
+.footer-fold[open] summary::after{transform:rotate(225deg)}
+.footer-fold summary:focus-visible{outline:2px solid #f4a1b2;outline-offset:3px}
+.site-footer .footer-fold .footer-settings-panel,.seo-footer .footer-fold .footer-settings-panel{padding:0 0 4px;color:#b6b7c0;line-height:1.6;font-size:12px}
+.footer-fold h3{font-size:12px;font-weight:700;margin:12px 0 2px;color:#d9dbe2}
+.site-footer .footer-fold .footer-links,.seo-footer .footer-fold .footer-links,.site-footer .footer-fold .seo-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:0 16px;margin:0}
+.site-footer .footer-fold .footer-discovery{display:block;border-block:1px solid #ffffff12;margin-top:8px;padding-bottom:8px}
+.site-footer .footer-fold .footer-links a,.seo-footer .footer-fold .footer-links a{display:inline-flex;align-items:center;justify-content:flex-start;min-height:44px;max-width:100%;padding:4px 0;margin:0;border:0;border-radius:0;background:none;color:#b6b7c0;text-decoration:none;font-size:12px;font-weight:400;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.site-footer .footer-fold .footer-links a:hover,.seo-footer .footer-fold .footer-links a:hover{color:#fff;text-decoration:underline}
+.site-footer .footer-fold .footer-settings-panel p{margin:4px 0 8px}
+@media(max-width:760px){.site-footer{margin-top:16px;padding-block:12px 14px}.site-footer .footer-top,.site-footer .footer-bottom{gap:6px}.site-footer .footer-copy,.site-footer .footer-fold,.seo-footer .footer-fold{flex:0 1 auto;width:100%}.site-footer .footer-brand img{width:125px}.site-footer .footer-copy p{font-size:11px}.site-footer .footer-fold .footer-links,.seo-footer .footer-fold .footer-links,.site-footer .footer-fold .seo-nav{gap:0 12px}}

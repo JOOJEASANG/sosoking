@@ -1,16 +1,16 @@
 /* sosoking-link-buttons: shared navigation and action links; preserve link semantics. */
 :root{--link-button-radius:4px;--link-button-bg:#242831;--link-button-stroke:#464c59;--link-button-ink:#f0f1f5}
-html body a[href]:not(:where(.brand,.public-brand,.footer-brand,.seo-footer-brand,.seo-card,.creator-cover,.skip-link,.seo-play,.public-header-cta,.secondary-action,.public-bottom-nav a,#mainNav a)):not(:has(>img)){
+html body a[href]:not(:where(.brand,.public-brand,.footer-brand,.seo-footer-brand,.seo-card,.creator-cover,.skip-link,.seo-play,.public-header-cta,.secondary-action,.public-bottom-nav a,#mainNav a,.footer-links a)):not(:has(>img)){
  display:inline-flex;align-items:center;justify-content:center;gap:5px;box-sizing:border-box;max-width:100%;min-width:0;min-height:36px;padding:6px 10px;margin-block:2px;border:1px solid var(--link-button-stroke);border-radius:var(--link-button-radius);background:var(--link-button-bg);color:var(--link-button-ink);font-weight:600;font-size:13px;line-height:1.45;text-align:center;text-decoration:none;vertical-align:middle;white-space:normal;overflow-wrap:anywhere;
 }
-html body a[href]:not(:where(.brand,.public-brand,.footer-brand,.seo-footer-brand,.seo-card,.creator-cover,.skip-link,.seo-play,.public-header-cta,.secondary-action,.public-bottom-nav a,#mainNav a)):not(:has(>img)):hover{background:#303643;border-color:#a17483;color:#fff;text-decoration:none}
-html body a[href][aria-current="page"]:not(:where(.public-bottom-nav a,#mainNav a)){background:#482632;border-color:#b9566d;color:#fff}
+html body a[href]:not(:where(.brand,.public-brand,.footer-brand,.seo-footer-brand,.seo-card,.creator-cover,.skip-link,.seo-play,.public-header-cta,.secondary-action,.public-bottom-nav a,#mainNav a,.footer-links a)):not(:has(>img)):hover{background:#303643;border-color:#a17483;color:#fff;text-decoration:none}
+html body a[href][aria-current="page"]:not(:where(.public-bottom-nav a,#mainNav a,.footer-links a)){background:#482632;border-color:#b9566d;color:#fff}
 html body a[href]:focus-visible{outline:2px solid #f4a1b2;outline-offset:3px}
 html body :is(.seo-play,.public-header-cta,.secondary-action,.profile-actions a,.profile-nav a){border-radius:var(--link-button-radius)}
 html body :is(.seo-footer nav,.site-footer nav,#workspaceHeader,.studio-actions){gap:6px;flex-wrap:wrap}
 html body .seo-episodes .seo-episode-copy a{justify-content:flex-start;text-align:left}
 html body :is(#body,.approval-list) a[href]{margin-inline-end:4px}
 html body #creatorWorkspaceNav a[href]{margin:0}
-@media(max-width:760px){html body a[href]:not(:where(.brand,.public-brand,.footer-brand,.seo-footer-brand,.seo-card,.creator-cover,.skip-link,.seo-play,.public-header-cta,.secondary-action,.public-bottom-nav a,#mainNav a)):not(:has(>img)){min-height:44px;font-size:12px;padding:7px 9px}html body .seo-breadcrumb{flex-wrap:wrap}html body .seo-episodes .original-link{white-space:normal}}
+@media(max-width:760px){html body a[href]:not(:where(.brand,.public-brand,.footer-brand,.seo-footer-brand,.seo-card,.creator-cover,.skip-link,.seo-play,.public-header-cta,.secondary-action,.public-bottom-nav a,#mainNav a,.footer-links a)):not(:has(>img)){min-height:44px;font-size:12px;padding:7px 9px}html body .seo-breadcrumb{flex-wrap:wrap}html body .seo-episodes .original-link{white-space:normal}}
 /* Inline legal references remain compact buttons rather than expanding an entire paragraph. */
 html body main p a[href]:not(:where(.seo-play,.public-header-cta,.secondary-action,.skip-link)):not(:has(>img)){min-height:32px;padding:4px 8px;font-size:12px}
