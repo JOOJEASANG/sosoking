@@ -157,6 +157,21 @@ await page.setViewportSize({width:900,height:500});
  assert.equal(await compilationPage.locator('#compilationList button').getAttribute('aria-current'),'false');
  await compilationPage.close();
 
+ // Explicitly linked seasons share one card but keep independent playback URLs and progress.
+ const seasons=await viewer({viewport:{width:390,height:840}});
+ const seasonFixture=[1,2,3].map(n=>({...first,id:'season-fixture-'+n,title:'시즌 검증 작품 시즌 '+n,displayTitle:'',seriesTitle:'시즌 검증 작품',season:n,creator:'시즌 검증 제작자',type:'드라마',status:'완결',featured:false,featuredFixed:false,episodes:[{number:1,title:'시즌 '+n+' 1화',videoId:'season0000'+n,duration:600}]}));
+ await seasons.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(seasonFixture)+'}export async function readRecommendations(){return null}'}));
+ await seasons.addInitScript(()=>localStorage.setItem('sosoking.flix.history',JSON.stringify({'season-fixture-1:1':{time:600,done:true,updated:1}})));
+ await seasons.goto(base+'/?tab=browse');await seasons.locator('#listing .work').first().waitFor();
+ assert.equal(await seasons.locator('#listing .work').count(),1);assert.match(await seasons.locator('#resultSummary').textContent(),/작품 1개/);
+ await seasons.locator('#listing .work').first().click();await seasons.locator('#seasonPanel').waitFor({state:'visible'});
+ assert.equal(await seasons.locator('#seasonButtons button').count(),3);assert.equal(await seasons.locator('#seasonButtons [data-season="2"]').getAttribute('aria-pressed'),'true');assert.equal(new URL(seasons.url()).searchParams.get('work'),'season-fixture-2');
+ await seasons.locator('#save').click();assert.deepEqual(await seasons.evaluate(()=>JSON.parse(localStorage.getItem('sosoking.flix.saved')).sort()),['season-fixture-1','season-fixture-2','season-fixture-3']);
+ await seasons.locator('#seasonButtons [data-season="1"]').click();await seasons.locator('#seasonButtons [data-season="1"][aria-pressed="true"]').waitFor();assert.equal(new URL(seasons.url()).searchParams.get('work'),'season-fixture-1');
+ await seasons.locator('#next').click();await seasons.locator('#seasonButtons [data-season="2"][aria-pressed="true"]').waitFor();assert.equal(new URL(seasons.url()).searchParams.get('ep'),'1');
+ await seasons.locator('#back').click();await seasons.locator('#mainNav [data-tab="my"]').click();assert.equal(await seasons.locator('#mySavedCount').textContent(),'1편');assert.equal(await seasons.locator('#myResumeCount').textContent(),'1편');
+ await seasons.close();
+
  const admin=await browser.newPage();await admin.route('https://**',r=>r.abort());admin.on('dialog',d=>d.accept());
  await admin.goto(base+'/admin/');await admin.locator('#authMessage').filter({hasText:'Firebase 연결 준비'}).waitFor();
  await admin.evaluate(async items=>{
