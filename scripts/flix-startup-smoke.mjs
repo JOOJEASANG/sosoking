@@ -40,6 +40,9 @@ try{
  failMember=false;
  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#memberAccount').click()]);
  await page.locator('#memberAccount').filter({hasText:'로그인'}).waitFor();
+ await page.locator('#listing .work').first().waitFor({state:'visible'});
+ assert.match(page.url(),/tab=browse/);
+ await page.getByRole('button',{name:'홈',exact:true}).click();
  await page.locator('#hero').waitFor({state:'visible'});
  assert.equal(await page.locator('#viewerConsent').isVisible(),false);
  assert.equal(await page.locator('#memberLabel').textContent(),'로그인');
