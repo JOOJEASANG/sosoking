@@ -40,6 +40,9 @@ try{
  failMember=false;
  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#memberAccount').click()]);
  await page.locator('#memberAccount').filter({hasText:'로그인'}).waitFor();
+ await page.locator('#listing .work').first().waitFor({state:'visible'});
+ assert.match(page.url(),/tab=browse/);
+ await page.getByRole('button',{name:'홈',exact:true}).click();
  await page.locator('#hero').waitFor({state:'visible'});
  assert.equal(await page.locator('#viewerConsent').isVisible(),false);
  assert.equal(await page.locator('#memberLabel').textContent(),'로그인');
@@ -53,6 +56,7 @@ try{
  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#viewerConsentAccept').click()]);
  await page.locator('#hero').waitFor({state:'visible'});
  assert.equal(await page.locator('#viewerConsent').isVisible(),false);
+ await page.locator('[data-tab="my"]').first().click();await page.locator('#personalPanel').waitFor({state:'visible'});assert.ok(await page.locator('#personalCloud').isHidden());assert.ok(await page.locator('#myTools').isVisible());assert.match(page.url(),/tab=my/);assert.ok(await page.locator('#exportHistory').isVisible());assert.ok(await page.locator('#importHistory').isVisible());
  const live=await browser.newPage();await live.route('https://**',route=>route.abort());await live.route('**/cloud-catalog.js',route=>route.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return null}export async function readRecommendations(){return null}'}));let staleReads=0;await live.route('**/catalog.json',route=>{staleReads++;return route.continue()});await live.route(base+'/',route=>route.fulfill({contentType:'text/html',body:fs.readFileSync('dist-public/index.html','utf8').replace('<html lang="ko">','<html lang="ko" data-live-catalog="required">')}));await live.addInitScript(()=>localStorage.setItem('sosoking.flix.policyConsent','2026-11-30-v1'));await live.goto(base+'/');await live.locator('#catalogLoading').filter({hasText:'작품을 불러오지 못했어요'}).waitFor();assert.equal(staleReads,0,'production must not resurrect deployment snapshot when cloud is unavailable');await live.close();
  assert.equal(errors.length,0,errors.join('; '));
  console.log('Startup regressions passed: consent gating, optional login outage, module reload recovery');

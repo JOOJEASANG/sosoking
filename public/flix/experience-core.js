@@ -10,7 +10,12 @@ export function cleanLibrary(value){
  const saved=[...new Set((Array.isArray(value?.saved)?value.saved:[]).filter(x=>typeof x==='string'&&/^[a-z0-9][a-z0-9-]{0,79}$/.test(x)))].slice(0,1000);
  const entries=Object.entries(value?.history&&typeof value.history==='object'&&!Array.isArray(value.history)?value.history:{}).filter(([key,h])=>/^[a-z0-9][a-z0-9-]{0,79}:(?:\d{1,4}|@[A-Za-z0-9_-]{11}:\d+(?:\.\d+)?:\d*(?:\.\d+)?)$/.test(key)&&h&&Number.isFinite(h.time)&&h.time>=0&&Number.isFinite(h.updated)&&h.updated>=0&&typeof h.done==='boolean').sort((a,b)=>b[1].updated-a[1].updated).slice(0,1000);
  const history=Object.fromEntries(entries.map(([k,h])=>[k,{time:h.time,updated:h.updated,done:h.done,...(typeof h.fingerprint==='string'&&/^[A-Za-z0-9_-]{11}:\d+(?:\.\d+)?:\d*(?:\.\d+)?$/.test(h.fingerprint)?{fingerprint:h.fingerprint}:{})}]));
- return {saved,history};
+ const result={saved,history};
+ if(Array.isArray(value?.followedCreators))result.followedCreators=cleanNames(value.followedCreators,200,120);
+ if(Array.isArray(value?.preferredGenres))result.preferredGenres=cleanNames(value.preferredGenres,100,80);
+ if(value?.favoriteSeen&&typeof value.favoriteSeen==='object'&&!Array.isArray(value.favoriteSeen))result.favoriteSeen=Object.fromEntries(Object.entries(value.favoriteSeen).filter(([k,v])=>/^[a-z0-9][a-z0-9-]{0,79}$/.test(k)&&Array.isArray(v)&&saved.includes(k)).slice(0,1000).map(([k,v])=>[k,cleanNames(v.filter(x=>typeof x==='string'&&/^[A-Za-z0-9_-]{11}:\d+(?:\.\d+)?:\d*(?:\.\d+)?$/.test(x)),300,100)]));
+ if(value?.watchDays&&typeof value.watchDays==='object'&&!Array.isArray(value.watchDays))result.watchDays=Object.fromEntries(Object.entries(value.watchDays).filter(([k,v])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&v&&typeof v==='object'&&!Array.isArray(v)).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,93).map(([k,v])=>[k,Object.fromEntries(Object.entries(v).filter(([id,n])=>/^[a-z0-9][a-z0-9-]{0,79}$/.test(id)&&Number.isFinite(n)&&n>=0).slice(0,200).map(([id,n])=>[id,Math.min(86400,n)]))]));
+ return result;
 }
 export function ratingDelta(aggregate,oldScore,score){
  if(!Number.isInteger(oldScore)||oldScore<0||oldScore>5||!Number.isInteger(score)||score<0||score>5)throw Error('평점 오류');
@@ -27,3 +32,7 @@ export function episodeCardTitle(work,episode){
  const repeated=!!(a&&b&&(a===b||a.includes(b)||b.includes(a)));
  return {title,series:repeated?'':series};
 }
+
+function cleanNames(values,max,len){return [...new Set(values.filter(x=>typeof x==='string'&&x.trim()&&x.length<=len).map(x=>x.trim()))].slice(0,max)}
+// Backup restore is additive; never sum the same day's device report twice.
+export function mergeLibrary(local,remote){const a=cleanLibrary(local),b=cleanLibrary(remote),history={...a.history};for(const [k,v] of Object.entries(b.history))if(!history[k]||v.updated>history[k].updated)history[k]=v;const out={saved:[...a.saved,...b.saved],history};for(const k of ['followedCreators','preferredGenres'])if(a[k]||b[k])out[k]=[...(a[k]||[]),...(b[k]||[])];if(a.favoriteSeen||b.favoriteSeen){out.favoriteSeen={...a.favoriteSeen};for(const [k,v] of Object.entries(b.favoriteSeen||{}))out.favoriteSeen[k]=[...(out.favoriteSeen[k]||[]),...v]}if(a.watchDays||b.watchDays){out.watchDays={};for(const source of [a.watchDays,b.watchDays])for(const [day,rows] of Object.entries(source||{})){const row=out.watchDays[day]||={};for(const [id,n] of Object.entries(rows))row[id]=Math.max(row[id]||0,n)}}return cleanLibrary(out)}

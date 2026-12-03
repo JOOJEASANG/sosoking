@@ -1,4 +1,4 @@
-import {setMemberExperience} from './member-experience-ui.js?v=exp35';
+import {setMemberExperience} from './member-experience-ui.js?v=personal20261203';
 import {setQuickAdmin} from './quick-admin.js?v=care36';
 const $=id=>document.getElementById(id);
 const account=$('memberAccount'),dialog=$('memberDialog'),login=$('memberGoogle'),logout=$('memberLogout'),status=$('memberStatus'),name=$('memberName'),label=$('memberLabel');
