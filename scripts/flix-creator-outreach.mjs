@@ -33,14 +33,13 @@ export function outreachDraft(name,work='',channelId=''){
 }
 export function outreachComment(name,work='',channelId=''){
  const n=String(name||'제작자').trim().slice(0,120).replace(/[\r\n]+/g,' '),w=String(work||'').trim().slice(0,200).replace(/[\r\n]+/g,' ');
- return [n+'님, 안녕하세요. AI 영상 전문 큐레이션 사이트 소소킹을 운영하고 있습니다.',
+ return ['https://sosoking.co.kr/',n+'님, 안녕하세요. AI 영상 전문 큐레이션 사이트 소소킹을 운영하고 있습니다.',
  (w?'「'+w+'」을':'제작자님의 작품을')+' 인상 깊게 감상하여 더 많은 시청자에게 소개하고 싶습니다. 좋은 AI 작품을 선별하여 유튜브 공식 플레이어와 원본 링크로 소개하고 있으며, 채널의 현재 및 향후 공개 작품에 대한 소개 승인을 부탁드립니다.',
  '조회수는 유튜브 집계 기준에 따라 원본 영상에 반영되며, 유튜브 계정 연결 후 정상 등록된 좋아요와 댓글도 제작자님의 원본 영상에 반영됩니다.',
  '원본 영상의 모든 권리는 제작자님 등 기존 권리자에게 있습니다.',
- '사이트를 둘러보신 후 소개 및 참여 여부를 자유롭게 결정해 주세요. Google 로그인·채널 인증 후 1회 동의하실 수 있으며 언제든 철회 가능합니다. 제작자님의 결정에 따라 반영하겠습니다.',
- '홈페이지: https://sosoking.co.kr',
+ '사이트를 둘러보신 후 소개 및 참여 여부를 자유롭게 결정해 주세요. 별도 가입 없이 이 댓글에 “현재 및 향후 공개 작품 소개에 동의합니다”라고 답글을 남겨주시면 됩니다. 언제든 철회 가능합니다. 제작자님의 결정에 따라 반영하겠습니다.',
  '제작자 공간 둘러보기: '+creatorPreviewUrl(channelId),
- '작품 소개 동의: '+creatorConsentUrl(channelId),
+ '공개 중단 요청: https://sosoking.co.kr/rights/',
  '아직 미흡하지만 제작자분들에게 도움이 되도록 최선을 다하겠습니다. 감사합니다.'].join('\n\n');
 }
 export function officialChannelLink(channelId,url){if(!/^UC[A-Za-z0-9_-]{22}$/.test(channelId||''))throw Error('공식 채널 ID를 확인하세요.');return 'https://www.youtube.com/channel/'+channelId}
