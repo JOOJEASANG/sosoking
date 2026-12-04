@@ -23,9 +23,25 @@ export async function assertChannelPublicationAllowed(before,after,readConsent){
  if(records.some(record=>record?.state==='withdrawn'))throw Error('소개 동의를 철회한 채널의 영상은 다시 공개할 수 없습니다.');
 }
 const el=(tag,content)=>{const e=document.createElement(tag);if(content!==undefined)e.textContent=content;return e};
-export function mountChannelConsent(root,{record=null,preview=false,channelName='',save,withdraw}={}){
+// Site-facing version of the existing operator invitation. No outreach, API or extra reads.
+export function mountCreatorNotice(section){
+ const article=el('article');article.className='creator-consent-notice';article.id='creatorConsentNotice';article.append(el('h3','소소킹 운영자 안내문'));
+ const greeting=el('p','제작자님 안녕하세요! '),brand=el('a','소소킹AI플레이');brand.href='/';greeting.append(brand,document.createTextNode(' (AI 영화·드라마·애니메이션 전문 큐레이션, 1인 운영) 사이트 운영자입니다.'));article.append(greeting);
+ for(const text of [
+ '제작자님의 작품을 인상 깊게 감상하여 소소킹에서 좋은 작품을 더 많은 시청자에게 소개하고 있습니다.',
+ '본인 작품의 소개를 원하지 않으시면 언제든지 거부하거나 기존 동의를 철회하실 수 있습니다. 제작자님의 요청에 따라 공개 중단 등 필요한 조치를 하겠습니다.',
+ '소소킹은 스토리와 독창성, 작품 완성도를 기준으로 AI 작품을 선별하며 유튜브 공식 플레이어와 원본 링크를 통해 소개합니다. 조회수는 유튜브 집계 기준에 따라 반영되며, 유튜브 계정 연결 후 정상 등록된 좋아요와 댓글은 원본 영상에 반영됩니다.',
+ '원본 영상의 모든 권리는 제작자님 등 기존 권리자에게 있으며, 영상 복제나 재업로드는 하지 않습니다.',
+ '홈페이지와 무료 제작자 공간을 둘러보시고 소개 여부를 자유롭게 결정해 주세요. 현재 및 향후 공개 작품의 소개에 동의하거나 거부하실 수 있습니다. 미응답은 동의로 간주하지 않으며 언제든지 철회할 수 있습니다.',
+ '아직 미흡한 부분이 많지만 제작자분들에게 도움이 되는 공간이 되도록 최선을 다하겠습니다. 감사합니다.',
+ '소소킹 운영자 드림'
+ ])article.append(el('p',text));
+ section.append(article);return article;
+}
+export function mountChannelConsent(root,{record=null,preview=false,channelName='',channelId='',save,withdraw}={}){
  const section=el('section');section.className='channel-consent';section.id='channelConsent';
- const h=el('h2','작품 소개 및 시청 제공 동의');section.append(h,el('p',channelName+' · '+(preview?'예시 화면':consentStatus(record))));const rights=el('a','로그인 없이 공개 해제 요청 (채널 또는 개별 영상)');rights.href='/rights/';rights.className='consent-rights-link';section.append(el('p','소개를 원하지 않으면 언제든지 거부하거나 기존 동의를 철회할 수 있습니다.'),rights);
+ const h=el('h2','작품 소개 및 시청 제공 동의');section.append(h,el('p',channelName+' · '+(preview?'예시 화면':consentStatus(record))));const rights=el('a','로그인 없이 공개 해제 요청 (채널 또는 개별 영상)');rights.href='/rights/'+(/^UC[A-Za-z0-9_-]{22}$/.test(channelId)?'?channel='+encodeURIComponent(channelId):'');rights.className='consent-rights-link';section.append(el('p','소개를 원하지 않으면 언제든지 거부하거나 기존 동의를 철회할 수 있습니다.'),rights);
+ mountCreatorNotice(section);
  const list=el('ul');for(const term of consentTerms)list.append(el('li',term));section.append(list);
  const msg=el('p');msg.setAttribute('role','status');
  if(record?.state==='agreed'&&!preview){

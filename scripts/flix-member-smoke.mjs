@@ -10,6 +10,20 @@ try{
  await page.waitForFunction(()=>document.querySelector('#memberStatus').textContent.includes('준비하지 못했습니다'));
  assert.ok(await page.locator('#memberGoogle').isDisabled());await page.locator('#memberClose').click();
  assert.ok(await page.locator('#hero').isVisible());
+ // Creator directory search and one-row detail actions use the existing catalog.
+ await page.locator('#quickTools [data-tab="creator"]').click();
+ await page.locator('.creator-directory-row').first().waitFor();
+ const name=await page.locator('.creator-directory-name strong').first().textContent();
+ const search=page.getByRole('searchbox',{name:'제작자명 또는 작품명 검색'});
+ await search.fill('no-matching-creator-xyz');assert.equal(await page.locator('.creator-directory-row:visible').count(),0);
+ await search.fill(name);assert.ok(await page.locator('.creator-directory-row:visible').count()>0);
+ const rights=page.locator('.creator-directory-row:visible a[href*="tab=consent"]').first();assert.ok(await rights.isVisible());assert.match(await rights.getAttribute('href'),/^\/creator-studio\/approval\/\?tab=consent/);
+ await page.locator('.creator-directory-row:visible .creator-directory-name').first().click();
+ await page.locator('.creator-icon-actions').waitFor();
+ for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:844});const rects=await page.locator('.creator-icon-actions').evaluate(el=>[...el.children].map(b=>{const r=b.getBoundingClientRect();return {top:r.top,right:r.right,left:r.left,height:r.height}}));assert.ok(rects.length>=4&&rects.every((r,i)=>Math.abs(r.top-rects[0].top)<=1&&r.height>=44&&r.right<=width+1&&(!i||r.left>=rects[i-1].right-1)),JSON.stringify(rects));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))}
+ await page.getByRole('searchbox',{name:'이 제작자의 작품 검색'}).fill('no-matching-work-xyz');assert.equal(await page.locator('.creator-work-results .work').count(),0);
+ await page.getByRole('searchbox',{name:'이 제작자의 작품 검색'}).fill('');assert.ok(await page.locator('.creator-work-results .work').count()>0);
+ await page.setViewportSize({width:390,height:844});await page.goto(base);await page.locator('#hero').waitFor({state:'visible'});
  // Mock only Firebase authentication; never create a real account.
  await page.route('**/member-auth.js',r=>r.fulfill({contentType:'text/javascript',body:`export async function connectMember(onChange){window.mockMemberChange=onChange;onChange(null);return {async signIn(){if(window.blockMember){const e=new Error();e.code='auth/popup-blocked';throw e}if(window.adminMember){onChange({name:'관리자',admin:true});return {admin:true}}onChange({name:'테스트 Google 프로필',photo:'https://lh3.googleusercontent.com/test-photo'});return {admin:false}},async signOut(){onChange(null)},async saveLibrary(){},async loadLibrary(){return null},async deleteLibrary(){},async readWork(id){const items=await(await fetch('/catalog.json')).json();return items.find(w=>w.id===id)},async editWork(id,baseline,changes){window.testQuickEdit=changes;const items=await(await fetch('/catalog.json')).json();return items.map(w=>w.id===id?{...w,displayTitle:changes.displayTitle,episodes:w.episodes.map((e,i)=>({...e,displayTitle:changes.episodes[i].displayTitle}))}:w)}}}`}));
  await page.route('https://lh3.googleusercontent.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#78aaee"/></svg>'}));
@@ -41,6 +55,16 @@ try{
  await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({contentType:'application/javascript',body:'window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class{constructor(id,o){this.o=o;setTimeout(()=>o.events.onReady(),0)}getCurrentTime(){return 0}getDuration(){return 1000}getPlayerState(){return 2}destroy(){}}};window.onYouTubeIframeAPIReady();'}));
  await page.getByRole('button',{name:/서초동 24시 바로 시청/}).click();
  assert.ok(await page.locator('#quickEditWork').isHidden(),'normal members cannot edit');
+ // Exercise the exact rating card layout independent of live Firestore ratings.
+ await page.evaluate(()=>{document.querySelector('#workRating').hidden=false;document.querySelector('#ratingForm').hidden=false;document.querySelector('#ratingValue').textContent='5.0 / 5 · 1명';document.querySelector('#ratingStatus').textContent='평점을 저장했습니다.'});
+ for(const width of [320,360,390,768,1280]){
+  await page.setViewportSize({width,height:844});
+  const layout=await page.locator('#workRating').evaluate(card=>{const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height}};return {card:rect('workRating'),load:rect('ratingLoad'),score:rect('ratingScore'),submit:rect('ratingSubmit'),remove:rect('ratingRemove'),overflow:card.scrollWidth>card.clientWidth+1}});
+  assert.ok(!layout.overflow&&layout.score.right<=layout.submit.left+1&&layout.submit.right<=layout.remove.left+1&&layout.remove.right<=layout.card.right&&Math.abs(layout.score.top-layout.submit.top)<=2&&Math.abs(layout.submit.top-layout.remove.top)<=2,JSON.stringify(layout));
+  assert.ok([layout.load,layout.score,layout.submit,layout.remove].every(r=>r.height>=44),JSON.stringify(layout));
+ }
+ await page.setViewportSize({width:1280,height:800});
+
  await page.evaluate(()=>window.mockMemberChange({name:'관리자',admin:true}));
  await page.locator('#quickEditWork').click();
  await page.waitForFunction(()=>!document.querySelector('#quickEditorSave').disabled);
