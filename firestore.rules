@@ -444,9 +444,10 @@ service cloud.firestore {
    allow get: if flixAdmin() || ownsConsentChannel();
    allow list: if flixAdmin() && request.query.limit <= 30;
    allow create: if ownsConsentChannel() && consentFields()
-    && request.resource.data.state == 'agreed' && request.resource.data.agreedAt == request.time;
+    && ((request.resource.data.state == 'agreed' && request.resource.data.agreedAt == request.time)
+     || (request.resource.data.state == 'withdrawn' && request.resource.data.agreedAt == null));
    allow update: if ownsConsentChannel() && consentFields() && resource.data.uid == request.auth.uid
-    && ((resource.data.state == 'withdrawn' && request.resource.data.state == 'agreed'
+    && ((resource.data.state == 'withdrawn' && resource.data.processedAt != null && request.resource.data.state == 'agreed'
       && request.resource.data.agreedAt == request.time)
      || (resource.data.state == 'agreed' && request.resource.data.state == 'withdrawn'
       && request.resource.data.agreedAt == resource.data.agreedAt));
