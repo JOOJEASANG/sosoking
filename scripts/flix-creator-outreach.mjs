@@ -33,6 +33,7 @@ function previousOutreachDraft(name,work='',channelId=''){
 }
 
 const workLabel=w=>w?'제작자님의 작품 「'+w+'」':'제작자님의 작품';
+const greeting=n=>n+'님 안녕하세요! 소소킹AI플레이(AI 영화·드라마·애니메이션 전문 큐레이션, 1인 운영) 사이트 운영자입니다.';
 function introduction(w,published){
  return workLabel(w)+'을 인상 깊게 감상하여 '+(published?'현재 소소킹에서 소개하고 있습니다.':'소소킹에서 소개하고자 안내드립니다.');
 }
@@ -40,7 +41,7 @@ export function outreachDraft(name,work='',channelId='',{published=true}={}){
  const n=String(name||'제작자').trim().slice(0,120).replace(/[\r\n]+/g,' '),w=String(work||'').trim().slice(0,200).replace(/[\r\n]+/g,' ');
  return {subject:'[소소킹] '+n+'님께 작품 소개 및 참여 안내',body:[
  'https://sosoking.co.kr/',
- n+'님, 안녕하세요.',
+ greeting(n),
  introduction(w,published),
  '작품 소개를 원하지 않으시면 언제든 거절하실 수 있습니다. 이 안내에 회신하시거나 아래 주소로 공개 해제를 요청해 주세요. 제작자님의 요청을 확인하는 즉시 공개 중단 등 필요한 조치를 하겠습니다.',
  '공개 해제 요청: https://sosoking.co.kr/rights/',
@@ -59,13 +60,26 @@ export function outreachDraft(name,work='',channelId='',{published=true}={}){
 }
 export function outreachComment(name,work='',channelId='',{published=true}={}){
  const n=String(name||'제작자').trim().slice(0,120).replace(/[\r\n]+/g,' '),w=String(work||'').trim().slice(0,200).replace(/[\r\n]+/g,' ');
- return ['https://sosoking.co.kr/',n+'님, 안녕하세요. '+introduction(w,published),
+ return ['https://sosoking.co.kr/',greeting(n),introduction(w,published),
  '작품 소개를 원하지 않으시면 언제든 거절하실 수 있습니다. 요청을 확인하는 즉시 공개 중단 조치를 하겠습니다.',
  '공개 해제 요청: https://sosoking.co.kr/rights/',
  '소소킹은 좋은 AI 작품을 선별하여 더 많은 시청자에게 소개하는 큐레이션 사이트입니다. 유튜브 공식 플레이어와 원본 링크로 연결하며 조회수는 유튜브 집계 기준에 따라 원본 영상에 반영됩니다. 유튜브 계정 연결 후 정상 등록된 좋아요와 댓글도 제작자님의 원본 영상에 반영됩니다. 원본 영상의 모든 권리는 제작자님 등 기존 권리자에게 있습니다.',
  '사이트를 둘러보신 후 소개 여부를 자유롭게 결정해 주세요. 현재 및 향후 공개 작품 소개에 동의하시면 답글로 알려주세요. 홍보 댓글 1회 게시 동의는 별도 선택이며, 별도 회원가입 없이 회신하실 수 있습니다. 미회신은 동의가 아니며 언제든 철회 가능합니다.',
  '제작자 공간 둘러보기: '+creatorPreviewUrl(channelId),
  '제작자분들에게 도움이 되도록 최선을 다하겠습니다. 감사합니다.'].join('\n\n');
+}
+// Rich-text email copy uses a fixed trusted homepage URL and escapes all editable text.
+export function outreachEmailHtml(body){
+ const escape=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+ let linked=false;
+ const lines=String(body||'').split(/\r?\n/).map(line=>{
+  if(!linked&&line.includes('소소킹AI플레이')){
+   linked=true;const at=line.indexOf('소소킹AI플레이');
+   return escape(line.slice(0,at))+'<a href="https://sosoking.co.kr/" style="font-weight:bold;color:#1655ad;text-decoration:underline;">소소킹AI플레이</a>'+escape(line.slice(at+'소소킹AI플레이'.length));
+  }
+  return escape(line);
+ });
+ return '<div style="font:15px/1.65 sans-serif">'+lines.join('<br>')+'</div>';
 }
 export function officialChannelLink(channelId,url){if(!/^UC[A-Za-z0-9_-]{22}$/.test(channelId||''))throw Error('공식 채널 ID를 확인하세요.');return 'https://www.youtube.com/channel/'+channelId}
 export function mailDraft(email,subject,body){const to=String(email||'').trim();if(to&&!/^[^\s@,;<>?&#%]+@[^\s@,;<>?&#%]+\.[^\s@,;<>?&#%]+$/.test(to))throw Error('이메일 주소를 확인하세요.');if(/[\r\n]/.test(subject))throw Error('제목은 한 줄로 작성하세요.');return 'mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body)}
