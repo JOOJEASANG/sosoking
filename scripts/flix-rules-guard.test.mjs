@@ -34,3 +34,5 @@ test('admin alert upgrade adds only exact admin-only paths from archived baselin
 test('manual consent migration accepts exact previous rules only',()=>{const old=fs.readFileSync('docs/archive/firestore-before-manual-consent-20261203.rules','utf8');assert.equal(checkRules(p,old),'apply');assert.throws(()=>checkRules(p,old+'\n// unrelated'),/differ/);assert.throws(()=>checkRules(p.replace("'agreedPromo'","'anything'"),old),/differ/)});
 
 test('automatic refusal rules only upgrade the exact archived baseline',()=>{const old=fs.readFileSync('docs/archive/firestore-before-auto-withdrawal-20261204.rules','utf8');assert.equal(checkRules(p,old),'apply');assert.throws(()=>checkRules(p,old+'\n// unrelated'),/differ/);assert.throws(()=>checkRules(p.replace('resource.data.processedAt != null','true'),old),/differ/)});
+
+test('channel rights migration preserves unrelated deployed rules',()=>{const old=fs.readFileSync('docs/archive/firestore-before-channel-rights-20261204.rules','utf8');assert.equal(checkRules(p,old),'apply');assert.throws(()=>checkRules(p,old+'\n// unrelated'),/differ/)});
