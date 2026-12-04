@@ -372,3 +372,5 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
  #quickTools>button:not([hidden]):not(#installApp){flex-direction:column;gap:4px}
  #quickTools .quick-icon{width:22px;height:22px}
 }
+
+#memberDialog .member-creator-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#memberDialog .member-creator-actions a{flex-direction:column;gap:5px;min-height:62px;padding:7px 3px;font-size:11px;background:#30232e;border-color:#89505e;white-space:normal}#memberDialog .member-creator-actions a .nav-action-icon{width:21px;height:21px}#memberDialog .member-creator-actions a span{line-height:1.25}
