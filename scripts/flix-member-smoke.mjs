@@ -10,6 +10,20 @@ try{
  await page.waitForFunction(()=>document.querySelector('#memberStatus').textContent.includes('준비하지 못했습니다'));
  assert.ok(await page.locator('#memberGoogle').isDisabled());await page.locator('#memberClose').click();
  assert.ok(await page.locator('#hero').isVisible());
+ // Creator directory search and one-row detail actions use the existing catalog.
+ await page.locator('#quickTools [data-tab="creator"]').click();
+ await page.locator('.creator-directory-row').first().waitFor();
+ const name=await page.locator('.creator-directory-name strong').first().textContent();
+ const search=page.getByRole('searchbox',{name:'제작자명 또는 작품명 검색'});
+ await search.fill('no-matching-creator-xyz');assert.equal(await page.locator('.creator-directory-row:visible').count(),0);
+ await search.fill(name);assert.ok(await page.locator('.creator-directory-row:visible').count()>0);
+ const rights=page.locator('.creator-directory-row:visible a[href*="tab=consent"]').first();assert.ok(await rights.isVisible());assert.match(await rights.getAttribute('href'),/^\/creator-studio\/approval\/\?tab=consent/);
+ await page.locator('.creator-directory-row:visible .creator-directory-name').first().click();
+ await page.locator('.creator-icon-actions').waitFor();
+ for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:844});const rects=await page.locator('.creator-icon-actions').evaluate(el=>[...el.children].map(b=>{const r=b.getBoundingClientRect();return {top:r.top,right:r.right,left:r.left,height:r.height}}));assert.ok(rects.length>=4&&rects.every((r,i)=>Math.abs(r.top-rects[0].top)<=1&&r.height>=44&&r.right<=width+1&&(!i||r.left>=rects[i-1].right-1)),JSON.stringify(rects));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))}
+ await page.getByRole('searchbox',{name:'이 제작자의 작품 검색'}).fill('no-matching-work-xyz');assert.equal(await page.locator('.creator-work-results .work').count(),0);
+ await page.getByRole('searchbox',{name:'이 제작자의 작품 검색'}).fill('');assert.ok(await page.locator('.creator-work-results .work').count()>0);
+ await page.setViewportSize({width:390,height:844});await page.goto(base);await page.locator('#hero').waitFor({state:'visible'});
  // Mock only Firebase authentication; never create a real account.
  await page.route('**/member-auth.js',r=>r.fulfill({contentType:'text/javascript',body:`export async function connectMember(onChange){window.mockMemberChange=onChange;onChange(null);return {async signIn(){if(window.blockMember){const e=new Error();e.code='auth/popup-blocked';throw e}if(window.adminMember){onChange({name:'관리자',admin:true});return {admin:true}}onChange({name:'테스트 Google 프로필',photo:'https://lh3.googleusercontent.com/test-photo'});return {admin:false}},async signOut(){onChange(null)},async saveLibrary(){},async loadLibrary(){return null},async deleteLibrary(){},async readWork(id){const items=await(await fetch('/catalog.json')).json();return items.find(w=>w.id===id)},async editWork(id,baseline,changes){window.testQuickEdit=changes;const items=await(await fetch('/catalog.json')).json();return items.map(w=>w.id===id?{...w,displayTitle:changes.displayTitle,episodes:w.episodes.map((e,i)=>({...e,displayTitle:changes.episodes[i].displayTitle}))}:w)}}}`}));
  await page.route('https://lh3.googleusercontent.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#78aaee"/></svg>'}));
