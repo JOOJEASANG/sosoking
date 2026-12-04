@@ -32,3 +32,12 @@ export function assertNoNewExcludedPublication(before,after,settings={}){
  const prior=visible(before),next=visible(after),blocked=new Set(cleanCuration(settings).excluded);
  if([...next].some(id=>blocked.has(id)&&!prior.has(id)))throw Error('등록 제외된 원본이 포함되어 있습니다. 권리 확인 후 제외 설정을 먼저 해제하세요.');
 }
+
+// A channel request is reviewed by an administrator; anonymous intake itself cannot hide works.
+export function suspendRightsChannel(items,channelId,settings={}){
+ if(typeof channelId!=='string'||!/^UC[A-Za-z0-9_-]{22}$/.test(channelId))throw Error('채널 ID 오류');
+ const matched=items.filter(w=>w.sourceChannelId===channelId);
+ if(!matched.length)throw Error('등록 작품에서 요청 채널을 찾을 수 없습니다.');
+ const affected=matched.map(w=>w.id),ids=[...new Set(matched.flatMap(originalIds))];
+ return {items:items.map(w=>w.sourceChannelId===channelId?{...w,hidden:true}:w),affected,settings:excludeOriginals(settings,ids)};
+}
