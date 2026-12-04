@@ -98,3 +98,5 @@
 .site-footer .footer-fold .footer-links a:hover,.seo-footer .footer-fold .footer-links a:hover{color:#fff;text-decoration:underline}
 .site-footer .footer-fold .footer-settings-panel p{margin:4px 0 8px}
 @media(max-width:760px){.site-footer{margin-top:16px;padding-block:12px 14px}.site-footer .footer-top,.site-footer .footer-bottom{gap:6px}.site-footer .footer-copy,.site-footer .footer-fold,.seo-footer .footer-fold{flex:0 1 auto;width:100%}.site-footer .footer-brand img{width:125px}.site-footer .footer-copy p{font-size:11px}.site-footer .footer-fold .footer-links,.seo-footer .footer-fold .footer-links,.site-footer .footer-fold .seo-nav{gap:0 12px}}
+
+.seo-work-info{margin:20px 0;padding:16px;border:1px solid #ffffff16;border-radius:12px;background:#15171d;overflow-wrap:anywhere}.seo-work-info h2{font-size:18px;margin:0 0 10px}.seo-work-info h3{font-size:15px;margin:14px 0 6px}.seo-work-info p{line-height:1.65;margin:6px 0}.seo-info-tags{display:flex;flex-wrap:wrap;gap:6px;padding:0;list-style:none;margin:12px 0 0}.seo-info-tags li{font-size:12px;padding:5px 9px;border:1px solid #ffffff20;border-radius:20px;color:#d2d5dd}

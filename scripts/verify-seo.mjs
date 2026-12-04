@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {origin,creatorUrl} from './flix-seo.mjs';
+import {origin,creatorUrl,indexedEpisodes,episodeUrl} from './flix-seo.mjs';
 import {validateCatalog} from './flix-catalog-validation.mjs';
 
 // Inspect the actual release, including a live catalog snapshot when supplied
@@ -16,6 +16,7 @@ const urls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
 assert.equal(new Set(urls).size,urls.length,'Duplicate sitemap URL');
 for(const route of ['/','/works/','/creators/'])assert.ok(urls.includes(origin+route),route);
 for(const work of catalog)assert.equal(urls.includes(origin+'/works/'+work.id+'/'),!work.hidden,work.id);
+for(const work of catalog)for(const e of indexedEpisodes(work))assert.equal(urls.includes(origin+episodeUrl(work,e)),!work.hidden,'Episode sitemap: '+work.id+' '+e.number);
 const creators=new Set(works.map(work=>work.creator));
 for(const creator of new Set(catalog.map(work=>work.creator)))assert.equal(urls.includes(origin+creatorUrl(creator)),creators.has(creator),creator);
 for(const address of urls){
