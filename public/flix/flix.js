@@ -14,7 +14,7 @@ import {coverflowPositions} from './budget-coverflow.js?v=cinematic20261202';
 import {seasonGroupKey,seriesMembers,distinctSeries,seriesResume,nextSeriesSeason,expandSeriesFavorites,toggleSeriesFavorite} from './season-core.js?v=seasons20261203';
 const displayName=x=>x?.displayTitle?.trim()||x?.title||'';
 const workDescription=w=>w?.description||'';
-import {setVideo as setSocialVideo} from './youtube-social.js?v=studio13';
+import {setVideo as setSocialVideo} from './youtube-social.js?v=oauth20261204';
 const $=id=>document.getElementById(id);
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('sosoking.flix.'+key))??fallback}catch{return fallback}};
 const write=(key,value)=>{try{localStorage.setItem('sosoking.flix.'+key,JSON.stringify(value))}catch{$('notice').textContent='이 브라우저에서는 시청 기록을 저장할 수 없습니다.'}};

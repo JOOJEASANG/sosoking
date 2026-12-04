@@ -328,3 +328,23 @@ body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#player
 
 /* Explicit series navigation retains season-specific playback and records. */
 #seasonPanel{padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--public-stroke,#363943);min-width:0}#seasonPanel h3{margin:0 0 8px;font-size:15px;overflow-wrap:anywhere}#seasonButtons{display:flex;flex-wrap:wrap;gap:6px}#seasonButtons button{min-height:44px;padding:8px 12px;font-size:13px;white-space:normal;max-width:100%}#seasonButtons button[aria-pressed=true]{background:#482632;border-color:#c66b80;color:#ffd1d9}
+
+/* Compact, accessible work ratings; independent of YouTube likes. */
+#workRating{padding:14px 12px;background:#14161d;border-radius:12px}
+#workRating .rating-summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#workRating .rating-summary-main{min-width:0;flex:1}
+#workRating h3{font-size:15px;line-height:1.4;margin:0 0 5px}
+#workRating .rating-average{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#workRating .rating-star{color:#efbd61;font-size:17px;line-height:1}
+#workRating #ratingValue{font-size:14px;color:var(--ink);margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#workRating button{margin:0;min-height:44px;font-size:13px;padding:8px 11px;white-space:nowrap}
+#workRating #ratingLoad{background:transparent;flex:none}
+#ratingForm:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid #ffffff17}
+#ratingForm label{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;min-width:0;margin:0}
+#ratingForm select{min-height:44px;min-width:0;padding:6px;font-size:14px;flex:1;max-width:100px}
+#workRating #ratingSubmit{background:#a8243c;color:white;border-color:#de4960}
+#workRating #ratingRemove{background:transparent;color:var(--muted)}
+#workRating #ratingStatus{font-size:12px;margin:8px 0 0;line-height:1.5}
+#workRating #ratingStatus:empty{margin:0}
+@media(max-width:360px){#workRating{padding:11px 9px}#ratingForm:not([hidden]){gap:5px}#workRating button{padding-inline:8px}#ratingForm label{gap:4px;font-size:12px}}
+@media(max-width:300px){#ratingForm:not([hidden]){grid-template-columns:1fr 1fr}#ratingForm label{grid-column:1/-1}}
