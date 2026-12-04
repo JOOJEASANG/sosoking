@@ -4,7 +4,7 @@ export const consentTerms=[
  '작품 등록, 회차 추가 및 영상 관리는 소소킹 운영자가 담당합니다. 제작자가 직접 관리할 의무는 없습니다.',
  '원본 영상의 권리는 기존 권리자에게 있으며, 권리 양도나 영상 재업로드를 하지 않습니다.',
  '제작자 공간은 무료이며 이용은 자유입니다.',
- '언제든지 동의를 철회하거나 작품별 공개 중단을 요청할 수 있습니다. 철회 시 운영자가 공개 중단을 반영합니다.'
+ '언제든지 동의를 철회하거나 작품별 공개 중단을 요청할 수 있습니다. 거부 또는 철회 시 서버가 공개 중단을 자동 처리합니다.'
 ];
 export const consentStatement='위 운영 내용을 확인하였으며, 본인 채널의 현재 및 향후 공개 작품을 소소킹에서 소개하고 시청할 수 있도록 제공하는 것에 동의합니다.';
 export function consentStatus(record){return record?.state==='agreed'?'동의 완료':record?.state==='withdrawn'?(record.processedAt?'동의 철회 · 공개 중단 처리 완료':'동의 철회 · 공개 중단 처리 대기'):'동의 대기'}
@@ -36,7 +36,7 @@ export function mountChannelConsent(root,{record=null,preview=false,channelName=
   const b=el('button','동의하기');b.type='button';b.disabled=true;b.dataset.tone='primary';check.onchange=()=>{b.disabled=preview||!check.checked};
   b.onclick=async()=>{if(preview||b.disabled||!check.checked)return;b.disabled=true;check.disabled=true;try{await save()}catch(e){msg.textContent=e.message||'동의 저장 실패';check.disabled=false;b.disabled=!check.checked}};section.append(label,b);
   if(preview)section.append(el('p','미리보기입니다. 실제 동의는 Google 로그인 및 채널 인증 후 가능합니다.'));
-  if(record?.state==='withdrawn')section.append(el('p','다시 동의해도 이전에 중단한 작품은 자동 공개되지 않습니다. 운영자가 확인 후 반영합니다.'));
+  if(record?.state==='withdrawn'){section.append(el('p','다시 동의해도 이전에 중단한 작품은 자동 공개되지 않습니다. 운영자가 확인 후 반영합니다.'));if(!record.processedAt){check.disabled=true;section.append(el('p','공개 중단 자동 처리 후 다시 동의할 수 있습니다.'));}}else if(!preview){const refuse=el('button','작품 소개 및 시청 제공 거부');refuse.type='button';refuse.onclick=async()=>{if(refuse.disabled||!confirm('채널 전체 작품의 소개를 거부하고 공개 중단을 요청할까요?'))return;refuse.disabled=true;try{await withdraw()}catch(e){msg.textContent=e.message||'공개 중단 요청 실패';refuse.disabled=false}};section.append(refuse);}
  }
  section.append(msg);root.append(section);return section;
 }
