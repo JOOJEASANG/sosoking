@@ -348,3 +348,27 @@ body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#player
 .creator-directory-row .creator-icon-action{flex:0 0 72px;min-height:54px}
 .creator-work-results .section{margin-top:14px}
 @media(max-width:360px){.creator-icon-actions{gap:3px}.creator-icon-action{font-size:10px}.creator-icon-action svg{width:19px;height:19px}.creator-directory-panel{padding:10px}}
+
+/* Consistent navigation glyphs. Critical consent, delete and save controls retain text. */
+.nav-action-icon{width:20px;height:20px;flex:none;display:block}
+html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;font-size:13px;line-height:1.3}
+#watch .actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:stretch}
+#watch .actions button[data-nav-action]{min-width:0;width:100%;padding:7px 8px;margin:0}
+#watch .actions label{grid-column:1/-1;margin-top:3px}
+#watch .actions #save[aria-pressed=true] .nav-action-icon{fill:currentColor;color:#ff8599}
+#watch .watch-heading{flex-direction:row;align-items:center;gap:12px}
+#watch .watch-heading>div{min-width:0;flex:1}
+#watch .watch-heading #back{flex:none;padding:8px 12px}
+#quickTools .quick-icon{display:block;width:20px;height:20px}
+#quickTools>button:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#quickTools #installApp:not([hidden]){display:inline-flex}
+@media(min-width:761px){#quickTools .quick-label{display:inline}#quickTools .quick-short{display:none}#watch .actions{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){
+ #watch .actions button[data-nav-action]{flex-direction:column;gap:4px;padding:6px 2px;min-height:54px;font-size:11px;white-space:normal}
+ #watch .actions .nav-action-icon{width:22px;height:22px}
+ #watch .watch-heading #back{width:44px;min-width:44px;padding:6px}
+ #watch .watch-heading #back .nav-action-label,#clearSearch .nav-action-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+ #clearSearch:not([hidden]){min-width:44px;padding:8px}
+ #quickTools>button:not([hidden]):not(#installApp){flex-direction:column;gap:4px}
+ #quickTools .quick-icon{width:22px;height:22px}
+}
