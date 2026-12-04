@@ -397,3 +397,5 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
 #workRating #ratingStatus:empty{margin:0}
 @media(max-width:360px){#workRating{padding:11px 9px}#ratingForm:not([hidden]){gap:5px}#workRating button{padding-inline:8px}#ratingForm label{gap:4px;font-size:12px}}
 @media(max-width:300px){#ratingForm:not([hidden]){grid-template-columns:1fr 1fr}#ratingForm label{grid-column:1/-1}}
+
+.brand-intro{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:0 0 12px;padding:4px 2px}.brand-intro[hidden]{display:none}.brand-intro p{margin:0}.brand-slogan{font-size:clamp(17px,2vw,22px);font-weight:780;letter-spacing:-.6px;line-height:1.35;color:var(--ink)}.brand-subtitle{font-size:12px;line-height:1.45;color:var(--muted)}@media(max-width:600px){.brand-intro{gap:2px 8px;margin-bottom:8px}.brand-slogan{font-size:17px}.brand-subtitle{font-size:11px}}
