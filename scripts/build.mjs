@@ -61,7 +61,7 @@ await bundle({entryPoints:['scripts/flix-push-client.mjs'],outfile:path.join(des
 
 await bundle({entryPoints:['scripts/flix-creator-studio.mjs'],outfile:path.join(dest,'creator-studio','app.js'),bundle:true,format:'esm',platform:'browser',minify:true});
 
-await bundle({entryPoints:['scripts/flix-planner-admin.mjs'],outfile:path.join(dest,'creator-studio','planner','app.js'),bundle:true,format:'esm',platform:'browser',minify:true});
+await bundle({entryPoints:['scripts/flix-planner-admin.mjs'],outfile:path.join(dest,'creator-studio','planner','app.js'),bundle:true,format:'esm',platform:'browser',external:['/intake-client.js'],minify:true});
 await bundle({entryPoints:['scripts/flix-creator-approval.mjs'],outfile:path.join(dest,'creator-studio','approval','app.js'),bundle:true,format:'esm',platform:'browser',minify:true});
 const creatorAdmin=path.join(dest,'admin','creators');fs.mkdirSync(creatorAdmin,{recursive:true});fs.writeFileSync(path.join(creatorAdmin,'index.html'),fs.readFileSync(path.join(dest,'creator-studio','approval','index.html'),'utf8').replace('data-workspace="creator"','data-workspace="admin"').replace('<title>제작자 공간 | 소소킹</title>','<title>제작자 관리 | 소소킹 관리자</title>').replace('제작자 공간</h1>','제작자 관리</h1>'));
 
