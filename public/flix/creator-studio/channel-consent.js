@@ -38,9 +38,9 @@ export function mountCreatorNotice(section){
  ])article.append(el('p',text));
  section.append(article);return article;
 }
-export function mountChannelConsent(root,{record=null,preview=false,channelName='',save,withdraw}={}){
+export function mountChannelConsent(root,{record=null,preview=false,channelName='',channelId='',save,withdraw}={}){
  const section=el('section');section.className='channel-consent';section.id='channelConsent';
- const h=el('h2','작품 소개 및 시청 제공 동의');section.append(h,el('p',channelName+' · '+(preview?'예시 화면':consentStatus(record))));const rights=el('a','로그인 없이 공개 해제 요청 (채널 또는 개별 영상)');rights.href='/rights/';rights.className='consent-rights-link';section.append(el('p','소개를 원하지 않으면 언제든지 거부하거나 기존 동의를 철회할 수 있습니다.'),rights);
+ const h=el('h2','작품 소개 및 시청 제공 동의');section.append(h,el('p',channelName+' · '+(preview?'예시 화면':consentStatus(record))));const rights=el('a','로그인 없이 공개 해제 요청 (채널 또는 개별 영상)');rights.href='/rights/'+(/^UC[A-Za-z0-9_-]{22}$/.test(channelId)&&!preview?'?channel='+encodeURIComponent(channelId):'');rights.className='consent-rights-link';section.append(el('p','소개를 원하지 않으면 언제든지 거부하거나 기존 동의를 철회할 수 있습니다.'),rights);
  mountCreatorNotice(section);
  const list=el('ul');for(const term of consentTerms)list.append(el('li',term));section.append(list);
  const msg=el('p');msg.setAttribute('role','status');
