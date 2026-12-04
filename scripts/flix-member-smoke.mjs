@@ -55,6 +55,16 @@ try{
  await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({contentType:'application/javascript',body:'window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class{constructor(id,o){this.o=o;setTimeout(()=>o.events.onReady(),0)}getCurrentTime(){return 0}getDuration(){return 1000}getPlayerState(){return 2}destroy(){}}};window.onYouTubeIframeAPIReady();'}));
  await page.getByRole('button',{name:/서초동 24시 바로 시청/}).click();
  assert.ok(await page.locator('#quickEditWork').isHidden(),'normal members cannot edit');
+ // Exercise the exact rating card layout independent of live Firestore ratings.
+ await page.evaluate(()=>{document.querySelector('#workRating').hidden=false;document.querySelector('#ratingForm').hidden=false;document.querySelector('#ratingValue').textContent='5.0 / 5 · 1명';document.querySelector('#ratingStatus').textContent='평점을 저장했습니다.'});
+ for(const width of [320,360,390,768,1280]){
+  await page.setViewportSize({width,height:844});
+  const layout=await page.locator('#workRating').evaluate(card=>{const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height}};return {card:rect('workRating'),load:rect('ratingLoad'),score:rect('ratingScore'),submit:rect('ratingSubmit'),remove:rect('ratingRemove'),overflow:card.scrollWidth>card.clientWidth+1}});
+  assert.ok(!layout.overflow&&layout.score.right<=layout.submit.left+1&&layout.submit.right<=layout.remove.left+1&&layout.remove.right<=layout.card.right&&Math.abs(layout.score.top-layout.submit.top)<=2&&Math.abs(layout.submit.top-layout.remove.top)<=2,JSON.stringify(layout));
+  assert.ok([layout.load,layout.score,layout.submit,layout.remove].every(r=>r.height>=44),JSON.stringify(layout));
+ }
+ await page.setViewportSize({width:1280,height:800});
+
  await page.evaluate(()=>window.mockMemberChange({name:'관리자',admin:true}));
  await page.locator('#quickEditWork').click();
  await page.waitForFunction(()=>!document.querySelector('#quickEditorSave').disabled);
