@@ -106,15 +106,7 @@ service cloud.firestore {
     && request.resource.data.keys().hasAll(['uid','day','kind','status','createdAt'])
     && request.resource.data.uid == request.auth.uid && request.resource.data.day == flixDay()
     && request.resource.data.kind in ['suggestion','creator','report_missing','report_playback','report_metadata','report_wrong','report_rights']
-    && ((request.resource.data.keys().hasAll(['videoId']) && !request.resource.data.keys().hasAny(['channelId']) && request.resource.data.videoId is string && request.resource.data.videoId.matches('^[A-Za-z0-9_-]{11}
-    && request.resource.data.status == 'pending' && request.resource.data.createdAt == request.time;
-   allow update: if flixAdmin()
-    && resource.data.status == 'pending'
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt'])
-    && request.resource.data.status in ['reviewed','declined']
-    && request.resource.data.reviewedAt == request.time;
-  }
-))
+    && ((request.resource.data.keys().hasAll(['videoId']) && !request.resource.data.keys().hasAny(['channelId']) && request.resource.data.videoId is string && request.resource.data.videoId.matches('^[A-Za-z0-9_-]{11}$'))
      || (request.resource.data.kind == 'report_rights' && request.resource.data.keys().hasAll(['channelId']) && !request.resource.data.keys().hasAny(['videoId']) && studioChannel(request.resource.data.channelId)))
     && request.resource.data.status == 'pending' && request.resource.data.createdAt == request.time;
    allow update: if flixAdmin()
