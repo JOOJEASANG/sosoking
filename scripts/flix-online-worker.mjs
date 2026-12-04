@@ -1,3 +1,4 @@
+import {processConsentWithdrawals} from './flix-consent-withdrawal-worker.mjs';
 import {registeredLookupIds,readChannelApprovalRecords} from './flix-admin-lookup.mjs';
 import {readLookupRequest} from './flix-cost-reads.mjs';
 import {shouldReadScan,compactScan,scanFailed} from './flix-worker-state.mjs';
@@ -104,6 +105,7 @@ async function processRefresh(){
  // A discarded refresh did not scan anything; let the regular schedule run.
  return !expired;
 }
+try{const count=await processConsentWithdrawals(db,timestamp);if(count)console.log('Creator public suspension processed:',count)}catch(e){operationFailed=true;console.error('Creator suspension failed:',String(e.code||e.message||'unknown').slice(0,120))}
 await processLookup();if(!await processRefresh())await scan();
 if(process.env.FLIX_PUSH_ENABLED==='true'){try{const snap=await catalogRef.get(),d=snap.data();if(d)await dispatchPush(db,validateCatalog(JSON.parse(d.json)),d.revision)}catch(e){operationFailed=true;console.log('Push worker failed:',String(e.code||e.message||'unknown').slice(0,120))}}
 try{await dispatchAdminAlerts(db,authorizedOwner)}catch(e){console.log('Admin notification check failed:',String(e.code||'unknown').slice(0,100))}
