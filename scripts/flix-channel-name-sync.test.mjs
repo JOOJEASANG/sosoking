@@ -12,7 +12,7 @@ test('rename all works of the same immutable channel including hidden ones witho
 });
 test('reject ambiguous or unverified channel names and unrelated IDs',()=>{
  const items=[{id:'a',sourceChannelId:a,creator:'Old'}];
- for(const values of [[meta(a,'New',false)],[meta(b,'New')],[meta(a,'')],[meta(a,'One'),meta(a,'Two')],[meta(a,'x'.repeat(121)]]){
+ for(const values of [[meta(a,'New',false)],[meta(b,'New')],[meta(a,'')],[meta(a,'One'),meta(a,'Two')],[meta(a,'x'.repeat(121))]]){
   const r=channelRenamePlan(items,new Map(values.map((v,i)=>[i,v])));assert.equal(r.names.size,0);assert.strictEqual(r.items[0],items[0]);
  }
 });
