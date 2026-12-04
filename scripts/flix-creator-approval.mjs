@@ -94,6 +94,9 @@ async function navigateCreator(tab,href){
  creatorNavigationBusy=true;const v=++epoch;try{history.pushState(history.state,'',href);root.replaceChildren();root.hidden=false;if(preview)await renderPreview(tab,v);else{status('');await showCreatorTab(user,v,tab)}if(v===epoch)window.scrollTo(0,0)}catch(e){if(v===epoch)status('메뉴를 불러오지 못했습니다. 새로고침하세요.')}finally{creatorNavigationBusy=false}
 }
 root.addEventListener('input',e=>{const form=e.target.closest('form');if(form)form.dataset.dirty='true'});
+// Dashboard and work shortcuts use the same in-page navigation as the menu.
+root.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||admin||adminPreview||a.target==='_blank'||!$('creatorWorkspaceNav').children.length||$('creatorWorkspaceNav').hidden)return;const url=new URL(a.href,location.href);if(url.origin!==location.origin||url.pathname!==creatorHome||channelSelection(url.href)!==scope)return;const explicitPreview=url.searchParams.get('preview')==='creator',currentPreview=new URLSearchParams(location.search).get('preview')==='creator';if(explicitPreview!==currentPreview)return;e.preventDefault();void navigateCreator(normalizeCreatorTab(url.searchParams.get('tab')),url.href)});
+
 window.addEventListener('popstate',()=>{if(document.documentElement.dataset.workspace==='creator')location.reload()});
 async function showCreatorTab(user,version,tab){
  if(tab==='profile'||tab==='news')await editProfile(user,version,tab);else if(tab==='schedule')await schedule(user,version);else if(tab==='feedback')await creatorFeedback(user,version);else if(tab==='works'||tab==='consent')await consent(user,version,tab);else await creatorDashboard(user,version,tab);
