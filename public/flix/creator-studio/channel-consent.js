@@ -7,7 +7,7 @@ export const consentTerms=[
  '언제든지 동의를 철회하거나 작품별 공개 중단을 요청할 수 있습니다. 거부 또는 철회 시 서버가 공개 중단을 자동 처리합니다.'
 ];
 export const consentStatement='위 운영 내용을 확인하였으며, 본인 채널의 현재 및 향후 공개 작품을 소소킹에서 소개하고 시청할 수 있도록 제공하는 것에 동의합니다.';
-export function consentStatus(record){return record?.state==='agreed'?'동의 완료':record?.state==='withdrawn'?(record.processedAt?'동의 철회 · 공개 중단 처리 완료':'동의 철회 · 공개 중단 처리 대기'):'동의 대기'}
+export function consentStatus(record){return record?.state==='agreed'?'동의 완료':record?.state==='withdrawn'?(record.processedAt?'동의 철회 · 공개 중단 처리 완료':'동의 철회 · 공개 중단 처리 대기'):'미확인 · 동의하지 않은 상태'}
 export function channelSuspension(items,channel){return items.map(w=>w.sourceChannelId===channel&&!w.hidden?{...w,hidden:true}:w)}
 // Detect new visible originals and any restoration, including an alternate compilation.
 export function newVisibleChannels(before,after){
@@ -25,18 +25,18 @@ export async function assertChannelPublicationAllowed(before,after,readConsent){
 const el=(tag,content)=>{const e=document.createElement(tag);if(content!==undefined)e.textContent=content;return e};
 export function mountChannelConsent(root,{record=null,preview=false,channelName='',save,withdraw}={}){
  const section=el('section');section.className='channel-consent';section.id='channelConsent';
- const h=el('h2','작품 소개 및 시청 제공 동의');section.append(h,el('p',channelName+' · '+(preview?'예시 화면':consentStatus(record))));
+ const h=el('h2','작품 소개 및 시청 제공 동의');section.append(h,el('p',channelName+' · '+(preview?'예시 화면':consentStatus(record))));const rights=el('a','로그인 없이 공개 해제 요청 (채널 또는 개별 영상)');rights.href='/rights/';rights.className='consent-rights-link';section.append(el('p','소개를 원하지 않으면 언제든지 거부하거나 기존 동의를 철회할 수 있습니다.'),rights);
  const list=el('ul');for(const term of consentTerms)list.append(el('li',term));section.append(list);
  const msg=el('p');msg.setAttribute('role','status');
  if(record?.state==='agreed'&&!preview){
   if(record.agreedAt?.toDate)section.append(el('p','동의 일시: '+record.agreedAt.toDate().toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})));
-  const b=el('button','동의 철회 요청');b.type='button';b.onclick=async()=>{if(b.disabled||!confirm('채널 전체 소개 동의를 철회하고 공개 중단을 요청할까요?'))return;b.disabled=true;try{await withdraw()}catch(e){msg.textContent=e.message||'철회 요청 실패';b.disabled=false}};section.append(b);
+  const b=el('button','동의 철회 · 전체 공개 중단');b.type='button';b.className='consent-withdraw';b.onclick=async()=>{if(b.disabled||!confirm('채널 전체 소개 동의를 철회하고 공개 중단을 요청할까요?'))return;b.disabled=true;try{await withdraw()}catch(e){msg.textContent=e.message||'철회 요청 실패';b.disabled=false}};section.append(b);
  }else{
   const label=el('label');label.className='channel-consent-check';const check=el('input');check.type='checkbox';check.disabled=preview;label.append(check,el('span',consentStatement));
   const b=el('button','동의하기');b.type='button';b.disabled=true;b.dataset.tone='primary';check.onchange=()=>{b.disabled=preview||!check.checked};
   b.onclick=async()=>{if(preview||b.disabled||!check.checked)return;b.disabled=true;check.disabled=true;try{await save()}catch(e){msg.textContent=e.message||'동의 저장 실패';check.disabled=false;b.disabled=!check.checked}};section.append(label,b);
-  if(preview)section.append(el('p','미리보기입니다. 실제 동의는 Google 로그인 및 채널 인증 후 가능합니다.'));
-  if(record?.state==='withdrawn'){section.append(el('p','다시 동의해도 이전에 중단한 작품은 자동 공개되지 않습니다. 운영자가 확인 후 반영합니다.'));if(!record.processedAt){check.disabled=true;section.append(el('p','공개 중단 자동 처리 후 다시 동의할 수 있습니다.'));}}else if(!preview){const refuse=el('button','작품 소개 및 시청 제공 거부');refuse.type='button';refuse.onclick=async()=>{if(refuse.disabled||!confirm('채널 전체 작품의 소개를 거부하고 공개 중단을 요청할까요?'))return;refuse.disabled=true;try{await withdraw()}catch(e){msg.textContent=e.message||'공개 중단 요청 실패';refuse.disabled=false}};section.append(refuse);}
+  if(preview){const refuse=el('button','작품 소개 및 시청 제공 거부');refuse.type='button';refuse.className='consent-withdraw';refuse.disabled=true;section.append(refuse,el('p','미리보기입니다. 실제 동의·철회는 Google 로그인 및 채널 인증 후 가능합니다. 로그인 없이 공개 해제 요청도 접수할 수 있습니다.'));}
+  if(record?.state==='withdrawn'){section.append(el('p','다시 동의해도 이전에 중단한 작품은 자동 공개되지 않습니다. 운영자가 확인 후 반영합니다.'));if(!record.processedAt){check.disabled=true;section.append(el('p','공개 중단 자동 처리 후 다시 동의할 수 있습니다.'));}}else if(!preview){const refuse=el('button','작품 소개 및 시청 제공 거부');refuse.type='button';refuse.className='consent-withdraw';refuse.onclick=async()=>{if(refuse.disabled||!confirm('채널 전체 작품의 소개를 거부하고 공개 중단을 요청할까요?'))return;refuse.disabled=true;try{await withdraw()}catch(e){msg.textContent=e.message||'공개 중단 요청 실패';refuse.disabled=false}};section.append(refuse);}
  }
  section.append(msg);root.append(section);return section;
 }
