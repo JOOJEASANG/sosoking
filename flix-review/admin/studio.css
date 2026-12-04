@@ -418,11 +418,13 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
  #workspace .work-master{position:sticky;top:12px;min-width:0;background:#151820;border:1px solid var(--studio-border);border-radius:6px;padding:9px}
  #workspace .work-master .work-picker{grid-template-columns:minmax(0,1fr);gap:0}
  #workspace .work-master .work-picker>label:has(#works){display:none}
- #workspace #workMasterList{display:flex;flex-direction:column;gap:4px;max-height:min(53dvh,580px);overflow:auto;scrollbar-width:thin;margin-top:8px;padding:2px}
- #workspace #workMasterList .work-master-item{display:block;text-align:left;width:100%;min-width:0;padding:8px;border:1px solid #333946;background:#20242d;min-height:49px}
+ #workspace #workMasterList{display:flex;flex-direction:column;align-items:stretch;gap:6px;max-height:min(64dvh,700px);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-gutter:stable;margin-top:8px;padding:3px}
+ #workspace #workMasterList .work-master-item{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:4px;flex:0 0 auto;height:auto;max-height:none;text-align:left;width:100%;min-width:0;margin:0;padding:9px 10px;border:1px solid #333946;border-radius:6px;background:#20242d;min-height:54px;white-space:normal;line-height:1.4;overflow:visible}
  #workspace #workMasterList .work-master-item[aria-pressed=true]{background:#392633;border-color:#865064;color:#ffd2dc}
- #workspace #workMasterList strong,#workspace #workMasterList small{display:block;overflow-wrap:anywhere;font-size:12px}
- #workspace #workMasterList small{font-weight:400;color:var(--studio-muted);margin-top:3px;font-size:11px}
+ #workspace #workMasterList strong,#workspace #workMasterList small{display:block;min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.4;font-size:13px}
+ #workspace #workMasterList small{font-weight:400;color:var(--studio-muted);margin:0;font-size:12px;line-height:1.35}
+ #workspace #workMasterList .work-master-item:hover:not([aria-pressed=true]){background:#292f39;border-color:#525d70}
+ #workspace #workMasterList .work-master-item:focus-visible{outline:2px solid #f58294;outline-offset:-2px}
  #workspace .work-master .work-action-row{flex-wrap:wrap}
  #workspace .work-master #workUpdatesButton{flex:1 1 auto}
  #workspace .work-detail{border-left:1px solid var(--studio-border);padding-left:14px}
