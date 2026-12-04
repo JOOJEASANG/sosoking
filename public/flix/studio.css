@@ -328,3 +328,23 @@ body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#player
 
 /* Explicit series navigation retains season-specific playback and records. */
 #seasonPanel{padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--public-stroke,#363943);min-width:0}#seasonPanel h3{margin:0 0 8px;font-size:15px;overflow-wrap:anywhere}#seasonButtons{display:flex;flex-wrap:wrap;gap:6px}#seasonButtons button{min-height:44px;padding:8px 12px;font-size:13px;white-space:normal;max-width:100%}#seasonButtons button[aria-pressed=true]{background:#482632;border-color:#c66b80;color:#ffd1d9}
+
+/* Compact creator navigation, no network-backed search. */
+.creator-directory-panel h2{margin:0 0 6px;font-size:20px}
+.creator-directory-panel>p.meta{margin:4px 0 12px}
+.creator-icon-actions{display:flex;align-items:stretch;gap:5px;margin:12px 0}
+.creator-icon-actions .creator-icon-action{flex:1 1 0;min-width:0}
+.creator-icon-action{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:56px;padding:7px 3px!important;margin:0!important;border:1px solid #424650;border-radius:7px;background:#20242d;color:var(--ink);text-decoration:none;font-size:11px;line-height:1.25;text-align:center;box-sizing:border-box;white-space:normal}
+.creator-icon-action svg{width:22px;height:22px;flex:none}
+.creator-icon-action[aria-pressed=true],.creator-icon-action[href*="tab=consent"]{border-color:#a85b70;color:#ffb4c3;background:#30232e}
+.creator-icon-action:focus-visible{outline:2px solid #ff9db0;outline-offset:2px}
+.creator-search-row{display:flex;align-items:center;gap:8px;margin:12px 0}
+.creator-search-row input{min-width:0;flex:1;min-height:44px;border:1px solid #424650;border-radius:7px;background:#191b22;color:var(--ink);padding:9px 12px;font:inherit;font-size:16px}
+.creator-search-row p{flex:none;margin:0;font-size:12px}
+.creator-directory-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:8px}
+.creator-directory-row{display:flex;align-items:stretch;gap:6px;min-width:0;border:1px solid #343743;border-radius:9px;padding:5px;background:#1b1e26}
+.creator-directory-row[hidden]{display:none}
+.creator-directory-row .creator-directory-name{flex:1;min-width:0;border:0;background:transparent;padding:10px;text-align:left}
+.creator-directory-row .creator-icon-action{flex:0 0 72px;min-height:54px}
+.creator-work-results .section{margin-top:14px}
+@media(max-width:360px){.creator-icon-actions{gap:3px}.creator-icon-action{font-size:10px}.creator-icon-action svg{width:19px;height:19px}.creator-directory-panel{padding:10px}}
