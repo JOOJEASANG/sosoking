@@ -10,7 +10,7 @@ async function start(){
  if(started)return;
  started=true;
  try{
-  await import('/flix.js?v=seasons20261203');
+  await import('/flix.js?v=autoseo20261205');
  }catch{
   status.textContent='서비스를 시작하지 못했습니다. 새로고침 후 다시 시도하세요.';
   // Failed module imports can be retained for this document. A user-requested
