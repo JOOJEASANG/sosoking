@@ -184,6 +184,19 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  assert.ok(await page.locator('#workMasterList .work-master-item[aria-pressed=true]').isVisible());
  const masterGeometry=await page.locator('.work-master-detail').evaluate(e=>{const [a,b]=[...e.children].map(x=>x.getBoundingClientRect());return {left:a.right,right:b.left}});
  assert.ok(masterGeometry.left<=masterGeometry.right);
+ // Regression: overflowing lists must never compress multi-line titles into adjacent rows.
+ const listLayout=await page.locator('#workMasterList').evaluate(list=>{
+  const originals=[...list.children],scrollTop=list.scrollTop;
+  const rows=Array.from({length:24},(_,i)=>{const row=originals[0].cloneNode(true);row.removeAttribute('data-work-id');row.querySelector('strong').textContent=i%2?'긴 작품 제목 [이능력 퇴마 판타지] 매우 긴 부제 '+i:'짧은 제목 '+i;row.querySelector('small').textContent='길이가 긴 제작자 이름 · 21회 · 연재 중';return row});
+  list.replaceChildren(...rows);
+  const measured=rows.map(row=>{const box=row.getBoundingClientRect(),title=row.querySelector('strong').getBoundingClientRect(),meta=row.querySelector('small').getBoundingClientRect();return {top:box.top,bottom:box.bottom,titleBottom:title.bottom,metaTop:meta.top,metaBottom:meta.bottom,shrink:getComputedStyle(row).flexShrink}});
+  const overflow=list.scrollHeight>list.clientHeight;
+  list.replaceChildren(...originals);list.scrollTop=scrollTop;
+  return {measured,overflow};
+ });
+ assert.ok(listLayout.overflow,'long lists must scroll');
+ assert.ok(listLayout.measured.every((r,i)=>r.shrink==='0'&&r.titleBottom<=r.metaTop&&r.metaBottom<=r.bottom&&(!i||listLayout.measured[i-1].bottom<=r.top)),'titles, metadata and rows must not overlap');
+
   const masterIds=await page.locator('#workMasterList .work-master-item').evaluateAll(rows=>rows.map(x=>x.dataset.workId));
   assert.ok(masterIds.length>1);
   await page.locator('#workMasterList .work-master-item').nth(1).click();
