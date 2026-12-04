@@ -184,6 +184,18 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  assert.ok(await page.locator('#workMasterList .work-master-item[aria-pressed=true]').isVisible());
  const masterGeometry=await page.locator('.work-master-detail').evaluate(e=>{const [a,b]=[...e.children].map(x=>x.getBoundingClientRect());return {left:a.right,right:b.left}});
  assert.ok(masterGeometry.left<=masterGeometry.right);
+ // The list fills the available viewport, without disappearing behind the action dock.
+ for(const height of [900,1080,800]){
+  await page.setViewportSize({width:1440,height});
+  await page.waitForFunction(()=>{
+   const list=document.querySelector('#workMasterList'),dock=document.querySelector('#studioMobileDock');
+   const a=list.getBoundingClientRect(),b=dock.getBoundingClientRect(),bottom=dock.hidden?innerHeight:Math.min(innerHeight,b.top);
+   return a.height>96&&bottom-a.bottom>=18&&bottom-a.bottom<=23;
+  },{},{timeout:5000});
+ }
+ await page.setViewportSize({width:1440,height:900});
+ await page.waitForFunction(()=>{const a=document.querySelector('#workMasterList').getBoundingClientRect(),b=document.querySelector('#studioMobileDock').getBoundingClientRect();return b.top-a.bottom>=18&&b.top-a.bottom<=23},{},{timeout:5000});
+
  // Regression: overflowing lists must never compress multi-line titles into adjacent rows.
  const listLayout=await page.locator('#workMasterList').evaluate(list=>{
   const originals=[...list.children],scrollTop=list.scrollTop;

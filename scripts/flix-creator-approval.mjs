@@ -40,8 +40,8 @@ async function mountConsentPanel(user,version,role){
  const reload=async()=>{if(version!==epoch)return;root.replaceChildren();await consent(user,version)};
  async function change(state){
   if(preview||version!==epoch||auth.currentUser?.uid!==user.uid)throw Error('로그인 및 채널 인증을 확인하세요.');
-  await runTransaction(db,async tx=>{const fresh=await tx.get(ref),old=fresh.data();if(version!==epoch||auth.currentUser?.uid!==user.uid)throw Error('로그인 변경');if(state==='agreed'&&old?.state==='agreed'||state==='withdrawn'&&old?.state!=='agreed')throw Error('동의 상태가 변경되었습니다. 새로고침하세요.');tx.set(ref,{channelId:role.channelId,uid:user.uid,name:role.name,state,termsVersion:consentTermsVersion,agreedAt:state==='agreed'?serverTimestamp():old.agreedAt,updatedAt:serverTimestamp(),processedAt:null})});
-  await reload();if(version===epoch)status(state==='agreed'?'작품 소개 및 시청 제공 동의 완료':'동의 철회 요청 접수 · 운영자가 공개 중단을 반영합니다.');
+  await runTransaction(db,async tx=>{const fresh=await tx.get(ref),old=fresh.data();if(version!==epoch||auth.currentUser?.uid!==user.uid)throw Error('로그인 변경');if(state==='agreed'&&old?.state==='agreed'||state==='withdrawn'&&old?.state==='withdrawn'||state==='agreed'&&old?.state==='withdrawn'&&!old.processedAt)throw Error('동의 상태가 변경되었습니다. 새로고침하세요.');tx.set(ref,{channelId:role.channelId,uid:user.uid,name:role.name,state,termsVersion:consentTermsVersion,agreedAt:state==='agreed'?serverTimestamp():old?.agreedAt||null,updatedAt:serverTimestamp(),processedAt:null})});
+  await reload();if(version===epoch)status(state==='agreed'?'작품 소개 및 시청 제공 동의 완료':'공개 중단 요청 접수 · 자동 처리 대기 중입니다.');
  }
  mountChannelConsent(root,{record,preview,channelName:role.name,save:()=>change('agreed'),withdraw:()=>change('withdrawn')});
 }

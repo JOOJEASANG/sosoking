@@ -67,8 +67,37 @@ export function markCatalogPublished(json=JSON.stringify(catalog)){publishedBase
 function updateEditState(){const e=$('editState');if(e)e.textContent=hasEditorChanges()?'저장하지 않은 편집 내용이 있습니다.':online&&hasCatalogChanges()?'편집 저장 완료 · 홈페이지 공개 반영 필요':selected?'저장된 작품 · 변경사항 없음':'작품 선택 또는 새 작품 작성';document.dispatchEvent(new CustomEvent('studio-draft-state',{detail:{editing:hasEditorChanges(),draft:hasCatalogChanges()}}))}
 function allowDiscard(){return !hasEditorChanges()||confirm('편집창에 저장하지 않은 변경사항이 있습니다. 변경 내용을 버리고 이동할까요?')}
 export function selectWorkForEditing(id){if(!allowDiscard()){$('works').value=selected||'';return false}load(id);return true}
+// Fit the desktop work list to the available viewport above the fixed action dock.
+let sizedWorkList=null,workListResizeObserver=null,workListFrame=0;
+function fitWorkList(list){
+ if(sizedWorkList!==list){
+  sizedWorkList=list;
+  if(workListResizeObserver)workListResizeObserver.disconnect();
+  if(typeof ResizeObserver==='function'){
+   workListResizeObserver=new ResizeObserver(scheduleWorkListFit);
+   const master=list.closest('.work-master'),dock=$('studioMobileDock');
+   if(master)workListResizeObserver.observe(master);
+   if(dock)workListResizeObserver.observe(dock);
+  }
+ }
+ scheduleWorkListFit();
+}
+function scheduleWorkListFit(){
+ if(workListFrame||!sizedWorkList)return;
+ workListFrame=requestAnimationFrame(()=>{
+  workListFrame=0;
+  const list=sizedWorkList;
+  if(!list.isConnected||!window.matchMedia('(min-width:1120px)').matches||!list.getClientRects().length)return;
+  const dock=$('studioMobileDock'),dockRect=dock&&!dock.hidden&&dock.getClientRects().length?dock.getBoundingClientRect():null;
+  const bottom=Math.min(window.innerHeight,dockRect&&dockRect.height>0?dockRect.top:window.innerHeight);
+  const height=Math.max(96,Math.floor(bottom-list.getBoundingClientRect().top-20))+'px';
+  if(list.style.getPropertyValue('--work-list-height')!==height)list.style.setProperty('--work-list-height',height);
+ });
+}
+if(online){window.addEventListener('resize',scheduleWorkListFit,{passive:true});window.addEventListener('scroll',scheduleWorkListFit,{passive:true});document.addEventListener('studio-draft-state',scheduleWorkListFit);}
 function renderWorkList(q){
  const list=$('workMasterList');if(!list)return;
+ fitWorkList(list);
  const before=list.scrollTop,focused=list.contains(document.activeElement);
  list.replaceChildren();
  for(const w of catalog){
