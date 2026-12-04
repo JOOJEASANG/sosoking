@@ -94,7 +94,7 @@ function scheduleWorkListFit(){
   if(list.style.getPropertyValue('--work-list-height')!==height)list.style.setProperty('--work-list-height',height);
  });
 }
-if(online){window.addEventListener('resize',scheduleWorkListFit,{passive:true});window.addEventListener('scroll',scheduleWorkListFit,{passive:true});}
+if(online){window.addEventListener('resize',scheduleWorkListFit,{passive:true});window.addEventListener('scroll',scheduleWorkListFit,{passive:true});document.addEventListener('studio-draft-state',scheduleWorkListFit);}
 function renderWorkList(q){
  const list=$('workMasterList');if(!list)return;
  fitWorkList(list);
