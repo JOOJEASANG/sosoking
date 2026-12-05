@@ -401,11 +401,11 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
 .brand-intro{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:0 0 12px;padding:4px 2px}.brand-intro[hidden]{display:none}.brand-intro p{margin:0}.brand-slogan{font-size:clamp(17px,2vw,22px);font-weight:780;letter-spacing:-.6px;line-height:1.35;color:var(--ink)}.brand-subtitle{font-size:12px;line-height:1.45;color:var(--muted)}@media(max-width:600px){.brand-intro{gap:2px 8px;margin-bottom:8px}.brand-slogan{font-size:17px}.brand-subtitle{font-size:11px}}
 
 /* Work actions: 70/30 on wide player columns, full-width on narrow screens. */
-.watch-main{container:watch-main / inline-size}
+.watch-actions-shell{container:watch-actions / inline-size;min-width:0}
 #watchActionsRow{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,3fr);gap:12px;align-items:center;margin:12px 0}
 #watchActionsRow #workRating{min-width:0;margin:0}
 #watchActionsRow #original{box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin:0;white-space:normal;text-align:center;overflow-wrap:anywhere}
 #watchActionsRow #original .nav-action-icon{flex-shrink:0}
 #watchActionsRow #workRating[hidden]+#original{grid-column:1/-1;justify-self:end;width:auto}
 #quickEditWork[hidden],#quickEditWork:not([data-admin-verified="true"]){display:none!important}
-@container watch-main (max-width:540px){#watchActionsRow{grid-template-columns:minmax(0,1fr);gap:8px}#watchActionsRow #workRating[hidden]+#original{width:100%}}
+@container watch-actions (max-width:540px){#watchActionsRow{grid-template-columns:minmax(0,1fr);gap:8px}#watchActionsRow #workRating[hidden]+#original{width:100%}}
