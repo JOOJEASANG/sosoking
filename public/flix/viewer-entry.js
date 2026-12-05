@@ -10,7 +10,7 @@ async function start(){
  if(started)return;
  started=true;
  try{
-  await import('/flix.js?v=brand20261205');
+  await import('/flix.js?v=watch-actions20261205');
  }catch{
   status.textContent='서비스를 시작하지 못했습니다. 새로고침 후 다시 시도하세요.';
   // Failed module imports can be retained for this document. A user-requested
@@ -23,7 +23,7 @@ async function start(){
  }
  if(dialog.open)dialog.close();
  // Optional member UI must never prevent guest playback from starting.
- void import('/member-profile.js?v=personal20261203b').catch(()=>{
+ void import('/member-profile.js?v=watch-actions20261205').catch(()=>{
   const account=document.getElementById('memberAccount');
   document.getElementById('memberLabel').textContent='로그인 다시 연결';
   account.setAttribute('aria-label','새로고침하여 로그인 다시 연결');
