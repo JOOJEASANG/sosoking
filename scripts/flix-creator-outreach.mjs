@@ -119,3 +119,14 @@ export function validateOutreachTemplate(value){const subject=String(value?.subj
 export function renderOutreachTemplate(template,name,work='',channelId='',options={}){const d=recommendedOutreachTemplate(template),base=defaultOutreachTemplate();if(d.subject===base.subject&&d.body===base.body)return outreachDraft(name,work,channelId,options);const n=String(name||'제작자').trim().slice(0,120),w=String(work||'').trim().slice(0,200),values={creator:n.replace(/[\r\n]+/g,' '),work:w?'제작자님의 작품 「'+w.replace(/[\r\n]+/g,' ')+'」':'제작자님의 작품',studioUrl:creatorPreviewUrl(channelId),consentUrl:creatorConsentUrl(channelId)};const fill=s=>s.replace(/\{\{(creator|work|studioUrl|consentUrl)\}\}/g,(_,k)=>values[k]);return {subject:fill(d.subject),body:fill(d.body)}}
 
 export function validateManualConsent(state,note){if(['agreed','agreedPromo','declined','withdrawn'].includes(state)&&!String(note||'').trim())throw Error('제작자 본인의 회신 내용 또는 확인 가능한 증빙 주소를 기록하세요.');}
+
+/** Render a ready-to-paste notice scoped to one registered official channel.
+ * Copying is not sending or recording consent; the caller performs only clipboard I/O.
+ */
+export function registeredChannelNotice(template,name,channelId,options={}){
+ const url=officialChannelLink(channelId),n=String(name||'제작자').trim().slice(0,120).replace(/[\r\n]+/g,' ')||'제작자';
+ const draft=renderOutreachTemplate(template,n,'',channelId,options);
+ const consent=creatorConsentUrl(channelId);
+ const body=[draft.body,'','대상 채널: '+n+' ('+url+')',...(!draft.body.includes(consent)?['온라인 동의·철회: '+consent]:[])].join('\n');
+ return {subject:draft.subject,body};
+}
