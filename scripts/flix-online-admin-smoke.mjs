@@ -197,6 +197,20 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.setViewportSize({width:1440,height:900});
  await page.waitForFunction(()=>{const a=document.querySelector('#workMasterList').getBoundingClientRect(),b=document.querySelector('#studioMobileDock').getBoundingClientRect();return b.top-a.bottom>=18&&b.top-a.bottom<=23},{},{timeout:5000});
 
+ // Regression: scrolling past the sticky work master must not inflate its height.
+ const oldScroll=await page.evaluate(()=>window.scrollY);
+ await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+ for(let i=0;i<3;i++){
+  const geometry=await page.evaluate(async()=>{
+   for(let frame=0;frame<12;frame++)await new Promise(requestAnimationFrame);
+   const list=document.querySelector('#workMasterList');
+   return {height:list.getBoundingClientRect().height,viewport:innerHeight};
+  });
+  assert.ok(geometry.height<=geometry.viewport,'work list must stay bounded even at the bottom of the page');
+ }
+ await page.evaluate(y=>window.scrollTo(0,y),oldScroll);
+ await page.waitForFunction(()=>{const a=document.querySelector('#workMasterList').getBoundingClientRect(),b=document.querySelector('#studioMobileDock').getBoundingClientRect();return b.top-a.bottom>=18&&b.top-a.bottom<=23},{},{timeout:5000});
+
  // Regression: overflowing lists must never compress multi-line titles into adjacent rows.
  const listLayout=await page.locator('#workMasterList').evaluate(list=>{
   const originals=[...list.children],scrollTop=list.scrollTop;
