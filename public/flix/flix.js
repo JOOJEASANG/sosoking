@@ -8,7 +8,7 @@ import {cachedRecord,CATALOG_CACHE,RECOMMENDATIONS_CACHE,RECOMMENDATIONS_TTL} fr
 import {dayKey,timePicks,calendarEntries,episodeCoverage,newSavedEpisodes,episodeFingerprint,monthReport,preferencePicks,reconcileHistory} from './binge-core.js?v=essential37';
 import {submissionVideoId} from './intake-core.js?v=service17';
 import {shareUrl} from './discovery-core.js?v=discovery20';
-import {installQuickEditor} from './quick-admin.js?v=care36';
+import {installQuickEditor} from './quick-admin.js?v=watch-actions20261205';
 import {visibleCompilations,genreTags,genreOptions,hasGenre} from './curation-core.js?v=comp40';
 import {coverflowPositions} from './budget-coverflow.js?v=cinematic20261202';
 import {seasonGroupKey,seriesMembers,distinctSeries,seriesResume,nextSeriesSeason,expandSeriesFavorites,toggleSeriesFavorite} from './season-core.js?v=seasons20261203';

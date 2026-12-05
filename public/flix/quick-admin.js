@@ -1,8 +1,8 @@
 const $=id=>document.getElementById(id);
 let connection=null,permitted=false,busy=false,epoch=0,baseline=null,workId=null;
 export function setQuickAdmin(conn,profile){
- connection=conn;permitted=!!(profile?.admin&&conn?.readWork&&conn?.editWork);
- const button=$('quickEditWork');if(button)button.hidden=!permitted;
+ connection=conn;permitted=profile?.admin===true&&typeof conn?.readWork==='function'&&typeof conn?.editWork==='function';
+ const button=$('quickEditWork');if(button){if(permitted)button.dataset.adminVerified='true';else delete button.dataset.adminVerified;button.hidden=!permitted;}
  if(!permitted){epoch++;baseline=null;busy=false;const dialog=$('quickEditor');if(dialog?.open)dialog.close()}
 }
 export function installQuickEditor(getCurrent,onSaved){

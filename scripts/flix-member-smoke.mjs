@@ -55,6 +55,11 @@ try{
  await page.route('https://www.youtube.com/iframe_api',r=>r.fulfill({contentType:'application/javascript',body:'window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class{constructor(id,o){this.o=o;setTimeout(()=>o.events.onReady(),0)}getCurrentTime(){return 0}getDuration(){return 1000}getPlayerState(){return 2}destroy(){}}};window.onYouTubeIframeAPIReady();'}));
  await page.getByRole('button',{name:/서초동 24시 바로 시청/}).click();
  assert.ok(await page.locator('#quickEditWork').isHidden(),'normal members cannot edit');
+ await page.evaluate(()=>window.mockMemberChange(null));
+ assert.ok(await page.locator('#quickEditWork').isHidden(),'guests cannot edit');
+ await page.evaluate(()=>window.mockMemberChange({name:'일반 회원',admin:'true'}));
+ assert.ok(await page.locator('#quickEditWork').isHidden(),'unverified admin flag cannot expose editor');
+ await page.evaluate(()=>window.mockMemberChange({name:'테스트 Google 프로필'}));
  // Exercise the exact rating card layout independent of live Firestore ratings.
  await page.evaluate(()=>{document.querySelector('#workRating').hidden=false;document.querySelector('#ratingForm').hidden=false;document.querySelector('#ratingValue').textContent='5.0 / 5 · 1명';document.querySelector('#ratingStatus').textContent='평점을 저장했습니다.'});
  for(const width of [320,360,390,768,1280]){
@@ -62,9 +67,19 @@ try{
   const layout=await page.locator('#workRating').evaluate(card=>{const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height}};return {card:rect('workRating'),load:rect('ratingLoad'),score:rect('ratingScore'),submit:rect('ratingSubmit'),remove:rect('ratingRemove'),overflow:card.scrollWidth>card.clientWidth+1}});
   assert.ok(!layout.overflow&&layout.score.right<=layout.submit.left+1&&layout.submit.right<=layout.remove.left+1&&layout.remove.right<=layout.card.right&&Math.abs(layout.score.top-layout.submit.top)<=2&&Math.abs(layout.submit.top-layout.remove.top)<=2,JSON.stringify(layout));
   assert.ok([layout.load,layout.score,layout.submit,layout.remove].every(r=>r.height>=44),JSON.stringify(layout));
+  const actions=await page.locator('#watchActionsRow').evaluate(row=>{const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};return {row:rect('watchActionsRow'),rating:rect('workRating'),original:rect('original'),social:rect('ytSocial'),report:rect('reportPanel'),overflow:row.scrollWidth>row.clientWidth+1}});
+  assert.ok(!actions.overflow&&actions.original.height>=44&&actions.row.bottom<=actions.social.top+1&&actions.social.bottom<=actions.report.top+1,JSON.stringify(actions));
+  if(actions.row.width>540){assert.ok(Math.abs(actions.rating.width/(actions.rating.width+actions.original.width)-0.7)<0.01&&actions.rating.right<actions.original.left,JSON.stringify(actions))}
+  else{assert.ok(Math.abs(actions.rating.width-actions.row.width)<=1&&Math.abs(actions.original.width-actions.row.width)<=1&&actions.rating.bottom<=actions.original.top,JSON.stringify(actions))}
  }
  await page.setViewportSize({width:1280,height:800});
 
+ await page.evaluate(()=>window.mockMemberChange({name:'관리자',admin:true}));
+ await page.locator('#quickEditWork').click();
+ await page.waitForFunction(()=>!document.querySelector('#quickEditorSave').disabled);
+ await page.evaluate(()=>window.mockMemberChange(null));
+ assert.ok(await page.locator('#quickEditWork').isHidden(),'logout hides editor immediately');
+ assert.ok(await page.locator('#quickEditor').isHidden(),'logout closes editor dialog');
  await page.evaluate(()=>window.mockMemberChange({name:'관리자',admin:true}));
  await page.locator('#quickEditWork').click();
  await page.waitForFunction(()=>!document.querySelector('#quickEditorSave').disabled);
