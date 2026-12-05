@@ -73,6 +73,45 @@ try{
  await page.evaluate(async()=>{const {mountFeedback}=await import('/creator-studio/feedback.js');const root=document.querySelector('#body');root.replaceChildren();window.feedbackSubmission=null;mountFeedback(root,{submit:async data=>{window.feedbackSubmission=data;root.replaceChildren();mountFeedback(root,{record:{...data,state:'pending',reply:''}})}})});
  await page.getByLabel('요청 유형',{exact:true}).selectOption('bug');await page.getByLabel('제목',{exact:true}).fill('모바일 개선');await page.getByLabel('요청 내용',{exact:true}).fill('버튼 위치 개선 요청');await page.getByRole('button',{name:'요청사항 제출',exact:true}).click();assert.deepEqual(await page.evaluate(()=>window.feedbackSubmission),{category:'bug',title:'모바일 개선',body:'버튼 위치 개선 요청'});assert.match(await page.locator('.feedback-record').textContent(),/접수 완료/);assert.equal(await page.getByRole('button',{name:'요청사항 제출',exact:true}).count(),0);
  await page.evaluate(async()=>{const {mountFeedback}=await import('/creator-studio/feedback.js');const root=document.querySelector('#body');root.replaceChildren();mountFeedback(root,{preview:true,submit:()=>{throw Error('preview write')}})});assert.ok(await page.getByRole('button',{name:'요청사항 제출',exact:true}).isDisabled());for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'feedback overflow '+width)}
+
+ // The real pilot entry must not expose the planner without desktop + administrator authorization.
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(base+'/creator-studio/approval/?preview=creator');await page.locator('#creatorWorkspaceNav').waitFor({state:'visible'});
+ assert.equal(await page.locator('a[href="/creator-studio/planner/"]').count(),0);
+ await page.goto(base+'/creator-studio/planner/');await page.locator('#gateStatus').filter({hasText:'PC 관리자 전용'}).waitFor();
+ assert.ok(await page.locator('#plannerWorkspace').isHidden());assert.equal(await page.locator('#planner').evaluate(el=>el.children.length),0);
+ await page.setViewportSize({width:1280,height:844});await page.reload();
+ await page.locator('#gateStatus').filter({hasText:'Firebase 연결'}).waitFor();assert.ok(await page.locator('#plannerWorkspace').isHidden());
+ assert.equal(await page.locator('#planner').evaluate(el=>el.children.length),0);
+ // Exercise only the actual workspace module with a synthetic authorized user, not a production login.
+ const pilotApp=base+'/creator-studio/planner/app.js';
+ await page.route(pilotApp,r=>r.fulfill({contentType:'text/javascript',body:"import {mountPlanner} from '/creator-studio/planner-ui.js';const desktop=matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)');const root=document.querySelector('#plannerWorkspace');let dispose;function sync(){dispose?.();dispose=null;root.hidden=!desktop.matches;document.querySelector('#plannerGate').hidden=desktop.matches;if(desktop.matches)dispose=mountPlanner({uid:'test-admin',isAllowed:()=>desktop.matches})}desktop.addEventListener('change',sync);sync();"}));
+ await page.goto(base+'/creator-studio/planner/');await page.getByRole('button',{name:'+ 새 프로젝트',exact:true}).click();
+ await page.getByLabel('작품명',{exact:true}).fill('작업실 검증');await page.getByRole('button',{name:'장면·컷',exact:true}).click();
+ await page.getByRole('button',{name:'+ 장면 추가',exact:true}).click();
+ const scenePanel=page.locator('.pp-card').filter({has:page.getByRole('heading',{name:'장면 및 컷 작업실',exact:true})});
+ const quick=scenePanel.locator('.pp-quick-add').filter({hasText:'+ 등장인물 바로 등록'});await quick.locator('summary').click();await quick.getByLabel('등장인물 이름',{exact:true}).fill('도현');await quick.locator('textarea').fill('짧은 검은 머리');await quick.getByRole('button',{name:'등록 후 선택'}).click();
+ const locQuick=scenePanel.locator('.pp-quick-add').filter({hasText:'+ 장소 바로 등록'});await locQuick.locator('summary').click();await locQuick.getByLabel('장소 이름',{exact:true}).fill('지하철');await locQuick.locator('textarea').fill('긴 승강장');await locQuick.getByRole('button',{name:'등록 후 선택'}).click();
+ const propQuick=scenePanel.locator('.pp-quick-add').filter({hasText:'+ 소품 바로 등록'});await propQuick.locator('summary').click();await propQuick.getByLabel('소품 이름',{exact:true}).fill('손전등');await propQuick.getByRole('button',{name:'등록 후 선택'}).click();
+ await page.getByRole('button',{name:'+ 컷 추가',exact:true}).click();
+ assert.ok(await page.locator('fieldset').filter({hasText:'이 컷에 등장하는 인물'}).getByLabel('도현',{exact:true}).isChecked());
+ assert.ok(await page.locator('fieldset').filter({hasText:'이 컷에 등장하는 소품'}).getByLabel('손전등',{exact:true}).isChecked());
+ await page.getByLabel('개별 행동·이동 방향',{exact:true}).fill('오른쪽을 바라봄');await page.getByLabel('종료 자세·손 위치',{exact:true}).fill('손을 든 자세');
+ await page.getByLabel('종료 위치·상태',{exact:true}).fill('바닥 위 손전등');
+ assert.match(await page.locator('textarea[readonly]').inputValue(),/오른쪽을 바라봄/);
+ assert.match(await page.locator('textarea[readonly]').inputValue(),/긴 승강장/);
+ await page.getByLabel('외부 AI 답변 붙여넣기',{exact:true}).fill('video draft');await page.getByRole('button',{name:'답변을 최종 프롬프트로 사용',exact:true}).click();
+ await page.getByLabel('작업 종류',{exact:true}).selectOption('시작 프레임');
+ await page.getByLabel('외부 AI 답변 붙여넣기',{exact:true}).fill('start frame draft');await page.getByRole('button',{name:'답변을 최종 프롬프트로 사용',exact:true}).click();
+ await page.getByLabel('작업 종류',{exact:true}).selectOption('영상 프롬프트');assert.equal(await page.getByLabel('최종 프롬프트',{exact:true}).inputValue(),'video draft');
+ assert.match(await page.locator('textarea[readonly]').inputValue(),/start frame draft/);
+ await page.getByRole('button',{name:'+ 컷 추가',exact:true}).click();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'이전 컷 인물·소품·종료 상태 가져오기',exact:true}).click();assert.equal(await page.getByLabel('시작 자세·손 위치',{exact:true}).inputValue(),'손을 든 자세');assert.equal(await page.getByLabel('시작 위치·방향',{exact:true}).inputValue(),'바닥 위 손전등');
+ await page.reload();await page.getByRole('button',{name:'장면·컷',exact:true}).click();assert.equal(await page.getByLabel('최종 프롬프트',{exact:true}).inputValue(),'video draft');assert.match(await page.locator('textarea[readonly]').inputValue(),/오른쪽을 바라봄/);
+ for(const width of [1024,1280,1920]){await page.setViewportSize({width,height:844});const geometry=await page.locator('#planner').evaluate(el=>{const r=el.getBoundingClientRect(),panes=[...el.querySelectorAll('[data-pane]')].map(n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right,height:b.height,scroll:getComputedStyle(n).overflowY}});return {width:r.width,height:r.height,panes}});assert.ok(geometry.width>=width-2&&geometry.height>550,'desktop full workspace '+JSON.stringify(geometry));assert.equal(geometry.panes.length,3);assert.ok(geometry.panes.every((p,i)=>p.scroll==='auto'&&(!i||p.left>=geometry.panes[i-1].right-1)&&p.right<=width+1));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'preproduction overflow '+width)}
+ await page.setViewportSize({width:390,height:844});await page.locator('#plannerWorkspace').waitFor({state:'hidden'});await page.waitForFunction(()=>document.querySelector('#plannerWorkspace').hidden&&document.querySelector('#planner').children.length===0&&!document.querySelector('#plannerGate').hidden);assert.equal(await page.locator('#planner').evaluate(el=>el.children.length),0);
+ await page.setViewportSize({width:1280,height:844});await page.locator('#plannerWorkspace').waitFor({state:'visible'});await page.getByRole('button',{name:'장면·컷',exact:true}).click();assert.equal(await page.getByLabel('최종 프롬프트',{exact:true}).inputValue(),'video draft');assert.match(await page.locator('textarea[readonly]').inputValue(),/오른쪽을 바라봄/);
+ await page.unroute(pilotApp);
+
  assert.equal(errors.length,0,errors.join('; '));
  console.log('Creator directory, studio editor and approval layout passed at four widths (DOM fixtures; no production writes)');
 }finally{await browser?.close();server.close()}
