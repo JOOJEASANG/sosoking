@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {outreachDraft,outreachComment,outreachEmailHtml,creatorPreviewUrl,creatorConsentUrl,officialChannelLink,mailDraft,copyAndVisit,defaultOutreachTemplate,recommendedOutreachTemplate,validateOutreachTemplate,renderOutreachTemplate,validateManualConsent} from './flix-creator-outreach.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {outreachDraft,outreachComment,outreachEmailHtml,creatorPreviewUrl,creatorConsentUrl,officialChannelLink,mailDraft,copyAndVisit,defaultOutreachTemplate,recommendedOutreachTemplate,validateOutreachTemplate,renderOutreachTemplate,registeredChannelNotice,validateManualConsent} from './flix-creator-outreach.mjs';
 test('concise invitation includes approval, original rights and optional free studio',()=>{const d=outreachDraft('하루','작품 A');assert.match(d.subject,/하루/);assert.match(d.body,/작품 A/);assert.match(d.body,/현재 및 향후 공개 작품 소개에 동의하시면/);assert.match(d.body,/원본 권리는 기존 권리자에게 그대로/);assert.match(d.body,/공개 해제 요청/);assert.match(d.body,/https:\/\/sosoking.co.kr\/rights\//);assert.match(d.body,/무료 제작자 공간/);assert.match(d.body,/https:\/\/sosoking.co.kr\/creator-studio\/approval\//);assert.ok(d.body.length<1100)});
 test('mail drafts are manual and safe; channel links use canonical ID',()=>{const d=outreachDraft('하루');assert.match(mailDraft('a@example.com',d.subject,d.body),/^mailto:a%40example.com\?subject=/);assert.throws(()=>mailDraft('a@example.com?bcc=x','x','y'));assert.throws(()=>mailDraft('a@example.com','x\r\nbcc:y','z'));assert.equal(officialChannelLink('UC'+'a'.repeat(22),'https://bad.example'),'https://www.youtube.com/channel/UC'+'a'.repeat(22));assert.throws(()=>officialChannelLink('bad'))});
 
@@ -28,3 +28,15 @@ test('custom saved notices remain untouched',()=>{const custom={subject:'직접 
 
 test('email and comment share the same text and greeting for both publication states',()=>{for(const published of [true,false]){const args=['제작자','작품','UC'+'a'.repeat(22),{published}];const draft=outreachDraft(...args);assert.equal(outreachComment(...args),draft.body);assert.match(draft.body,/제작자님 안녕하세요! AI 영상 큐레이션 사이트 소소킹AI플레이/);assert.match(draft.body,/1인 운영/);}});
 test('rich email copy links the brand to the trusted homepage and escapes edited content',()=>{const html=outreachEmailHtml('안녕하세요 소소킹AI플레이 <script> & "text"');assert.match(html,/<a href="https:\/\/sosoking\.co\.kr\/"[^>]*>소소킹AI플레이<\/a>/);assert.ok(html.includes('&lt;script&gt;'));assert.ok(html.includes('&amp;'));assert.ok(!html.includes('<script>'));});
+
+test('registered channel copy includes the selected official channel and both scoped links',()=>{
+ const a='UC'+'a'.repeat(22),b='UC'+'b'.repeat(22);
+ const first=registeredChannelNotice(null,'채널 A',a,{published:true}),second=registeredChannelNotice(null,'채널 B',b,{published:false});
+ for(const [draft,name,id,other] of [[first,'채널 A',a,b],[second,'채널 B',b,a]]){
+  assert.ok(draft.body.includes(name));assert.ok(draft.body.includes(officialChannelLink(id)));assert.ok(draft.body.includes(creatorPreviewUrl(id)));assert.ok(draft.body.includes(creatorConsentUrl(id)));assert.ok(!draft.body.includes(other));assert.match(draft.body,/미회신은 동의로 간주하지 않습니다/);
+ }
+ assert.match(first.body,/소개하고 있습니다/);assert.match(second.body,/소개하고자 합니다/);
+ const custom=registeredChannelNotice({subject:'안내',body:'직접 작성 {{studioUrl}}'},'채널 C',a);
+ assert.match(custom.body,/직접 작성/);assert.ok(custom.body.includes('대상 채널: 채널 C'));assert.ok(custom.body.includes(creatorConsentUrl(a)));
+ assert.throws(()=>registeredChannelNotice(null,'채널','bad'));
+});
