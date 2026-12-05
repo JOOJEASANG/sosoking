@@ -11,7 +11,7 @@ export function channelSuspension(items,channel){return items.map(w=>w.sourceCha
 export function newVisibleChannels(before,after){
  const visible=w=>new Set(w&&!w.hidden?[...(w.episodes||[]).filter(e=>!e.hidden),...(w.compilations||[]).filter(e=>!e.hidden)].map(e=>e.videoId):[]);
  const old=new Map(before.map(w=>[w.id,w]));
- return [...new Set(after.filter(w=>!w.hidden&&/^UC[A-Za-z0-9_-]{22}$/.test(w.sourceChannelId||'')&&[...visible(w)].some(id=>!visible(old.get(w.id)).has(id))).map(w=>w.sourceChannelId))];
+ return [...new Set(after.filter(w=>!w.hidden&&/^UC[A-Za-z0-9_-]{22}$/.test(w.sourceChannelId||'')&&[...visible(w)].some(id=>old.get(w.id)?.sourceChannelId!==w.sourceChannelId||!visible(old.get(w.id)).has(id))).map(w=>w.sourceChannelId))];
 }
 // Read consent in the same transaction as each admin publication.
 export async function assertChannelPublicationAllowed(before,after,readConsent){
