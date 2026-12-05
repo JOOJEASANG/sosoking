@@ -84,6 +84,11 @@
     ],
     "redirects": [
       {
+        "source": "/creator-studio/planner{,/**}",
+        "destination": "/creator-studio/approval/",
+        "type": 302
+      },
+      {
         "source": "/en",
         "destination": "/",
         "type": 301

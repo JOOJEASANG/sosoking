@@ -473,6 +473,3 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
 
 @media(min-width:901px){.studio-workbar{display:none}}@media(max-width:900px){.studio-workbar{grid-template-columns:repeat(3,minmax(0,1fr))}.studio-workbar button{flex-direction:row;min-height:44px;gap:4px;font-size:12px}}
 
-/* The preproduction pilot is desktop-only; the ordinary admin remains responsive. */
-#studioNav #studioPlannerNav{display:flex;align-items:center;gap:8px;order:var(--menu-order);white-space:normal}
-@media(max-width:1023px),(hover:none),(pointer:coarse){#studioNav #studioPlannerNav{display:none!important}}

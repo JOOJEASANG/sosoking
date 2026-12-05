@@ -35,7 +35,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    assert.equal(columns,width<=900?1:2);if(width<=900){const nav=await page.locator('.studio-sidebar').evaluate(el=>({position:getComputedStyle(el).position,bottom:el.getBoundingClientRect().bottom,viewport:innerHeight}));assert.equal(nav.position,'fixed');assert.ok(Math.abs(nav.bottom-nav.viewport)<=2)}
  }
 
- assert.equal(await page.locator('#studioNav > button').count(),3);assert.equal(await page.locator('#studioWorkTabs').count(),0);assert.ok(await page.locator('#studioApprovalNav').isVisible());assert.equal(await page.locator('#studioApprovalNav').getAttribute('href'),'/admin/?panel=intake');assert.equal(await page.locator('#studioCreatorNav a').count(),1);assert.ok(await page.locator('#studioCreatorsNav').isVisible());assert.equal(await page.locator('#studioCreatorsNav').getAttribute('href'),'/admin/creators/');assert.ok(await page.locator('#studioPlannerNav').isVisible());assert.equal(await page.locator('#studioPlannerNav').getAttribute('href'),'/creator-studio/planner/');assert.equal(await page.locator('#studioMoreMenu a[href="/creator-studio/approval/?mode=admin"]').count(),0);assert.equal(await page.locator('#studioNav [data-panel=genres]').count(),0);assert.equal(await page.locator('#stageDialog,#stageApproval').count(),0);
+ assert.equal(await page.locator('#studioNav > button').count(),3);assert.equal(await page.locator('#studioWorkTabs').count(),0);assert.ok(await page.locator('#studioApprovalNav').isVisible());assert.equal(await page.locator('#studioApprovalNav').getAttribute('href'),'/admin/?panel=intake');assert.equal(await page.locator('#studioCreatorNav a').count(),1);assert.ok(await page.locator('#studioCreatorsNav').isVisible());assert.equal(await page.locator('#studioCreatorsNav').getAttribute('href'),'/admin/creators/');assert.equal(await page.locator('#studioPlannerNav').count(),0);assert.equal(await page.locator('#studioMoreMenu a[href="/creator-studio/approval/?mode=admin"]').count(),0);assert.equal(await page.locator('#studioNav [data-panel=genres]').count(),0);assert.equal(await page.locator('#stageDialog,#stageApproval').count(),0);
  // Mobile menu, edit dock and collapsible episode editor. Load the real
  // editor with a local catalog fixture: draft state must come from actual
  // input/change events, not a synthetic status that a blur can overwrite.
@@ -157,10 +157,10 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  assert.ok(await dock.isHidden());
   // At desktop widths the complete sidebar replaces the overflow button.
   assert.ok(await page.locator('#studioMore').isHidden());
-  for(const panel of ['overview','stats','updates','moderation','review','ops','backup'])assert.ok(await page.locator('#studioNav [data-panel='+panel+']').isVisible(),'desktop menu must expose '+panel);assert.ok(await page.locator('#studioPlannerNav').isVisible());
+  for(const panel of ['overview','stats','updates','moderation','review','ops','backup'])assert.ok(await page.locator('#studioNav [data-panel='+panel+']').isVisible(),'desktop menu must expose '+panel);assert.equal(await page.locator('#studioPlannerNav').count(),0);
   // The same destinations stay reachable through the compact mobile menu.
   await page.setViewportSize({width:390,height:844});
-  assert.ok(await page.locator('#studioPlannerNav').isHidden());
+  assert.equal(await page.locator('#studioPlannerNav').count(),0);
   assert.ok(await page.locator('#studioMore').isVisible());
   assert.ok(await page.locator('#studioNav [data-panel=backup]').isHidden());
   await page.locator('#studioMore').click();
