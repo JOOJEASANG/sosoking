@@ -115,4 +115,6 @@ html[data-workspace=creator] #workspaceCreatorBrand:hover{background:transparent
 .studio-nav-glyph{width:20px;height:20px;flex:none}.creator-rights-access a{gap:7px;min-width:0}.creator-rights-access a span{min-width:0;overflow-wrap:anywhere}@media(max-width:460px){.creator-rights-access{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.creator-rights-access a{flex-direction:column;gap:4px;text-align:center;justify-content:center;padding:6px 4px;min-height:54px;font-size:11px;line-height:1.3}}
 
 /* Main entry to the private device-local production planning tool. */
-.preproduction-entry{padding:12px 0}.preproduction-entry>a{font-weight:700;min-height:44px;display:inline-flex;align-items:center}.preproduction-entry p{font-size:13px;margin:6px 0 0}html[data-workspace=admin] .preproduction-entry{display:none}
+
+
+.profile-import-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.profile-import-actions a{display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--border);border-radius:4px}.profile-import-actions button{margin:0}html[data-workspace=creator] #body form textarea{white-space:pre-wrap}@media(max-width:900px){html[data-workspace=creator] body:has(#creatorWorkspaceNav:not([hidden])){padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}html[data-workspace=creator] #body :is(button,a,input,textarea,select){scroll-margin-bottom:75px}}
