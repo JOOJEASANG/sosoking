@@ -67,19 +67,16 @@ export function markCatalogPublished(json=JSON.stringify(catalog)){publishedBase
 function updateEditState(){const e=$('editState');if(e)e.textContent=hasEditorChanges()?'저장하지 않은 편집 내용이 있습니다.':online&&hasCatalogChanges()?'편집 저장 완료 · 홈페이지 공개 반영 필요':selected?'저장된 작품 · 변경사항 없음':'작품 선택 또는 새 작품 작성';document.dispatchEvent(new CustomEvent('studio-draft-state',{detail:{editing:hasEditorChanges(),draft:hasCatalogChanges()}}))}
 function allowDiscard(){return !hasEditorChanges()||confirm('편집창에 저장하지 않은 변경사항이 있습니다. 변경 내용을 버리고 이동할까요?')}
 export function selectWorkForEditing(id){if(!allowDiscard()){$('works').value=selected||'';return false}load(id);return true}
-// Fit the desktop work list to the available viewport above the fixed action dock.
-let sizedWorkList=null,workListResizeObserver=null,workListFrame=0;
+// Size the entire two-pane workspace using its document position, never scroll position.
+let sizedWorkList=null,observedWorkDock=null,workDockObserver=null,workListFrame=0;
 function fitWorkList(list){
- if(sizedWorkList!==list){
-  sizedWorkList=list;
-  if(workListResizeObserver)workListResizeObserver.disconnect();
-  if(typeof ResizeObserver==='function'){
-   workListResizeObserver=new ResizeObserver(scheduleWorkListFit);
-   const master=list.closest('.work-master'),dock=$('studioMobileDock');
-   // Observe only controls above the list, not the master whose height we change.
-   if(master)for(const control of master.children)if(control!==list)workListResizeObserver.observe(control);
-   if(dock)workListResizeObserver.observe(dock);
-  }
+ sizedWorkList=list;
+ const dock=$('studioMobileDock');
+ if(dock&&dock!==observedWorkDock&&typeof ResizeObserver==='function'){
+  if(workDockObserver)workDockObserver.disconnect();
+  observedWorkDock=dock;
+  workDockObserver=new ResizeObserver(scheduleWorkListFit);
+  workDockObserver.observe(dock);
  }
  scheduleWorkListFit();
 }
@@ -87,23 +84,21 @@ function scheduleWorkListFit(){
  if(workListFrame||!sizedWorkList)return;
  workListFrame=requestAnimationFrame(()=>{
   workListFrame=0;
-  const list=sizedWorkList;
-  if(!list.isConnected||!window.matchMedia('(min-width:1120px)').matches||!list.getClientRects().length)return;
+  const grid=sizedWorkList.closest('.work-master-detail');
+  if(!grid?.isConnected||!window.matchMedia('(min-width:1120px)').matches||!grid.getClientRects().length)return;
   const dock=$('studioMobileDock'),dockRect=dock&&!dock.hidden&&dock.getClientRects().length?dock.getBoundingClientRect():null;
   const bottom=Math.min(window.innerHeight,dockRect&&dockRect.height>0?dockRect.top:window.innerHeight);
-  const master=list.closest('.work-master');
-  if(!master)return;
-  const masterRect=master.getBoundingClientRect();
-  const listOffset=Math.max(0,list.getBoundingClientRect().top-masterRect.top);
-  const stickyTop=Math.max(0,parseFloat(getComputedStyle(master).top)||0);
-  // The sticky parent can move above the viewport at the bottom of its grid.
-  // Never use that negative position to enlarge the list on subsequent frames.
-  const top=Math.max(stickyTop,masterRect.top)+listOffset;
-  const height=Math.max(96,Math.floor(bottom-top-20))+'px';
-  if(list.style.getPropertyValue('--work-list-height')!==height)list.style.setProperty('--work-list-height',height);
+  const documentTop=grid.getBoundingClientRect().top+window.scrollY;
+  const height=Math.max(200,Math.floor(bottom-Math.max(12,documentTop)-12))+'px';
+  if(grid.style.getPropertyValue('--work-pane-height')!==height)grid.style.setProperty('--work-pane-height',height);
  });
 }
-if(online){window.addEventListener('resize',scheduleWorkListFit,{passive:true});window.addEventListener('scroll',scheduleWorkListFit,{passive:true});document.addEventListener('studio-draft-state',scheduleWorkListFit);}
+if(online){
+ window.addEventListener('resize',scheduleWorkListFit,{passive:true});
+ document.addEventListener('studio-draft-state',scheduleWorkListFit);
+ document.addEventListener('studio-panel',scheduleWorkListFit);
+ document.addEventListener('toggle',e=>{if(e.target.id==='workGenrePanel')scheduleWorkListFit()},true);
+}
 function renderWorkList(q){
  const list=$('workMasterList');if(!list)return;
  fitWorkList(list);
