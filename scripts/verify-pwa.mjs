@@ -40,3 +40,7 @@ console.log('AI video PWA and release asset verification passed');
 let htmlCount=0;
 function verifyLinkButtons(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())verifyLinkButtons(file);else if(entry.name.endsWith('.html')){const source=fs.readFileSync(file,'utf8'),head=source.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1];assert.ok(head,'Explicit head missing: '+file);assert.equal((head.match(/href="\/link-buttons\.css\?v=[a-zA-Z0-9_-]+"/g)||[]).length,1,'Common link stylesheet missing or duplicated: '+file);htmlCount++}}}
 verifyLinkButtons(root);assert.ok(htmlCount>7);assert.match(read('admin/index.html'),/<\/head><body>[\s\S]*?id="authPanel"[\s\S]*?<script type="module" src="\.\/online\.js"><\/script><\/body><\/html>/);console.log('Shared link styling verified on '+htmlCount+' HTML pages');
+
+// The retired creator production tools must not be advertised by the main page.
+assert.match(html,/내 작품·통계·요청사항·내 소개/);
+assert.doesNotMatch(html,/내 작품·제작 일정·소개 관리/);
