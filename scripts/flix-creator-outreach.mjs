@@ -4,8 +4,12 @@ export function creatorPreviewUrl(channelId=''){
  const q=new URLSearchParams();if(/^UC[A-Za-z0-9_-]{22}$/.test(channelId))q.set('channel',channelId);q.set('preview','creator');
  return 'https://sosoking.co.kr/creator-studio/approval/?'+q.toString();
 }
-export function creatorConsentUrl(channelId=''){
+function legacyConsentUrl(channelId=''){
  const q=new URLSearchParams({tab:'works'});if(/^UC[A-Za-z0-9_-]{22}$/.test(channelId))q.set('channel',channelId);
+ return 'https://sosoking.co.kr/creator-studio/approval/?'+q.toString();
+}
+export function creatorConsentUrl(channelId=''){
+ const q=new URLSearchParams({tab:'consent'});if(/^UC[A-Za-z0-9_-]{22}$/.test(channelId))q.set('channel',channelId);
  return 'https://sosoking.co.kr/creator-studio/approval/?'+q.toString();
 }
 function previousOutreachDraft(name,work='',channelId=''){
@@ -24,7 +28,7 @@ function previousOutreachDraft(name,work='',channelId=''){
  '',
  '홈페이지와 무료 제작자 공간을 편하게 둘러보신 후 소개 및 참여 여부를 자유롭게 결정해 주세요. 동의를 원하시면 이 안내에 ‘현재 및 향후 공개 작품 소개 및 홍보 댓글 1회 게시에 동의합니다’라고 회신해 주세요. 별도 회원가입은 필요하지 않으며, 원하시면 기존 제작자 공간에서 1회 동의하실 수도 있습니다. 동의하지 않으셔도 불이익은 없으며, 언제든 동의를 철회하실 수 있습니다. 제작자님의 결정에 따라 소개를 유지하거나 공개 중단 요청을 반영하겠습니다.',
  '제작자 공간 둘러보기 (로그인 불필요): '+creatorPreviewUrl(channelId),
- '선택: 제작자 공간에서 동의 (로그인·채널 인증): '+creatorConsentUrl(channelId),
+ '선택: 제작자 공간에서 동의 (로그인·채널 인증): '+legacyConsentUrl(channelId),
  '공개 중단 요청: https://sosoking.co.kr/rights/',
  '',
  '아직 미흡한 부분이 많지만, 제작자분들에게 실질적인 도움이 되는 공간이 될 수 있도록 최선을 다하겠습니다.',
@@ -37,7 +41,7 @@ const greeting=n=>n+'님 안녕하세요! 소소킹AI플레이(AI 영화·드라
 function introduction(w,published){
  return workLabel(w)+'을 인상 깊게 감상하여 '+(published?'현재 소소킹에서 소개하고 있습니다.':'소소킹에서 소개하고자 안내드립니다.');
 }
-export function outreachDraft(name,work='',channelId='',{published=true}={}){
+function legacyOutreachDraft(name,work='',channelId='',{published=true}={}){
  const n=String(name||'제작자').trim().slice(0,120).replace(/[\r\n]+/g,' '),w=String(work||'').trim().slice(0,200).replace(/[\r\n]+/g,' ');
  return {subject:'[소소킹] '+n+'님께 작품 소개 및 참여 안내',body:[
  'https://sosoking.co.kr/',
@@ -52,10 +56,30 @@ export function outreachDraft(name,work='',channelId='',{published=true}={}){
  '',
  '홈페이지와 무료 제작자 공간을 둘러보시고 소개 여부를 자유롭게 결정해 주세요. 현재 및 향후 공개 작품 소개에 동의하신다면 별도 회원가입 없이 이메일 회신 또는 댓글 답글로 알려주시거나 제작자 공간에서 1회 동의하실 수 있습니다. 작품 소개와 홍보 댓글 1회 게시에 대한 동의는 별도 선택이며, 작품 소개만 동의하셔도 됩니다. 회신하지 않으신 것을 동의로 간주하지 않으며 언제든 철회하실 수 있습니다.',
  '제작자 공간 둘러보기 (로그인 불필요): '+creatorPreviewUrl(channelId),
- '선택: 제작자 공간에서 동의 (로그인·채널 인증): '+creatorConsentUrl(channelId),
+ '선택: 제작자 공간에서 동의 (로그인·채널 인증): '+legacyConsentUrl(channelId),
  '',
  '아직 미흡한 부분이 많지만 제작자분들에게 도움이 되는 공간이 되도록 최선을 다하겠습니다.',
  '감사합니다.','소소킹 운영자 드림'
+ ].join('\n')};
+}
+export function outreachDraft(name,work='',channelId='',{published=true}={}){
+ const n=String(name||'제작자').trim().slice(0,120).replace(/[\r\n]+/g,' '),w=String(work||'').trim().slice(0,200).replace(/[\r\n]+/g,' ');
+ return {subject:'[소소킹] '+n+'님께 작품 소개 및 참여 안내',body:[
+ 'https://sosoking.co.kr/',
+ n+'님 안녕하세요! AI 영상 큐레이션 사이트 소소킹AI플레이 운영자입니다. (1인 운영)',
+ workLabel(w)+'을 인상 깊게 감상하여 더 많은 시청자에게 소개'+(published?'하고 있습니다.':'하고자 합니다.'),
+ '',
+ '• 유튜브 공식 플레이어와 원본 링크로 소개합니다. 조회수는 유튜브 집계 기준에 따라 원본 영상에 반영되며, 계정 연결 후 정상 등록된 좋아요와 댓글도 원본에 반영됩니다.',
+ '• 영상 복제나 재업로드는 하지 않습니다. 원본 권리는 기존 권리자에게 그대로 있습니다.',
+ '• 무료 제작자 공간에서 내 작품, 통계, 요청사항, 채널 소개를 관리할 수 있습니다. 이용은 자유이며 별도 관리 의무는 없습니다.',
+ '',
+ '현재 및 향후 공개 작품 소개에 동의하시면 별도 회원가입 없이 공식 이메일 회신 또는 댓글 답글로 알려주세요. 홍보 댓글 1회 게시 동의는 별도 선택입니다. 미회신은 동의로 간주하지 않습니다.',
+ '소개를 원하지 않거나 동의를 철회하려면 회신 또는 아래 공개 해제 요청을 이용해 주세요. 로그인 없이 신청할 수 있으며 확인 후 공개를 중단하겠습니다.',
+ '공개 해제 요청: https://sosoking.co.kr/rights/',
+ '제작자 공간 둘러보기: '+creatorPreviewUrl(channelId),
+ '온라인 동의·철회: '+creatorConsentUrl(channelId),
+ '',
+ '감사합니다. 소소킹 운영자 드림'
  ].join('\n')};
 }
 // Email and comments share exactly the same notice.
@@ -88,9 +112,9 @@ export async function copyAndVisit(channelId,text,{openTab,writeText}){
 }
 
 // Template tokens are rendered once, never evaluated as code or interpreted as HTML.
-function toTemplate(d){return {subject:d.subject,body:d.body.replace('제작자님의 작품을 인상 깊게','{{work}}을 인상 깊게').replace(creatorPreviewUrl(),'{{studioUrl}}').replace(creatorConsentUrl(),'{{consentUrl}}')};}
+function toTemplate(d,consentUrl=creatorConsentUrl()){return {subject:d.subject,body:d.body.replace('제작자님의 작품을 인상 깊게','{{work}}을 인상 깊게').replace(creatorPreviewUrl(),'{{studioUrl}}').replace(consentUrl,'{{consentUrl}}')};}
 export function defaultOutreachTemplate(){return toTemplate(outreachDraft('{{creator}}'))}
-export function recommendedOutreachTemplate(template){if(!template)return defaultOutreachTemplate();const d=validateOutreachTemplate(template),old=toTemplate(previousOutreachDraft('{{creator}}'));return d.subject===old.subject&&d.body===old.body?defaultOutreachTemplate():d;}
+export function recommendedOutreachTemplate(template){if(!template)return defaultOutreachTemplate();const d=validateOutreachTemplate(template),old=[previousOutreachDraft('{{creator}}'),legacyOutreachDraft('{{creator}}')].map(x=>toTemplate(x,legacyConsentUrl()));return old.some(x=>d.subject===x.subject&&d.body===x.body)?defaultOutreachTemplate():d;}
 export function validateOutreachTemplate(value){const subject=String(value?.subject||'').trim(),body=String(value?.body||'').trim();if(!subject||subject.length>300||/[\r\n]/.test(subject)||!body||body.length>6000)throw Error('제목 한 줄 300자, 본문 6,000자 이내로 입력하세요.');for(const match of (subject+'\n'+body).matchAll(/\{\{([^{}]+)\}\}/g))if(!['creator','work','studioUrl','consentUrl'].includes(match[1]))throw Error('지원하지 않는 자동 입력 항목: '+match[1]);if(!body.includes('{{studioUrl}}'))throw Error('본문에 제작자 공간 주소 {{studioUrl}}를 유지하세요.');return {subject,body};}
 export function renderOutreachTemplate(template,name,work='',channelId='',options={}){const d=recommendedOutreachTemplate(template),base=defaultOutreachTemplate();if(d.subject===base.subject&&d.body===base.body)return outreachDraft(name,work,channelId,options);const n=String(name||'제작자').trim().slice(0,120),w=String(work||'').trim().slice(0,200),values={creator:n.replace(/[\r\n]+/g,' '),work:w?'제작자님의 작품 「'+w.replace(/[\r\n]+/g,' ')+'」':'제작자님의 작품',studioUrl:creatorPreviewUrl(channelId),consentUrl:creatorConsentUrl(channelId)};const fill=s=>s.replace(/\{\{(creator|work|studioUrl|consentUrl)\}\}/g,(_,k)=>values[k]);return {subject:fill(d.subject),body:fill(d.body)}}
 
