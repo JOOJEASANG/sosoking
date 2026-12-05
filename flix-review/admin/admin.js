@@ -76,7 +76,8 @@ function fitWorkList(list){
   if(typeof ResizeObserver==='function'){
    workListResizeObserver=new ResizeObserver(scheduleWorkListFit);
    const master=list.closest('.work-master'),dock=$('studioMobileDock');
-   if(master)workListResizeObserver.observe(master);
+   // Observe only controls above the list, not the master whose height we change.
+   if(master)for(const control of master.children)if(control!==list)workListResizeObserver.observe(control);
    if(dock)workListResizeObserver.observe(dock);
   }
  }
@@ -90,7 +91,15 @@ function scheduleWorkListFit(){
   if(!list.isConnected||!window.matchMedia('(min-width:1120px)').matches||!list.getClientRects().length)return;
   const dock=$('studioMobileDock'),dockRect=dock&&!dock.hidden&&dock.getClientRects().length?dock.getBoundingClientRect():null;
   const bottom=Math.min(window.innerHeight,dockRect&&dockRect.height>0?dockRect.top:window.innerHeight);
-  const height=Math.max(96,Math.floor(bottom-list.getBoundingClientRect().top-20))+'px';
+  const master=list.closest('.work-master');
+  if(!master)return;
+  const masterRect=master.getBoundingClientRect();
+  const listOffset=Math.max(0,list.getBoundingClientRect().top-masterRect.top);
+  const stickyTop=Math.max(0,parseFloat(getComputedStyle(master).top)||0);
+  // The sticky parent can move above the viewport at the bottom of its grid.
+  // Never use that negative position to enlarge the list on subsequent frames.
+  const top=Math.max(stickyTop,masterRect.top)+listOffset;
+  const height=Math.max(96,Math.floor(bottom-top-20))+'px';
   if(list.style.getPropertyValue('--work-list-height')!==height)list.style.setProperty('--work-list-height',height);
  });
 }
