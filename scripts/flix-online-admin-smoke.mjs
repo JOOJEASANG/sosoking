@@ -198,6 +198,9 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  // Add temporary overflowing content and wheel repeatedly at the editor bottom.
  await page.locator('.work-detail').evaluate(pane=>{const spacer=document.createElement('div');spacer.id='workScrollTestSpacer';spacer.style.height='1800px';pane.append(spacer);pane.scrollTop=pane.scrollHeight});
  await page.locator('.work-master-detail').scrollIntoViewIfNeeded();
+ // Resizing schedules pane fitting on the next animation frame; scroll only once geometry settles.
+ await page.evaluate(async()=>{for(let frame=0;frame<3;frame++)await new Promise(requestAnimationFrame);const pane=document.querySelector('.work-detail');pane.scrollTop=pane.scrollHeight;});
+ await page.waitForFunction(()=>{const pane=document.querySelector('.work-detail');return pane.scrollHeight>pane.clientHeight&&Math.abs(pane.scrollTop+pane.clientHeight-pane.scrollHeight)<=2},{},{timeout:5000});
  const paneState=()=>page.evaluate(()=>{const pane=document.querySelector('.work-detail'),grid=document.querySelector('.work-master-detail'),list=document.querySelector('#workMasterList');return {pageHeight:document.documentElement.scrollHeight,pageY:window.scrollY,gridHeight:grid.clientHeight,listHeight:list.clientHeight,paneHeight:pane.clientHeight,scrollHeight:pane.scrollHeight,scrollTop:pane.scrollTop}});
  const bounds=await page.locator('.work-detail').boundingBox();
  await page.mouse.move(bounds.x+bounds.width/2,bounds.y+Math.min(bounds.height/2,100));
