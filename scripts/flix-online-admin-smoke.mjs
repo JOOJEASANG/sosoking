@@ -185,31 +185,32 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  assert.ok(await page.locator('#workMasterList .work-master-item[aria-pressed=true]').isVisible());
  const masterGeometry=await page.locator('.work-master-detail').evaluate(e=>{const [a,b]=[...e.children].map(x=>x.getBoundingClientRect());return {left:a.right,right:b.left}});
  assert.ok(masterGeometry.left<=masterGeometry.right);
- // The list fills the available viewport, without disappearing behind the action dock.
+ // Both panes must fit a bounded workspace, independently of the amount of editor content.
  for(const height of [900,1080,800]){
   await page.setViewportSize({width:1440,height});
   await page.waitForFunction(()=>{
-   const list=document.querySelector('#workMasterList'),dock=document.querySelector('#studioMobileDock');
-   const a=list.getBoundingClientRect(),b=dock.getBoundingClientRect(),bottom=dock.hidden?innerHeight:Math.min(innerHeight,b.top);
-   return a.height>96&&bottom-a.bottom>=18&&bottom-a.bottom<=23;
+   const grid=document.querySelector('.work-master-detail'),left=document.querySelector('.work-master'),right=document.querySelector('.work-detail'),list=document.querySelector('#workMasterList');
+   const h=grid.getBoundingClientRect().height;
+   return h>0&&h<=innerHeight&&Math.abs(left.getBoundingClientRect().height-h)<=2&&Math.abs(right.getBoundingClientRect().height-h)<=2&&list.clientHeight>0&&getComputedStyle(right).overflowY==='auto';
   },{},{timeout:5000});
  }
  await page.setViewportSize({width:1440,height:900});
- await page.waitForFunction(()=>{const a=document.querySelector('#workMasterList').getBoundingClientRect(),b=document.querySelector('#studioMobileDock').getBoundingClientRect();return b.top-a.bottom>=18&&b.top-a.bottom<=23},{},{timeout:5000});
-
- // Regression: scrolling past the sticky work master must not inflate its height.
- const oldScroll=await page.evaluate(()=>window.scrollY);
- await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
- for(let i=0;i<3;i++){
-  const geometry=await page.evaluate(async()=>{
-   for(let frame=0;frame<12;frame++)await new Promise(requestAnimationFrame);
-   const list=document.querySelector('#workMasterList');
-   return {height:list.getBoundingClientRect().height,viewport:innerHeight};
-  });
-  assert.ok(geometry.height<=geometry.viewport,'work list must stay bounded even at the bottom of the page');
+ // Add temporary overflowing content and wheel repeatedly at the editor bottom.
+ await page.locator('.work-detail').evaluate(pane=>{const spacer=document.createElement('div');spacer.id='workScrollTestSpacer';spacer.style.height='1800px';pane.append(spacer);pane.scrollTop=pane.scrollHeight});
+ await page.locator('.work-master-detail').scrollIntoViewIfNeeded();
+ const paneState=()=>page.evaluate(()=>{const pane=document.querySelector('.work-detail'),grid=document.querySelector('.work-master-detail'),list=document.querySelector('#workMasterList');return {pageHeight:document.documentElement.scrollHeight,pageY:window.scrollY,gridHeight:grid.clientHeight,listHeight:list.clientHeight,paneHeight:pane.clientHeight,scrollHeight:pane.scrollHeight,scrollTop:pane.scrollTop}});
+ const bounds=await page.locator('.work-detail').boundingBox();
+ await page.mouse.move(bounds.x+bounds.width/2,bounds.y+Math.min(bounds.height/2,100));
+ const initial=await paneState();
+ assert.ok(initial.scrollHeight>initial.paneHeight);
+ assert.ok(Math.abs(initial.scrollTop+initial.paneHeight-initial.scrollHeight)<=2);
+ for(let i=0;i<4;i++){
+  await page.mouse.wheel(0,1000);
+  await page.evaluate(async()=>{for(let frame=0;frame<12;frame++)await new Promise(requestAnimationFrame)});
+  const now=await paneState();
+  for(const key of ['pageHeight','pageY','gridHeight','listHeight','paneHeight','scrollHeight','scrollTop'])assert.ok(Math.abs(now[key]-initial[key])<=2,'editor bottom scroll must not change '+key);
  }
- await page.evaluate(y=>window.scrollTo(0,y),oldScroll);
- await page.waitForFunction(()=>{const a=document.querySelector('#workMasterList').getBoundingClientRect(),b=document.querySelector('#studioMobileDock').getBoundingClientRect();return b.top-a.bottom>=18&&b.top-a.bottom<=23},{},{timeout:5000});
+ await page.locator('.work-detail').evaluate(pane=>{pane.querySelector('#workScrollTestSpacer').remove();pane.scrollTop=0});
 
  // Regression: overflowing lists must never compress multi-line titles into adjacent rows.
  const listLayout=await page.locator('#workMasterList').evaluate(list=>{
