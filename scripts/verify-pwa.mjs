@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {Resvg} from '@resvg/resvg-js';
 
 const root=path.resolve('dist-public');
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
@@ -22,10 +23,24 @@ for(const icon of [...manifest.icons,{src:'/icons/ai-brand-32.png',sizes:'32x32'
  assert.equal(binary.subarray(0,8).toString('hex'),'89504e470d0a1a0a',icon.src);
  assert.equal(binary.readUInt32BE(16),width,icon.src);
  assert.equal(binary.readUInt32BE(20),height,icon.src);
+ // Decode the generated PNG and check all four corners, including the
+ // original artwork's inner corners in the padded maskable icon.
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+width+'" height="'+height+'"><image width="'+width+'" height="'+height+'" xlink:href="data:image/png;base64,'+binary.toString('base64')+'"/></svg>';
+ const pixels=new Resvg(svg).render().pixels;
+ assert.equal(pixels.length,width*height*4,icon.src+' RGBA');
+ const inset=icon.purpose==='maskable'?96:0,extent=width-inset*2;
+ for(const [u,v] of [[0,0],[.1,.02],[.02,.1],[.05,.05]]){
+  const x=inset+Math.floor(extent*u),y=inset+Math.floor(extent*v);
+  for(const [xx,yy] of [[x,y],[width-1-x,y],[x,height-1-y],[width-1-x,height-1-y]]){
+   const offset=(yy*width+xx)*4;
+   assert.ok(pixels[offset]<40&&pixels[offset+1]<40&&pixels[offset+2]<40&&pixels[offset+3]===255,icon.src+' white or transparent corner at '+xx+','+yy);
+  }
+ }
+
 }
 const html=read('index.html');
 assert.match(html,/<link\b[^>]*rel="manifest"[^>]*href="\/manifest\.webmanifest(?:\?[^\"]*)?"/);
-assert.match(html,/<link\b[^>]*rel="apple-touch-icon"[^>]*href="\/icons\/ai-brand-180\.png"/);
+assert.match(html,/<link\b[^>]*rel="apple-touch-icon"[^>]*href="\/icons\/ai-brand-180\.png(?:\?[^"]*)?"/);
 assert.match(html,/<script\b[^>]*src="\/viewer-entry\.js(?:\?[^\"]*)?"/);
 assert.match(read('register-sw.js'),/serviceWorker\.register\('\/sw\.js'\)/);
 // The current app deliberately drops legacy caches rather than serving stale
