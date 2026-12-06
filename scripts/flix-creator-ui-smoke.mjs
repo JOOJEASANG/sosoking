@@ -60,6 +60,14 @@ try{
  await page.goto(base+'/rights/?channel='+scoped);
  await page.waitForFunction(channel=>document.querySelector('#rightsToConsent')?.getAttribute('href')==='/creator-studio/approval/?tab=consent&channel='+channel,scoped);
  assert.ok(await page.locator('#rightsToConsent').isVisible());
+ assert.equal(await page.locator('#rightsSearch').inputValue(),scoped);
+ for(const width of [320,390,768,1280]){
+  await page.setViewportSize({width,height:844});
+  const layout=await page.locator('#rightsSearch').evaluate(input=>{const r=input.getBoundingClientRect(),b=document.querySelector('#rightsFind').getBoundingClientRect(),f=document.querySelector('#rightsForm').getBoundingClientRect(),css=getComputedStyle(input);return {left:r.left,right:r.right,formRight:f.right,buttonRight:b.right,height:r.height,buttonHeight:b.height,radius:parseFloat(css.borderTopLeftRadius),font:parseFloat(css.fontSize),overflow:document.documentElement.scrollWidth>innerWidth+1}});
+  assert.ok(layout.left>=0&&layout.right<=layout.formRight+1&&layout.buttonRight<=layout.formRight+1&&!layout.overflow,'rights form overflow '+width);
+  assert.ok(layout.height>=44&&layout.buttonHeight>=44&&layout.radius>=10&&layout.font>=16,'rights input styling '+width);
+ }
+ await page.setViewportSize({width:390,height:844});
  await page.locator('#rightsToConsent').click();
  await page.locator('#consentEntry').waitFor({state:'visible'});
  assert.ok(await page.locator('#consentLogin').isVisible());
