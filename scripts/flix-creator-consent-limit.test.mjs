@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {createRequestLimiter} from '../server/creator-consent-limit.mjs';
+test('per-token and global limits reset after the window without database writes',()=>{let now=0;const allow=createRequestLimiter({now:()=>now,tokenMax:2,globalMax:4});assert.equal(allow('a'),true);assert.equal(allow('a'),true);assert.equal(allow('a'),false);assert.equal(allow('b'),true);assert.equal(allow('c'),false);now=60000;assert.equal(allow('a'),true);assert.equal(allow('c'),true)});
