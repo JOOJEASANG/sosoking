@@ -38,7 +38,7 @@ export function mountQuickConsent(root,{config,channelId='',request=fetch,google
     client.requestAccessToken({prompt:'select_account'});
    }catch(e){fail(e.message||'YouTube 계정 연결 실패')}
   });auth.className='consent-agree';auth.disabled=!oauth||!config;
-  content.append(auth,link('기존 인증 제작자 공간 (선택)','/creator-studio/approval/?tab=consent&manual=1'+suffix),link('로그인 없이 권리 신고 (본인 미인증 · 관리자 확인)',rights));
+  content.append(auth,link('기존 인증 제작자 공간 (선택)','/creator-studio/approval/?tab=consent&manual=1'+suffix),link('로그인 없이 권리 신고 (본인 미인증 · 관리자 확인)',rights),link('운영자 문의','mailto:sosoday1976@gmail.com'));
   if(!config){say('자동 채널 인증은 OAuth 및 서버 설정 완료 후 이용할 수 있습니다. 공식 채널·이메일로 회신하거나 권리 신고를 이용해 주세요.');return}
   say(oauth?'':'YouTube 인증 연결 준비 중');
   if(!oauth){Promise.resolve().then(()=>googleReady()).then(()=>{oauth=googleApi();if(!oauth)throw Error('Google 인증 연결 실패');if(content.contains(auth)){auth.disabled=false;say('')}}).catch(()=>say('YouTube 인증 연결을 준비하지 못했습니다. 새로고침하거나 공식 회신을 이용하세요.'))}
