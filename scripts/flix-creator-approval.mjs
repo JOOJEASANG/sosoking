@@ -143,23 +143,32 @@ function channelNoticeCopyButton(channelId,name,version){
  const finish=result=>{if(current())status(name+' · 안내문 복사 완료. '+(result.opened?'공식 YouTube 채널을 새 탭에서 열었습니다. 댓글 또는 이메일에 직접 붙여넣으세요.':'팝업이 차단되었거나 탭이 닫혔습니다. 공식 YouTube 채널 방문 링크를 누르세요.'))};
  const b=tone(btn('안내문 복사 · 채널 이동',()=>action(b,async()=>{
   if(!current())throw Error('관리자 권한이 필요합니다.');
-  let draft=null,loadError=null;
-  // Reserve the tab within the click, before loading the saved channel-specific notice.
-  const result=await copyAndVisit(channelId,'',{openTab,canVisit:current,writeText:async()=>{
-   try{
-    const [template,catalog]=await Promise.all([
-     getDocFromServer(doc(db,'flixCreatorSettings','outreachTemplate')),
-     getDocFromServer(doc(db,'flixPublic','catalog')).catch(()=>null)
-    ]);
-    if(!current())throw Error('로그인 변경');
-    let published=false;
-    try{published=validateCatalog(JSON.parse(catalog.data().json)).some(w=>!w.hidden&&w.sourceChannelId===channelId)}catch{}
-    draft=registeredChannelNotice(template.data(),name,channelId,{published});
-   }catch(e){loadError=e;throw e}
+  // Start the clipboard write on the click, before awaiting the server. A
+  // promised ClipboardItem supports browsers that require user activation.
+  const pending=(async()=>{
+   const [template,catalog]=await Promise.all([
+    getDocFromServer(doc(db,'flixCreatorSettings','outreachTemplate')),
+    getDocFromServer(doc(db,'flixPublic','catalog')).catch(()=>null)
+   ]);
+   if(!current())throw Error('로그인 변경');
+   let published=false;
+   try{published=validateCatalog(JSON.parse(catalog.data().json)).some(w=>!w.hidden&&w.sourceChannelId===channelId)}catch{}
+   return registeredChannelNotice(template.data(),name,channelId,{published});
+  })();
+  const result=await copyAndVisit(channelId,'',{openTab,openAfterCopy:true,canVisit:current,writeText:async()=>{
+   if(typeof ClipboardItem==='function'&&typeof navigator.clipboard?.write==='function'){
+    try{
+     const blob=pending.then(draft=>new Blob([draft.body],{type:'text/plain'}));
+     // Handle rejection even if the browser rejects the clipboard write first.
+     void blob.catch(()=>{});
+     await navigator.clipboard.write([new ClipboardItem({'text/plain':blob})]);return;
+    }catch{}
+   }
+   const draft=await pending;if(!current())throw Error('로그인 변경');
    await navigator.clipboard.writeText(draft.body);
   }});
+  const draft=await pending;
   if(!current())return;
-  if(loadError)throw loadError;
   if(result.copied){finish(result);return}
   // A fresh user gesture can recover clipboard access; copy first so the popup
   // cannot steal focus. A manual official-channel link is always available.
