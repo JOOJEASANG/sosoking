@@ -56,6 +56,16 @@ try{
  await page.goto(base+'/creator-studio/approval/?preview=creator&tab=profile&channel='+scoped);await page.getByLabel('소개',{exact:true}).waitFor();assert.ok(await page.getByRole('button',{name:'YouTube 채널 소개 가져오기',exact:true}).isDisabled());assert.equal(await page.locator('#body form textarea').count(),1);assert.equal(await page.getByLabel('제작자명',{exact:true}).inputValue(),'예시 AI 스튜디오');assert.equal(await page.locator('#body a[href*="/about"]').count(),1);
  assert.deepEqual(guestRequests,[],'explicit guest preview must not fetch Firebase configuration or private data');
  page.off('request',monitor);
+ // Previously sent withdrawal links still lead to a clearly separated consent entry.
+ await page.goto(base+'/rights/?channel='+scoped);
+ await page.waitForFunction(channel=>document.querySelector('#rightsToConsent')?.getAttribute('href')==='/creator-studio/approval/?tab=consent&channel='+channel,scoped);
+ assert.ok(await page.locator('#rightsToConsent').isVisible());
+ await page.locator('#rightsToConsent').click();
+ await page.locator('#consentEntry').waitFor({state:'visible'});
+ assert.ok(await page.locator('#consentLogin').isVisible());
+ assert.equal(await page.locator('#channelConsent input').count(),0);
+ assert.ok(await page.locator('#consentEntry a[href="/rights/?channel='+scoped+'"]').isVisible());
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  // Check the real consent UI using mocked persistence, not production data.
  await page.evaluate(async()=>{const {mountChannelConsent}=await import('/creator-studio/channel-consent.js');const root=document.querySelector('#body');root.replaceChildren();window.consentCalls=0;mountChannelConsent(root,{channelName:'Fixture',save:async()=>{window.consentCalls++}})});
  assert.ok(await page.getByRole('button',{name:'동의하기',exact:true}).isDisabled());await page.locator('#channelConsent input').check();await page.getByRole('button',{name:'동의하기',exact:true}).click();assert.equal(await page.evaluate(()=>window.consentCalls),1);

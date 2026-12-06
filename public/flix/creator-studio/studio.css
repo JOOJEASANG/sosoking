@@ -118,3 +118,11 @@ html[data-workspace=creator] #workspaceCreatorBrand:hover{background:transparent
 
 
 .profile-import-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.profile-import-actions a{display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--border);border-radius:4px}.profile-import-actions button{margin:0}html[data-workspace=creator] #body form textarea{white-space:pre-wrap}@media(max-width:900px){html[data-workspace=creator] body:has(#creatorWorkspaceNav:not([hidden])){padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}html[data-workspace=creator] #body :is(button,a,input,textarea,select){scroll-margin-bottom:75px}}
+
+/* Consent is the primary action; withdrawal remains separate and accessible. */
+html[data-workspace=creator] .creator-rights-access a:first-child,.consent-entry-link,.channel-consent #consentLogin,.channel-consent .consent-agree{background:#295649;border:1px solid #62ac92;color:#e9fff5;font-weight:700}
+html[data-workspace=creator] .creator-rights-access a:first-child:hover,.consent-entry-link:hover,.channel-consent #consentLogin:hover,.channel-consent .consent-agree:not(:disabled):hover{background:#356b58;color:#fff}
+.consent-entry-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border-radius:4px;margin:8px 0}
+.channel-consent #consentLogin,.channel-consent .consent-agree{display:block;width:100%;min-height:48px;margin:12px 0;font-size:15px}
+.channel-consent .consent-rights-link{margin:12px 0 0;font-size:12px;background:transparent;border-color:#59606e;color:#d5d9e2}
+.consent-entry ol{padding-left:24px;line-height:1.8;color:#e5e8f0}
