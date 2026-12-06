@@ -60,6 +60,8 @@ const clientId=(process.env.YOUTUBE_OAUTH_CLIENT_ID||'').trim(),publicApiKey=(pr
 if(clientId&&!/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(clientId))throw Error('Invalid public OAuth client ID');
 if(publicApiKey&&!/^[A-Za-z0-9_-]{20,100}$/.test(publicApiKey))throw Error('Invalid restricted browser API key');
 fs.writeFileSync(path.join(dest,'youtube-config.json'),JSON.stringify({clientId,publicApiKey}));
+const consentClient=(process.env.CREATOR_CONSENT_OAUTH_CLIENT_ID||'').trim(),consentEndpoint=(process.env.CREATOR_CONSENT_ENDPOINT||'').trim();
+fs.writeFileSync(path.join(dest,'creator-consent-config.json'),JSON.stringify({clientId:consentClient,endpoint:consentEndpoint}));
 
 await bundle({entryPoints:['scripts/flix-intake-client.mjs'],outfile:path.join(dest,'intake-client.js'),bundle:true,format:'esm',platform:'browser',minify:true});
 
