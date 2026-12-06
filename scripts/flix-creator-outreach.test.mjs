@@ -40,3 +40,22 @@ test('registered channel copy includes the selected official channel and both sc
  assert.match(custom.body,/직접 작성/);assert.ok(custom.body.includes('대상 채널: 채널 C'));assert.ok(custom.body.includes(creatorConsentUrl(a)));
  assert.throws(()=>registeredChannelNotice(null,'채널','bad'));
 });
+
+test('registered channel notice opens only the selected official channel after copying',async()=>{
+ const id='UC'+'z'.repeat(22),notice=registeredChannelNotice(null,'테스트 채널',id,{published:true}),calls=[];
+ let allowed=true;
+ const tab={opener:{},location:{replace(url){calls.push(url)}},close(){calls.push('close')}};
+ const openTab=()=>{calls.push('reserve');return tab};
+ const writeText=async()=>{calls.push('copy');assert.ok(notice.body.includes(officialChannelLink(id)))};
+ assert.deepEqual(await copyAndVisit(id,'',{openTab,writeText,canVisit:()=>allowed}),{copied:true,opened:true});
+ assert.deepEqual(calls,['reserve','copy',officialChannelLink(id)]);assert.equal(tab.opener,null);
+ calls.length=0;
+ assert.deepEqual(await copyAndVisit(id,notice.body,{openTab,writeText,openAfterCopy:true}),{copied:true,opened:true});
+ assert.deepEqual(calls,['copy','reserve',officialChannelLink(id)]);
+ calls.length=0;
+ assert.deepEqual(await copyAndVisit(id,notice.body,{openTab,writeText:async()=>{allowed=false},canVisit:()=>allowed}),{copied:true,opened:false});
+ assert.deepEqual(calls,['reserve','close']);
+ calls.length=0;
+ assert.deepEqual(await copyAndVisit(id,notice.body,{openTab,writeText:async()=>{throw Error('clipboard')},openAfterCopy:true}),{copied:false,opened:false});
+ assert.deepEqual(calls,[]);
+});
