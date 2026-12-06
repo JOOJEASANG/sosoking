@@ -13,6 +13,8 @@ export function newVisibleChannels(before,after){
  const old=new Map(before.map(w=>[w.id,w]));
  return [...new Set(after.filter(w=>!w.hidden&&/^UC[A-Za-z0-9_-]{22}$/.test(w.sourceChannelId||'')&&[...visible(w)].some(id=>old.get(w.id)?.sourceChannelId!==w.sourceChannelId||!visible(old.get(w.id)).has(id))).map(w=>w.sourceChannelId))];
 }
+// Metadata repair must not accidentally expose a previously withdrawn channel when a missing channel ID is filled in.
+export async function hideNewlyIdentifiedWithdrawnChannels(before,after,readConsent){const ids=newVisibleChannels(before,after);const states=await Promise.all(ids.map(readConsent));const blocked=new Set(ids.filter((_,i)=>states[i]?.state==='withdrawn'));return blocked.size?after.map(w=>blocked.has(w.sourceChannelId)&&!w.hidden?{...w,hidden:true}:w):after;}
 // Read consent in the same transaction as each admin publication.
 export async function assertChannelPublicationAllowed(before,after,readConsent){
  const channels=newVisibleChannels(before,after);

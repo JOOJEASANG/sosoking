@@ -5,7 +5,7 @@
 - 별도 Firebase Auth 회원을 생성하지 않는다. 기존 댓글·좋아요에 사용되는 Google Identity Services의 계정 선택 방식(prompt: select_account)과 동일 OAuth 클라이언트를 사용하되, 별도의 YouTube 읽기 전용 OAuth 토큰으로 서버가 tokeninfo(대상 OAuth 클라이언트·만료·scope) 및 channels.list(mine=true)를 확인한다.
 - 확인된 등록 채널만 상태 조회 및 명시적 선택을 저장한다. 토큰, Google 이름/이메일은 저장하지 않는다. 기존 flixCreatorConsent 문서와 철회 처리 worker를 그대로 사용하고 기존 UID는 보존한다. 신규 동의 전용 기록은 채널 기반 식별자를 사용한다. 동의는 제작자 공간 권한을 생성하지 않는다.
 - 기존 제작자 공간 이용/수동 인증은 별도 선택이며, 인증 실패 시 공식 회신 또는 공개 해제 요청도 가능하다. 자동 인증 기록의 직접 수정은 자동 인증 화면에서 다시 검증 후 진행한다. 기존 사용자 계정 삭제는 별도 운영자 확인 절차이며 이 변경으로 자동 삭제하지 않는다.
-- 서버는 동의 전용 요청만 처리한다. 작품, 댓글, 채널 수정 권한을 요청하지 않는다. 철회 요청은 기존 예약 작업이 공개 중단을 처리한다. 미응답은 동의가 아니다.
+- 서버는 동의 전용 요청만 처리한다. 작품, 댓글, 채널 수정 권한을 요청하지 않는다. 인증 서버의 철회는 공개 목록과 동의 상태를 단일 트랜잭션으로 중단 처리한다. 기존 예약 작업은 이전 대기 요청과 수동 인증 경로의 안전망으로 유지한다. 처리 완료 후에도 시청 캐시(최대 5분)와 검색엔진 갱신 지연이 있을 수 있다. 인스턴스당 1분 전역 120회/토큰별 8회 제한을 적용하며 메모리만 사용한다. 이는 분산 공격에 대한 완전한 방어가 아니다. 인증 실패 및 권리 문의: sosoday1976@gmail.com. 미응답은 동의가 아니다.
 
 ## 활성화 전 운영자 확인 (기본값 비활성)
 1. Google Cloud의 프로젝트 sosoking-481e6에서 YouTube Data API v3 활성화, OAuth 동의 화면 및 Web application OAuth 클라이언트 준비. 허용된 JavaScript origins에 실제 운영 도메인과 사용할 Firebase Hosting 도메인 등록. `https://www.googleapis.com/auth/youtube.readonly` scope 추가 및 필요한 공개 앱 OAuth 검증 완료. 기존 댓글·좋아요용 Web OAuth 클라이언트(`YOUTUBE_OAUTH_CLIENT_ID`)를 그대로 사용한다. 기존 youtube.force-ssl 권한은 유지하며 동의·철회에는 youtube.readonly만 요청한다.
