@@ -169,3 +169,8 @@ html[data-workspace=creator] .creator-rights-access a:first-child:hover,.consent
  #profiles.grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
  .creator-owned-works{gap:14px}
 }
+
+/* Match the actual border boxes of the creator-management button and preview link. */
+html[data-workspace=admin] #body>.creator-admin-actions{align-items:center;gap:6px}
+html[data-workspace=admin] #body>.creator-admin-actions>:is(button,a[href]){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:44px;height:44px;min-width:0;padding:8px 12px;margin:0;line-height:1.35;font-size:13px;font-weight:600;border-width:1px;border-style:solid;border-radius:4px;text-align:center;white-space:normal}
+@media(max-width:600px){html[data-workspace=admin] #body>.creator-admin-actions>:is(button,a[href]){flex:1 1 130px}}
