@@ -68,3 +68,7 @@ for(const file of htmlFiles){
  }
 }
 console.log('AI video SEO verification passed: '+urls.length+' sitemap URLs, '+htmlFiles.length+' HTML pages');
+
+// Production details cannot expose a clickable original link until current publication has been checked.
+if(read('index.html').includes('data-live-catalog="required"'))for(const address of urls){const route=new URL(address).pathname;if(!route.startsWith('/works/'))continue;const html=read(path.join(route,'index.html'));if(!html.includes('id="seoWorkContent"'))continue;assert.doesNotMatch(html,/<a class="original-link" href=/);for(const a of html.matchAll(/<a class="original-link"[^>]*>/g))assert.match(a[0],/data-verified-href="https:\/\/www\.youtube\.com\/watch\?v=[^"]+" aria-disabled="true"/)}
+for(const route of ['index.html','privacy/index.html','terms/index.html','rights/index.html'])assert.ok(read(route).includes('mailto:sosoday1976@gmail.com'),'Missing operator contact: '+route);
