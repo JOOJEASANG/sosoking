@@ -474,3 +474,13 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
 
 @media(min-width:901px){.studio-workbar{display:none}}@media(max-width:900px){.studio-workbar{grid-template-columns:repeat(3,minmax(0,1fr))}.studio-workbar button{flex-direction:row;min-height:44px;gap:4px;font-size:12px}}
 
+
+/* Keep the admin's compact grid and episode heights; refine the input surfaces only. */
+:where(#authPanel,#workspace,dialog) :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range]):not([type=color]),select,textarea){
+ box-sizing:border-box;min-width:0;max-width:100%;border-color:#454955;background:#20232c;color:#f0f0f4;color-scheme:dark;
+}
+#authPanel :is(input:not([type=checkbox]):not([type=radio]),select,textarea){border-radius:10px}
+#workspace :is(#workSearch,#works,#creatorHandle,#creatorVideoSearch,#query,#links){border-radius:8px}
+:where(#authPanel,#workspace,dialog) :is(input,textarea)::placeholder{color:#a1a6b3;opacity:1}
+:where(#authPanel,#workspace,dialog) :is(input:not([type=checkbox]):not([type=radio]),textarea,select):focus{border-color:#d58c9c;outline:2px solid #d58c9c55;outline-offset:2px}
+.channel-prefix-field>input:focus{outline:none}

@@ -128,3 +128,15 @@ html[data-workspace=creator] .creator-rights-access a:first-child:hover,.consent
 .consent-entry ol{padding-left:24px;line-height:1.8;color:#e5e8f0}
 
 .quick-consent{max-width:640px;margin:12px auto}.quick-consent select{width:100%;max-width:100%;margin:8px 0}.quick-consent button{width:100%;margin:8px 0}.quick-consent a{display:inline-flex;margin:6px 8px 6px 0;overflow-wrap:anywhere}.quick-consent .consent-agree{min-height:52px}.quick-consent .consent-withdraw{min-height:48px}.quick-consent [role=status]{white-space:normal}
+
+/* Soften real text fields and selects without resizing checkboxes or navigation. */
+:where(main,dialog) :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range]):not([type=color]),select,textarea){
+ box-sizing:border-box;min-width:0;max-width:100%;border-radius:10px;border-color:#454955;background:#20232c;color:#f0f0f4;color-scheme:dark;
+}
+:where(main,dialog) :is(input,textarea)::placeholder{color:#a1a6b3;opacity:1}
+:where(main,dialog) :is(input:not([type=checkbox]):not([type=radio]),textarea,select):focus{border-color:#d58c9c;outline:2px solid #d58c9c55;outline-offset:2px}
+.outreach-dialog form :is(input:not([type=checkbox]):not([type=radio]),textarea,select){border-radius:10px}
+@media(max-width:900px){:where(main,dialog) :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range]):not([type=color]),select,textarea){font-size:16px;min-height:44px}}
+/* A prefixed channel input is visually one field, not two bordered boxes. */
+.channel-prefix-field{border-color:#454955;border-radius:10px;background:#20232c}
+.channel-prefix-field>input:focus{outline:none}
