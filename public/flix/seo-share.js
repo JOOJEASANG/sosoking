@@ -6,13 +6,14 @@ if(play&&/^[1-9]\d{0,4}$/.test(ep||'')){const href=new URL(play.href,location.or
 
 // Search the already rendered, crawlable catalog without database reads.
 import {workFormat} from './advanced-discovery.js?v=format20261201';
+import {hasGenre} from './curation-core.js';
 import {isCurrentDetail,isCurrentEpisode} from './publication-view.js';
 let format='';const search=document.getElementById('discoverySearch');if(search){const cards=[...document.querySelectorAll('[data-discovery-card]')],count=document.getElementById('discoveryCount'),empty=document.getElementById('discoveryEmpty');const apply=()=>{const q=search.value.trim().normalize('NFKC').toLocaleLowerCase('ko');let n=0;for(const card of cards){card.hidden=card.dataset.unpublished==='true'||!!format&&card.dataset.workFormat!==format||!card.textContent.normalize('NFKC').toLocaleLowerCase('ko').includes(q);if(!card.hidden)n++}count.textContent=n+'개';empty.hidden=n!==0||(!q&&!format)};search.addEventListener('input',apply);document.querySelectorAll('[data-format]').forEach(b=>b.addEventListener('click',()=>{format=b.dataset.format;document.querySelectorAll('[data-format]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.format===format)));apply()}))}
 
 // The static SEO document remains crawlable; visible genre metadata uses the
 // same five-minute shared public catalog as the viewer, not a separate API.
 import {cachedRecord,CATALOG_CACHE,CATALOG_TTL} from './data-cache.js';
-const workNodes=[...document.querySelectorAll('[data-work-id]')];
+const workNodes=[...document.querySelectorAll('[data-work-id]')],collectionGenre=document.querySelector('[data-seo-genre]')?.dataset.seoGenre;
 let refreshToken=0,lastCheck=0;
 function applyLiveGenres(items){
  if(!Array.isArray(items))return;
@@ -20,7 +21,7 @@ function applyLiveGenres(items){
  const detail=document.getElementById('seoWorkContent'),unavailable=document.getElementById('seoWorkUnavailable');
  if(detail&&unavailable){const id=detail.querySelector('[data-work-id]')?.dataset.workId;const valid=detail.dataset.episodeNumber?isCurrentEpisode(current.get(id),Number(detail.dataset.episodeNumber),detail.dataset.sourceSignature):isCurrentDetail(current.get(id),detail.dataset.sourceSignature);detail.hidden=!valid;unavailable.hidden=valid;const robots=document.querySelector('meta[name="robots"]');if(robots)robots.content=valid?'index,follow':'noindex,follow';}
  for(const node of workNodes){const w=current.get(node.dataset.workId);
-  if(!w||(node.dataset.recentSignature&&!isCurrentDetail(w,node.dataset.recentSignature))){if(node.matches('[data-discovery-card]')){node.dataset.unpublished='true';node.hidden=true}continue}
+  if(!w||(collectionGenre&&!hasGenre(w.genre,collectionGenre))||(node.dataset.recentSignature&&!isCurrentDetail(w,node.dataset.recentSignature))){if(node.matches('[data-discovery-card]')){node.dataset.unpublished='true';node.hidden=true}continue}
   if(node.matches('[data-discovery-card]')&&!node.dataset.recentSignature){const image=node.querySelector('img');if(image&&w.episodes?.[0]?.videoId)image.src='https://i.ytimg.com/vi/'+w.episodes[0].videoId+'/hqdefault.jpg';}
   delete node.dataset.unpublished;
   const card=node.querySelector('[data-live-genre]'),detail=node.querySelector('[data-live-detail-genre]');
