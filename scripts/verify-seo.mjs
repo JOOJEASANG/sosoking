@@ -35,6 +35,10 @@ for(const address of urls){
  assert.ok(schemas.some(schema=>schema['@context']==='https://schema.org'&&schema.url===address),address);
 }
 const home=read('index.html');
+assert.match(home,/<title>한국 AI 드라마 정주행·AI 영화 무료 시청 \| 소소킹<\/title>/);
+assert.match(home,/<h1 class="brand-slogan">한국 AI 드라마·영화 정주행<\/h1>/);
+for(const route of ['/category/drama/','/category/film/','/completed/','/binge/'])if(urls.includes(origin+route))assert.ok(home.match(/<nav class="home-search-links"[^>]*>[\s\S]*?<\/nav>/)?.[0].includes('href="'+route+'"'),'Missing visible home discovery link: '+route);
+for(const url of urls.filter(x=>x.includes('/category/genre-'))){const html=read(path.join(new URL(url).pathname,'index.html'));assert.match(html,/data-seo-genre="[^"]+"/);assert.ok((html.match(/data-discovery-card/g)||[]).length>=3,'Thin genre collection');assert.ok(home.includes('href="'+new URL(url).pathname+'"'),'Missing genre discovery link')}
 const footer=home.match(/<details class="footer-settings footer-fold" id="footerDetails">[\s\S]*?<\/details>/)?.[0];assert.ok(footer,'Missing collapsed site information');for(const route of ['/rights/','/privacy/','/terms/','/works/','/creators/'])assert.ok(footer.includes('href="'+route+'"'),'Missing footer link: '+route);assert.ok(footer.includes('id="analyticsToggle"'));
 for(const route of ['/works/','/creators/'])assert.ok(home.includes('href="'+route+'"'),'Missing crawlable home link: '+route);
 const hasDated=works.some(w=>w.episodes.some(e=>e.publishedAt&&e.publishedAt<=new Date().toISOString().slice(0,10)));assert.equal(urls.includes(origin+'/latest/'),hasDated);assert.equal(home.includes('href="/latest/"'),hasDated);
