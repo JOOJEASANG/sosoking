@@ -484,3 +484,25 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
 :where(#authPanel,#workspace,dialog) :is(input,textarea)::placeholder{color:#a1a6b3;opacity:1}
 :where(#authPanel,#workspace,dialog) :is(input:not([type=checkbox]):not([type=radio]),textarea,select):focus{border-color:#d58c9c;outline:2px solid #d58c9c55;outline-offset:2px}
 .channel-prefix-field>input:focus{outline:none}
+
+/* Tablet working space: keep the editor readable while preserving existing dock and split-pane mechanics. */
+#workspace .studio-content,#workspace .work-master,#workspace .work-detail,#workspace .creator-board>div{min-width:0}
+#workspace .studio-content :is(h2,h3,label,.studio-help){overflow-wrap:anywhere}
+#workspace .studio-content :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea){box-sizing:border-box}
+@media(min-width:700px) and (max-width:900px){
+ #workspace .studio-content section[data-studio-panel]{padding:14px}
+ #workspace .creator-board{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+}
+@media(min-width:901px) and (max-width:1119px){
+ #workspace .workspace-shell{grid-template-columns:180px minmax(0,1fr);gap:14px}
+ #workspace .studio-content section[data-studio-panel]{padding:12px}
+ #workspace .studio-sidebar{padding:8px}
+}
+@media(max-width:480px){
+ #workspace .studio-content section[data-studio-panel]{padding:10px}
+ #workspace .studio-content section[data-studio-panel]>h2{line-height:1.4}
+}
+@media(hover:none) and (pointer:coarse){
+ #authPanel input:not([type=checkbox]):not([type=hidden]){font-size:16px;min-height:44px}
+ #workspace .studio-content :is(#workSearch,#works,#creatorHandle,#creatorVideoSearch,#query,#candidateKind,#candidateSort){min-height:44px;font-size:16px}
+}

@@ -429,3 +429,42 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
 #mainContent :is(#search,#submitLink,#ytComment)::placeholder,#quickEditor :is(input,textarea)::placeholder{color:#a1a6b3;opacity:1}
 #mainContent :is(#submitLink,#submitKind,#reportKind,#ratingScore,#ytComment):focus,#quickEditor :is(input:not([type=checkbox]):not([type=radio]),textarea,select):focus{border-color:#d58c9c;outline:2px solid #d58c9c55;outline-offset:2px}
 @media(max-width:760px){#mainContent :is(#ratingScore,#ytComment),#quickEditor :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea,select){font-size:16px}#quickEditor :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select){min-height:44px}}
+
+/* Responsive refinement: maintain navigation behavior and distinguish phone, tablet and desktop layouts. */
+#mainContent,#siteFooter{box-sizing:border-box;min-width:0}
+#mainContent .work,#mainContent .work .details,#mainContent .section-head>*,#mainContent .search-field>*{min-width:0}
+#mainContent .work strong,#mainContent .work .details .meta{overflow-wrap:anywhere}
+#quickEditor{box-sizing:border-box;max-width:calc(100% - 24px);max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overscroll-behavior:contain;scroll-padding:12px}
+#quickEditor .quick-editor-head>*{min-width:0;overflow-wrap:anywhere}
+#quickEditor .quick-editor-actions>*{min-height:44px;max-width:100%}
+@media(max-width:480px){
+ :root{--site-gutter:12px;--public-gap:10px}
+ #quickEditor{padding:12px}
+ #quickEditor .quick-editor-actions>*{flex:1 1 130px}
+ #mainContent .search-field{max-width:100%}
+ #mainContent .section-head h2{line-height:1.4}
+}
+@media(min-width:700px) and (max-width:1000px){
+ :root{--site-gutter:20px;--public-gap:14px}
+ #listing .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #mainContent .section{margin-bottom:26px}
+ #mainContent .work .details{padding:9px 4px}
+ #mainContent .work strong{font-size:14px}
+ #mainContent .work .details .meta{font-size:12px}
+ #mainContent #filters>select{min-height:44px;font-size:16px}
+ #mainContent #quickTools>button:not([hidden]){min-height:44px}
+ .watch-heading h2{font-size:22px}
+ .episode-panel .episode{padding:10px}
+}
+@media(min-width:960px) and (max-width:1000px) and (orientation:landscape) and (min-height:600px){
+ .watch-layout{grid-template-columns:minmax(0,1fr) minmax(260px,30%);gap:16px}
+ .episode-panel #episodes{max-height:min(55dvh,620px);overflow-y:auto;overscroll-behavior-y:contain}
+}
+@media(min-width:1001px){
+ #listing .grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
+ #mainContent .work .details{padding:10px 4px}
+}
+@media(hover:none) and (pointer:coarse){
+ #mainContent #filters select,#mainContent #quickTools>button:not([hidden]),#mainContent .chips button{min-height:44px}
+ #mainContent #filters select{font-size:16px}
+}
