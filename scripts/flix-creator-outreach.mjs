@@ -103,11 +103,16 @@ export function officialChannelLink(channelId,url){if(!/^UC[A-Za-z0-9_-]{22}$/.t
 export function mailDraft(email,subject,body){const to=String(email||'').trim();if(to&&!/^[^\s@,;<>?&#%]+@[^\s@,;<>?&#%]+\.[^\s@,;<>?&#%]+$/.test(to))throw Error('이메일 주소를 확인하세요.');if(/[\r\n]/.test(subject))throw Error('제목은 한 줄로 작성하세요.');return 'mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body)}
 
 // Reserve a tab during the user gesture; navigate only after successful clipboard write.
-export async function copyAndVisit(channelId,text,{openTab,writeText}){
+export async function copyAndVisit(channelId,text,{openTab,writeText,canVisit=()=>true,openAfterCopy=false}){
  const url=officialChannelLink(channelId);let tab=null;
- try{tab=openTab();if(tab)tab.opener=null}catch{tab=null}
- try{await writeText(text)}catch(error){try{tab?.close()}catch{}return {copied:false,opened:false}}
- try{if(tab&&!tab.closed){tab.location.replace(url);return {copied:true,opened:true}}}catch{try{tab?.close()}catch{}}
+ const reserve=()=>{try{tab=openTab();if(tab)tab.opener=null}catch{try{tab?.close()}catch{}tab=null}};
+ const close=()=>{try{tab?.close()}catch{}};
+ if(!canVisit())return {copied:false,opened:false};
+ if(!openAfterCopy)reserve();
+ try{await writeText(text)}catch{close();return {copied:false,opened:false}}
+ if(!canVisit()){close();return {copied:true,opened:false}}
+ if(openAfterCopy)reserve();
+ try{if(tab&&!tab.closed){tab.location.replace(url);return {copied:true,opened:true}}}catch{close()}
  return {copied:true,opened:false}
 }
 

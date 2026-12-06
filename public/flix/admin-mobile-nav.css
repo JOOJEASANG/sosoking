@@ -1,0 +1,24 @@
+/* Shared five-destination administrator mobile navigation.
+   Loaded after local styles and generic link buttons, for admin pages only. */
+@media(max-width:900px){
+ html body :is(.studio-authenticated #workspace #studioNav,html[data-workspace=admin] #adminMobileNav)>:is(a,button){
+  box-sizing:border-box;appearance:none;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:4px;width:100%;min-width:0;height:52px;min-height:52px;margin:0;padding:5px 2px;
+  border:1px solid #414754;border-radius:4px;background:#232735;color:#f2f4f8;box-shadow:none;transition:none;animation:none;
+  font-family:inherit;font-size:11px;font-weight:650;line-height:1.25;text-align:center;
+  text-decoration:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer
+ }
+ html body :is(.studio-authenticated #workspace #studioNav,html[data-workspace=admin] #adminMobileNav)>:is(a,button)>svg{display:block;width:20px;height:20px;flex:none}
+ html body :is(.studio-authenticated #workspace #studioNav,html[data-workspace=admin] #adminMobileNav)>:is(a,button):is([aria-pressed=true],[aria-current=page],.is-active,[aria-expanded=true]){
+  background:#392331;color:#ffc5d2;border-color:#754354
+ }
+ html body :is(.studio-authenticated #workspace #studioMoreMenu,html[data-workspace=admin] #adminMobileMoreMenu)>:is(a,button){
+  box-sizing:border-box;appearance:none;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
+  gap:8px;width:100%;min-width:0;min-height:44px;margin:0;padding:8px 12px;
+  border:1px solid #414754;border-radius:4px;background:#232735;color:#f2f4f8;box-shadow:none;transition:none;animation:none;
+  font-family:inherit;font-size:13px;font-weight:650;line-height:1.35;text-align:left;text-decoration:none;white-space:normal;cursor:pointer
+ }
+ html body :is(.studio-authenticated #workspace #studioMoreMenu,html[data-workspace=admin] #adminMobileMoreMenu)>:is(a,button)>svg{width:17px;height:17px;flex:none}
+ html body :is(.studio-authenticated #workspace #studioMoreMenu,html[data-workspace=admin] #adminMobileMoreMenu)>:is(a,button):is([aria-pressed=true],[aria-current=page]){background:#392331;color:#ffc5d2;border-color:#754354}
+ html body :is(.studio-authenticated #workspace #studioNav,html[data-workspace=admin] #adminMobileNav) :is(a,button):focus-visible{outline:2px solid #f4a1b2;outline-offset:-2px}
+}

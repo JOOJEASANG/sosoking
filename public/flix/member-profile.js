@@ -1,5 +1,5 @@
 import {setMemberExperience} from './member-experience-ui.js?v=personal20261203';
-import {setQuickAdmin} from './quick-admin.js?v=care36';
+import {setQuickAdmin} from './quick-admin.js?v=watch-actions20261205';
 const $=id=>document.getElementById(id);
 const account=$('memberAccount'),dialog=$('memberDialog'),login=$('memberGoogle'),logout=$('memberLogout'),status=$('memberStatus'),name=$('memberName'),label=$('memberLabel');
 let profile=null,connection=null,pending=null,busy=false;
@@ -14,5 +14,5 @@ $('memberAdmin').onclick=()=>{if(profile?.admin===true)location.assign('/admin/'
 dialog.addEventListener('click',e=>{if(e.target===dialog)close()});
 function errorMessage(e){switch(e?.code){case 'auth/popup-closed-by-user':return '로그인 창을 닫았습니다.';case 'auth/popup-blocked':return '팝업 차단을 해제한 뒤 다시 시도해주세요.';case 'auth/operation-not-allowed':return 'Google 로그인 설정이 아직 활성화되지 않았습니다.';case 'auth/unauthorized-domain':return '이 사이트의 로그인 도메인 설정을 확인해주세요.';default:return 'Google 로그인에 실패했습니다. 연결 상태를 확인하고 다시 시도해주세요.'}}
 login.onclick=async()=>{if(!connection||busy)return;busy=true;paint();status.textContent='Google 로그인 중…';try{const result=await connection.signIn();if(result?.admin===true){status.textContent='관리자 권한 확인 완료. 관리자 페이지로 이동합니다.';location.assign('/admin/');return}status.textContent=''}catch(e){status.textContent=errorMessage(e)}finally{busy=false;paint()}};
-logout.onclick=async()=>{if(!connection||busy)return;busy=true;paint();try{await connection.signOut();profile=null;status.textContent='로그아웃했습니다.'}catch{status.textContent='로그아웃에 실패했습니다. 다시 시도해주세요.'}finally{busy=false;paint()}};
+logout.onclick=async()=>{if(!connection||busy)return;busy=true;paint();setQuickAdmin(null,null);try{await connection.signOut();profile=null;status.textContent='로그아웃했습니다.'}catch{status.textContent='로그아웃에 실패했습니다. 다시 시도해주세요.'}finally{busy=false;paint()}};
 paint();prepare();

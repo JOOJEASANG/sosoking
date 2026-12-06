@@ -1,3 +1,4 @@
+import {assertAdminMobileNav} from './flix-admin-mobile-nav-test.mjs';
 import {chromium} from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -25,7 +26,7 @@ try{
   // Navigation is normally revealed only after admin authentication. Exercise layout without a real account.
   await page.evaluate(()=>{document.querySelector('#adminMobileNav').hidden=false});
   assert.equal(await page.locator('#adminMobileNav').isVisible(),width<=900);
-  if(width<=900){const nav=page.locator('#adminMobileNav');assert.equal(await nav.locator(':scope > a').count(),4);assert.equal(await nav.locator('[aria-current=page]').textContent(),'제작자 관리');const rect=await nav.boundingBox();assert.ok(Math.abs(rect.y+rect.height-844)<=2);await nav.locator('#adminMobileMore').click();assert.equal(await nav.locator('#adminMobileMoreMenu a').count(),7);assert.ok(await nav.locator('#adminMobileMoreMenu').isVisible());await page.keyboard.press('Escape');assert.ok(await nav.locator('#adminMobileMoreMenu').isHidden());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))}
+  if(width<=900){const nav=page.locator('#adminMobileNav');await assertAdminMobileNav(page,'#adminMobileNav','[aria-current=page]');assert.equal(await nav.locator(':scope > a').count(),4);assert.equal(await nav.locator('[aria-current=page]').textContent(),'제작자 관리');const rect=await nav.boundingBox();assert.ok(Math.abs(rect.y+rect.height-844)<=2);await nav.locator('#adminMobileMore').click();assert.equal(await nav.locator('#adminMobileMoreMenu a').count(),7);assert.ok(await nav.locator('#adminMobileMoreMenu').isVisible());await page.keyboard.press('Escape');assert.ok(await nav.locator('#adminMobileMoreMenu').isHidden());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))}
 
   assert.ok((await page.locator('[data-tone="primary"]').boundingBox()).height>=44);
   // Reproduce the real outreach checkbox markup without contacting Firebase.
