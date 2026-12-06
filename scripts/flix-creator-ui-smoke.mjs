@@ -62,6 +62,10 @@ try{
  await page.goto(base+'/rights/?channel='+scoped);
  await page.waitForFunction(channel=>document.querySelector('#rightsToConsent')?.getAttribute('href')==='/creator-studio/approval/?tab=consent&channel='+channel,scoped);
  assert.ok(await page.locator('#rightsToConsent').isVisible());
+ assert.match(await page.locator('#rightsToConsent').textContent(),/본인 채널 인증 · 동의 및 철회/);
+ assert.match(await page.locator('#rightsUnverifiedNotice').textContent(),/채널 소유 확인이 아니며/);
+ assert.equal(await page.locator('#rightsSend').textContent(),'권리 신고 접수');
+ assert.match(await page.locator('#rightsForm').textContent(),/미인증 권리 신고/);
  assert.equal(await page.locator('#rightsSearch').inputValue(),scoped);
  for(const width of [320,390,768,1280]){
   await page.setViewportSize({width,height:844});
