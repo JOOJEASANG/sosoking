@@ -41,3 +41,18 @@ export function suspendRightsChannel(items,channelId,settings={}){
  const affected=matched.map(w=>w.id),ids=[...new Set(matched.flatMap(originalIds))];
  return {items:items.map(w=>w.sourceChannelId===channelId?{...w,hidden:true}:w),affected,settings:excludeOriginals(settings,ids)};
 }
+
+// Every intake submission is anonymous; a channel ID is a target, never an identity proof.
+export function rightsIntakePolicy(row){
+ if(row?.kind!=='report_rights')return null;
+ const channel=typeof row.channelId==='string'&&/^UC[A-Za-z0-9_-]{22}$/.test(row.channelId)&&row.videoId===undefined;
+ const video=typeof row.videoId==='string'&&/^[A-Za-z0-9_-]{11}$/.test(row.videoId)&&row.channelId===undefined;
+ if(!channel&&!video)throw Error('권리 신고 대상 오류');
+ return {verification:'unverified',target:channel?'channel':'video',canSuspendFromIntake:video};
+}
+// Channel-wide withdrawal requires the separate authenticated consent or recorded official-reply workflow.
+export function suspendReportedVideo(items,row,settings={},options={}){
+ if(!rightsIntakePolicy(row)?.canSuspendFromIntake)throw Error('미인증 채널 신고는 직접 공개 중단할 수 없습니다. 공식 제작자 의사를 별도로 확인하세요.');
+ if(options.verifiedByAdmin!==true)throw Error('관리자의 독립적인 권리 검토가 필요합니다.');
+ return suspendRightsVideo(items,row.videoId,settings,{whole:options.whole===true});
+}

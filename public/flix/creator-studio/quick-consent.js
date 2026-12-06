@@ -21,7 +21,7 @@ export function mountQuickConsent(root,{config,channelId='',request=fetch,google
  function showChoice(){
   content.replaceChildren(el('h2','작품 소개 동의·철회'),el('p','별도 회원가입은 필요하지 않습니다. 기존 YouTube 계정으로 채널을 확인하고 의사를 선택해 주세요.'));
   if(scope)content.append(el('p','안내받은 대상 채널: '+scope));
-  const agree=button('작품 소개 동의하기',()=>prepare('agreed')),withdraw=button('작품 소개 거부·철회하기',()=>prepare('withdrawn'));agree.className='consent-agree';withdraw.className='consent-withdraw';content.append(agree,withdraw,el('p','제작자 공간 이용은 선택입니다. 동의 후 사이트에 로그인 상태로 남지 않으며 작품 소개만 유지할 수 있습니다.'),link('자동 인증이 어려운 경우 · 기존 채널 인증','/creator-studio/approval/?tab=consent&manual=1'+suffix),link('로그인 없이 공개 해제 요청',rights));say('');
+  const agree=button('작품 소개 동의하기',()=>prepare('agreed')),withdraw=button('작품 소개 거부·철회하기',()=>prepare('withdrawn'));agree.className='consent-agree';withdraw.className='consent-withdraw';content.append(agree,withdraw,el('p','제작자 공간 이용은 선택입니다. 동의 후 사이트에 로그인 상태로 남지 않으며 작품 소개만 유지할 수 있습니다.'),link('자동 인증이 어려운 경우 · 기존 채널 인증','/creator-studio/approval/?tab=consent&manual=1'+suffix),link('로그인 없이 권리 신고 (본인 미인증 · 관리자 확인)',rights));say('');
  }
  async function prepare(next){
   const g=++generation;token='';action=next;choices=[];content.replaceChildren(el('h2',action==='agreed'?'작품 소개 동의':'작품 소개 거부·철회'),el('p','Google에서 해당 YouTube 채널을 선택해 주세요. 채널 ID 확인에 필요한 읽기 전용 권한만 요청합니다. 영상·댓글·채널은 수정하지 않습니다.'));
