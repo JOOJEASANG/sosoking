@@ -61,5 +61,5 @@ export function mountQuickConsent(root,{config,channelId='',request=fetch,google
   select.onchange=()=>{check.checked=false;action='';decision.hidden=true;agree.setAttribute('aria-pressed','false');withdraw.setAttribute('aria-pressed','false');update()};check.onchange=update;
   content.replaceChildren(el('h2','인증된 채널 확인'),select,state,terms,agree,withdraw,decision,cancel);update();say('인증된 본인 채널의 동의 또는 철회를 선택하세요.');
  }
- window.addEventListener('pagehide',()=>{generation++;busy=false;endSession()},{once:true});showLogin();return wrap
+ window.addEventListener('pagehide',()=>{generation++;busy=false;endSession()});window.addEventListener('pageshow',event=>{if(event.persisted&&wrap.isConnected){generation++;busy=false;endSession();showLogin()}});showLogin();return wrap
 }
