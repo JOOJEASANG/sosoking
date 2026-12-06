@@ -36,10 +36,11 @@ for(const address of urls){
 }
 const home=read('index.html');
 assert.match(home,/<title>한국 AI 드라마 정주행·AI 영화 무료 시청 \| 소소킹<\/title>/);
-assert.match(home,/<h1 class="brand-slogan">한국 AI 드라마·영화 정주행<\/h1>/);
-for(const route of ['/category/drama/','/category/film/','/completed/','/binge/'])if(urls.includes(origin+route))assert.ok(home.match(/<nav class="home-search-links"[^>]*>[\s\S]*?<\/nav>/)?.[0].includes('href="'+route+'"'),'Missing visible home discovery link: '+route);
+assert.match(home,/<h1 class="brand-slogan">소문난 AI 영상, 한곳에\.<\/h1>/);
+assert.doesNotMatch(home,/homeSearchLinks|home-search-links/);
 for(const url of urls.filter(x=>x.includes('/category/genre-'))){const html=read(path.join(new URL(url).pathname,'index.html'));assert.match(html,/data-seo-genre="[^"]+"/);assert.ok((html.match(/data-discovery-card/g)||[]).length>=3,'Thin genre collection');assert.ok(home.includes('href="'+new URL(url).pathname+'"'),'Missing genre discovery link')}
 const footer=home.match(/<details class="footer-settings footer-fold" id="footerDetails">[\s\S]*?<\/details>/)?.[0];assert.ok(footer,'Missing collapsed site information');for(const route of ['/rights/','/privacy/','/terms/','/works/','/creators/'])assert.ok(footer.includes('href="'+route+'"'),'Missing footer link: '+route);assert.ok(footer.includes('id="analyticsToggle"'));
+for(const address of urls){const route=new URL(address).pathname;if(/^\/(category|completed|series|binge|latest)\//.test(route))assert.ok(footer.includes('href="'+route+'"'),'Missing crawlable footer discovery link: '+route);}
 for(const route of ['/works/','/creators/'])assert.ok(home.includes('href="'+route+'"'),'Missing crawlable home link: '+route);
 const hasDated=works.some(w=>w.episodes.some(e=>e.publishedAt&&e.publishedAt<=new Date().toISOString().slice(0,10)));assert.equal(urls.includes(origin+'/latest/'),hasDated);assert.equal(home.includes('href="/latest/"'),hasDated);
 assert.ok(!fs.existsSync(path.join(root,'en')),'Retired English pages');assert.doesNotMatch(home,/languageSwitch|hreflang="en"|href="\/en\//);assert.ok(fs.existsSync(path.join(root,'admin/creators/index.html')));assert.match(read('admin/creators/index.html'),/noindex,nofollow/);

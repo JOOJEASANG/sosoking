@@ -410,9 +410,7 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
 #quickEditWork[hidden],#quickEditWork:not([data-admin-verified="true"]){display:none!important}
 @container watch-actions (max-width:540px){#watchActionsRow{grid-template-columns:minmax(0,1fr);gap:8px}#watchActionsRow #workRating[hidden]+#original{width:100%}}
 
-/* Visible, compact search discovery on the home tab; no hidden SEO text. */
+/* Keep the original compact home slogan with a semantic heading. */
 .intro .brand-intro h1.brand-slogan{font-size:clamp(17px,2vw,22px);font-weight:780;letter-spacing:-.6px;line-height:1.35;margin:0;flex:0 1 auto;min-width:0}
-.brand-intro .brand-subtitle{min-width:0;line-height:1.5}
-.brand-intro .home-search-links{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;flex-basis:100%;min-width:0}
-.brand-intro .home-search-links a{min-height:36px;font-size:12px;margin:0;white-space:normal}
-@media(max-width:760px){.brand-intro .home-search-links{gap:4px}.intro .brand-intro h1.brand-slogan{font-size:17px}.brand-intro .home-search-links a{min-height:44px;max-width:100%}}
+.brand-intro .brand-subtitle{min-width:0}
+@media(max-width:760px){.intro .brand-intro h1.brand-slogan{font-size:17px}}
