@@ -62,7 +62,7 @@ function legacyOutreachDraft(name,work='',channelId='',{published=true}={}){
  '감사합니다.','소소킹 운영자 드림'
  ].join('\n')};
 }
-export function outreachDraft(name,work='',channelId='',{published=true}={}){
+function priorCompactOutreachDraft(name,work='',channelId='',{published=true}={}){
  const n=String(name||'제작자').trim().slice(0,120).replace(/[\r\n]+/g,' '),w=String(work||'').trim().slice(0,200).replace(/[\r\n]+/g,' ');
  return {subject:'[소소킹] '+n+'님께 작품 소개 및 참여 안내',body:[
  'https://sosoking.co.kr/',
@@ -81,6 +81,20 @@ export function outreachDraft(name,work='',channelId='',{published=true}={}){
  '',
  '감사합니다. 소소킹 운영자 드림'
  ].join('\n')};
+}
+// Keep saved built-in templates migratable without overwriting custom wording.
+export function outreachDraft(name,work='',channelId='',options={}){
+ const draft=priorCompactOutreachDraft(name,work,channelId,options);
+ const lines=draft.body.split('\n'),consent=creatorConsentUrl(channelId),preview=creatorPreviewUrl(channelId);
+ const start=lines.findIndex(line=>line.startsWith('현재 및 향후 공개 작품 소개에 동의하시면'));
+ lines.splice(start,5,
+  '현재 및 향후 공개 작품 소개에 동의하시면 아래 링크에서 Google 로그인·채널 인증 후 동의하기를 눌러주세요. 별도 회원가입 없이 공식 이메일 회신 또는 댓글 답글로 알려주셔도 됩니다. 홍보 댓글 1회 게시 동의는 별도 선택입니다. 미회신은 동의로 간주하지 않습니다.',
+  '작품 소개 동의하기 (Google 로그인·채널 인증): '+consent,
+  '제작자 공간 둘러보기: '+preview,
+  '소개를 원하지 않거나 동의를 철회하려면 회신 또는 공개 해제 요청을 이용해 주세요. 로그인 없이 신청할 수 있으며 확인 후 공개를 중단하겠습니다.',
+  '공개 해제 요청: https://sosoking.co.kr/rights/'+(/^UC[A-Za-z0-9_-]{22}$/.test(channelId)?'?channel='+channelId:'')
+ );
+ return {...draft,body:lines.join('\n')};
 }
 // Email and comments share exactly the same notice.
 export function outreachComment(name,work='',channelId='',options={}){
@@ -119,9 +133,9 @@ export async function copyAndVisit(channelId,text,{openTab,writeText,canVisit=()
 // Template tokens are rendered once, never evaluated as code or interpreted as HTML.
 function toTemplate(d,consentUrl=creatorConsentUrl()){return {subject:d.subject,body:d.body.replace('제작자님의 작품을 인상 깊게','{{work}}을 인상 깊게').replace(creatorPreviewUrl(),'{{studioUrl}}').replace(consentUrl,'{{consentUrl}}')};}
 export function defaultOutreachTemplate(){return toTemplate(outreachDraft('{{creator}}'))}
-export function recommendedOutreachTemplate(template){if(!template)return defaultOutreachTemplate();const d=validateOutreachTemplate(template),old=[previousOutreachDraft('{{creator}}'),legacyOutreachDraft('{{creator}}')].map(x=>toTemplate(x,legacyConsentUrl()));return old.some(x=>d.subject===x.subject&&d.body===x.body)?defaultOutreachTemplate():d;}
+export function recommendedOutreachTemplate(template){if(!template)return defaultOutreachTemplate();const d=validateOutreachTemplate(template),old=[...[previousOutreachDraft('{{creator}}'),legacyOutreachDraft('{{creator}}')].map(x=>toTemplate(x,legacyConsentUrl())),toTemplate(priorCompactOutreachDraft('{{creator}}'))];return old.some(x=>d.subject===x.subject&&d.body===x.body)?defaultOutreachTemplate():d;}
 export function validateOutreachTemplate(value){const subject=String(value?.subject||'').trim(),body=String(value?.body||'').trim();if(!subject||subject.length>300||/[\r\n]/.test(subject)||!body||body.length>6000)throw Error('제목 한 줄 300자, 본문 6,000자 이내로 입력하세요.');for(const match of (subject+'\n'+body).matchAll(/\{\{([^{}]+)\}\}/g))if(!['creator','work','studioUrl','consentUrl'].includes(match[1]))throw Error('지원하지 않는 자동 입력 항목: '+match[1]);if(!body.includes('{{studioUrl}}'))throw Error('본문에 제작자 공간 주소 {{studioUrl}}를 유지하세요.');return {subject,body};}
-export function renderOutreachTemplate(template,name,work='',channelId='',options={}){const d=recommendedOutreachTemplate(template),base=defaultOutreachTemplate();if(d.subject===base.subject&&d.body===base.body)return outreachDraft(name,work,channelId,options);const n=String(name||'제작자').trim().slice(0,120),w=String(work||'').trim().slice(0,200),values={creator:n.replace(/[\r\n]+/g,' '),work:w?'제작자님의 작품 「'+w.replace(/[\r\n]+/g,' ')+'」':'제작자님의 작품',studioUrl:creatorPreviewUrl(channelId),consentUrl:creatorConsentUrl(channelId)};const fill=s=>s.replace(/\{\{(creator|work|studioUrl|consentUrl)\}\}/g,(_,k)=>values[k]);return {subject:fill(d.subject),body:fill(d.body)}}
+export function renderOutreachTemplate(template,name,work='',channelId='',options={}){const d=recommendedOutreachTemplate(template),base=defaultOutreachTemplate();if(d.subject===base.subject&&d.body===base.body)return outreachDraft(name,work,channelId,options);const n=String(name||'제작자').trim().slice(0,120),w=String(work||'').trim().slice(0,200),values={creator:n.replace(/[\r\n]+/g,' '),work:w?'제작자님의 작품 「'+w.replace(/[\r\n]+/g,' ')+'」':'제작자님의 작품',studioUrl:creatorPreviewUrl(channelId),consentUrl:creatorConsentUrl(channelId)};const fill=s=>s.replace(/\{\{(creator|work|studioUrl|consentUrl)\}\}/g,(_,k)=>values[k]);const body=fill(d.body);return {subject:fill(d.subject),body:body.includes(values.consentUrl)?body:body+'\n\n작품 소개 동의하기 (Google 로그인·채널 인증): '+values.consentUrl}}
 
 export function validateManualConsent(state,note){if(['agreed','agreedPromo','declined','withdrawn'].includes(state)&&!String(note||'').trim())throw Error('제작자 본인의 회신 내용 또는 확인 가능한 증빙 주소를 기록하세요.');}
 
@@ -132,6 +146,6 @@ export function registeredChannelNotice(template,name,channelId,options={}){
  const url=officialChannelLink(channelId),n=String(name||'제작자').trim().slice(0,120).replace(/[\r\n]+/g,' ')||'제작자';
  const draft=renderOutreachTemplate(template,n,'',channelId,options);
  const consent=creatorConsentUrl(channelId);
- const body=[draft.body,'','대상 채널: '+n+' ('+url+')',...(!draft.body.includes(consent)?['온라인 동의·철회: '+consent]:[])].join('\n');
+ const body=[draft.body,'','대상 채널: '+n+' ('+url+')',...(!draft.body.includes(consent)?['작품 소개 동의하기 (Google 로그인·채널 인증): '+consent]:[])].join('\n');
  return {subject:draft.subject,body};
 }
