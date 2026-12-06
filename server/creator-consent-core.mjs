@@ -1,4 +1,4 @@
-// One-time creator consent. No Firebase Auth account, profile or OAuth token is persisted.
+// YouTube OAuth-only creator consent. No Firebase Auth account or OAuth token is persisted.
 export const readScope='https://www.googleapis.com/auth/youtube.readonly';
 export const validChannel=id=>typeof id==='string'&&/^UC[A-Za-z0-9_-]{22}$/.test(id);
 export class ConsentError extends Error{constructor(status,message){super(message);this.status=status}}

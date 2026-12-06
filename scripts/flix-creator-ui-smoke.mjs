@@ -62,6 +62,10 @@ try{
  await page.goto(base+'/rights/?channel='+scoped);
  await page.waitForFunction(channel=>document.querySelector('#rightsToConsent')?.getAttribute('href')==='/creator-studio/approval/?tab=consent&channel='+channel,scoped);
  assert.ok(await page.locator('#rightsToConsent').isVisible());
+ assert.match(await page.locator('#rightsToConsent').textContent(),/본인 채널 인증 · 동의 및 철회/);
+ assert.match(await page.locator('#rightsUnverifiedNotice').textContent(),/채널 소유 확인이 아니며/);
+ assert.equal(await page.locator('#rightsSend').textContent(),'권리 신고 접수');
+ assert.match(await page.locator('#rightsForm').textContent(),/미인증 권리 신고/);
  assert.equal(await page.locator('#rightsSearch').inputValue(),scoped);
  for(const width of [320,390,768,1280]){
   await page.setViewportSize({width,height:844});
@@ -71,27 +75,32 @@ try{
  }
  await page.setViewportSize({width:390,height:844});
  await page.locator('#rightsToConsent').click();
- await page.locator('#consentEntry').waitFor({state:'visible'});
- assert.ok(await page.locator('#consentLogin').isVisible());
+ await page.locator('#quickConsent').waitFor({state:'visible'});
+ assert.ok(await page.getByRole('button',{name:'YouTube 계정 연결 · 채널 인증',exact:true}).isDisabled());
+ assert.ok(await page.locator('#auth').isHidden());
  assert.equal(await page.locator('#channelConsent input').count(),0);
- assert.ok(await page.locator('#consentEntry a[href="/rights/?channel='+scoped+'"]').isVisible());
+ assert.ok(await page.locator('#quickConsent a[href="/rights/?channel='+scoped+'"]').isVisible());
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- // Feature-enabled route must bypass Firebase Auth entirely and offer both decisions.
+ // Feature-enabled route uses the same Google account picker as YouTube comments, not Firebase Auth.
  await page.route('**/creator-consent-config.json',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({clientId:'123-fixture.apps.googleusercontent.com',endpoint:'https://fixture.run.app/api/creator-consent'})}));
  await page.goto(base+'/creator-studio/approval/?tab=consent&channel='+scoped);
- await page.locator('#quickConsent').waitFor({state:'visible'});assert.ok(await page.locator('#auth').isHidden());assert.ok(await page.getByRole('button',{name:'작품 소개 동의하기',exact:true}).isVisible());assert.ok(await page.getByRole('button',{name:'작품 소개 거부·철회하기',exact:true}).isVisible());
+ await page.locator('#quickConsent').waitFor({state:'visible'});assert.ok(await page.locator('#auth').isHidden());assert.ok(await page.getByRole('button',{name:'YouTube 계정 연결 · 채널 인증',exact:true}).isVisible());assert.equal(await page.getByRole('button',{name:'작품 소개 동의하기',exact:true}).count(),0);
  await page.evaluate(async channel=>{
   const {mountQuickConsent}=await import('/creator-studio/quick-consent.js');
-  window.quickCalls=[];window.quickAction='';window.quickInit=null;
-  mountQuickConsent(document.querySelector('#body'),{channelId:channel,config:{clientId:'123-fixture.apps.googleusercontent.com',endpoint:'https://fixture.run.app/api/creator-consent'},googleReady:async()=>{},googleApi:()=>({hasGrantedAllScopes:()=>true,initTokenClient:options=>{window.quickInit=options;return {requestAccessToken:()=>options.callback({access_token:'fixture-token'})}}}),request:async(url,options)=>{const body=JSON.parse(options.body);window.quickCalls.push(body);return {ok:true,json:async()=>body.action==='inspect'?{channels:[{id:channel,name:'Fixture',state:'unconfirmed'}]}:{channel:{id:channel,name:'Fixture',state:body.action,processed:false}}}}});
+  window.quickCalls=[];window.quickInit=null;window.quickPrompt=null;window.quickMismatch=true;
+  mountQuickConsent(document.querySelector('#body'),{channelId:channel,config:{clientId:'123-fixture.apps.googleusercontent.com',endpoint:'https://fixture.run.app/api/creator-consent'},googleReady:async()=>{},googleApi:()=>({hasGrantedAllScopes:()=>true,initTokenClient:options=>{window.quickInit={clientId:options.client_id,scope:options.scope,includeGranted:options.include_granted_scopes};return {requestAccessToken:prompt=>{window.quickPrompt=prompt;void options.callback({access_token:'fixture-google'})}}}}),request:async(url,options)=>{if(options.headers.Authorization!=='Bearer fixture-google'||options.headers['X-Firebase-ID-Token'])throw Error('unexpected identity');const body=JSON.parse(options.body);window.quickCalls.push(body);return {ok:true,json:async()=>body.action==='inspect'?{channels:[{id:window.quickMismatch?'UC'+'b'.repeat(22):channel,name:'Fixture',state:'unconfirmed'}]}:{channel:{id:channel,name:'Fixture',state:body.action,processed:false}}}}});
  },scoped);
+ await page.getByRole('button',{name:'YouTube 계정 연결 · 채널 인증',exact:true}).click();
+ await page.locator('#quickConsent [role=status]').filter({hasText:'일치하는 채널이 없습니다'}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'작품 소개 동의하기',exact:true}).count(),0);
+ await page.evaluate(()=>window.quickMismatch=false);
+ await page.getByRole('button',{name:'YouTube 계정 연결 · 채널 인증',exact:true}).click();
+ await page.getByRole('heading',{name:'인증된 채널 확인',exact:true}).waitFor();
  await page.getByRole('button',{name:'작품 소개 동의하기',exact:true}).click();
- await page.getByRole('button',{name:'Google 계정으로 채널 인증',exact:true}).click();
- await page.getByRole('button',{name:'확인 및 동의하기',exact:true}).waitFor();
  assert.ok(await page.getByRole('button',{name:'확인 및 동의하기',exact:true}).isDisabled());
  await page.locator('#quickConsent input').check();await page.getByRole('button',{name:'확인 및 동의하기',exact:true}).click();await page.getByRole('heading',{name:'작품 소개 동의 완료',exact:true}).waitFor();
- assert.deepEqual(await page.evaluate(()=>window.quickCalls),[{action:'inspect',channelId:scoped},{action:'agreed',channelId:scoped,termsVersion:1,confirmed:true}]);assert.equal(await page.evaluate(()=>window.quickInit.scope),'https://www.googleapis.com/auth/youtube.readonly');
- await page.getByRole('button',{name:'다른 의사 선택',exact:true}).click();await page.getByRole('button',{name:'작품 소개 거부·철회하기',exact:true}).click();await page.getByRole('button',{name:'Google 계정으로 채널 인증',exact:true}).click();await page.locator('#quickConsent input').check();await page.getByRole('button',{name:'확인 및 철회하기',exact:true}).click();await page.getByRole('heading',{name:'공개 중단 요청 접수 완료',exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>window.quickCalls.slice(-2)),[{action:'inspect',channelId:scoped},{action:'agreed',channelId:scoped,termsVersion:1,confirmed:true}]);assert.deepEqual(await page.evaluate(()=>window.quickInit),{clientId:'123-fixture.apps.googleusercontent.com',scope:'https://www.googleapis.com/auth/youtube.readonly',includeGranted:false});assert.deepEqual(await page.evaluate(()=>window.quickPrompt),{prompt:'select_account'});
+ await page.getByRole('button',{name:'다시 인증하기',exact:true}).click();await page.getByRole('button',{name:'YouTube 계정 연결 · 채널 인증',exact:true}).click();await page.getByRole('button',{name:'작품 소개 거부·철회하기',exact:true}).click();await page.locator('#quickConsent input').check();await page.getByRole('button',{name:'확인 및 철회하기',exact:true}).click();await page.getByRole('heading',{name:'공개 중단 요청 접수 완료',exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>window.quickCalls.at(-1).action),'withdrawn');
  await page.unroute('**/creator-consent-config.json');
   // Check the real consent UI using mocked persistence, not production data.

@@ -36,11 +36,11 @@ export function mountConsentEntry(root,{channelId='',signedIn=false,pending=fals
  const steps=el('ol');for(const label of ['Google 로그인','유튜브 채널 소유 확인','운영 내용 확인 및 동의하기'])steps.append(el('li',label));section.append(steps);
  if(!signedIn){const b=el('button',retry?'연결 재시도 · 작품 소개 동의':'Google 로그인 후 동의하기');b.id='consentLogin';b.type='button';b.dataset.tone='primary';b.onclick=()=>login?.();section.append(b)}
  section.append(el('p','로그인·채널 인증 없이 동의하려면 받은 안내문에 공식 이메일 또는 댓글 답글로 직접 회신해 주세요. 미응답은 동의가 아닙니다.'));
- const rights=el('a','소개를 원하지 않으시면 공개 해제 요청');rights.href='/rights/'+(/^UC[A-Za-z0-9_-]{22}$/.test(channelId)?'?channel='+encodeURIComponent(channelId):'');rights.className='consent-rights-link';section.append(rights);root.append(section);return section;
+ const rights=el('a','로그인 없이 권리 신고 (관리자 확인)');rights.href='/rights/'+(/^UC[A-Za-z0-9_-]{22}$/.test(channelId)?'?channel='+encodeURIComponent(channelId):'');rights.className='consent-rights-link';section.append(rights);root.append(section);return section;
 }
 export function mountChannelConsent(root,{record=null,preview=false,channelName='',channelId='',save,withdraw}={}){
  const section=el('section');section.className='channel-consent';section.id='channelConsent';
- const h=el('h2','작품 소개 및 시청 제공 동의');section.append(h,el('p',channelName+' · '+(preview?'예시 화면':consentStatus(record))));const rights=el('a','로그인 없이 공개 해제 요청 (채널 또는 개별 영상)');rights.href='/rights/'+(/^UC[A-Za-z0-9_-]{22}$/.test(channelId)?'?channel='+encodeURIComponent(channelId):'');rights.className='consent-rights-link';mountCreatorNotice(section);
+ const h=el('h2','작품 소개 및 시청 제공 동의');section.append(h,el('p',channelName+' · '+(preview?'예시 화면':consentStatus(record))));const rights=el('a','로그인 없이 권리 신고 (본인 미인증 · 관리자 확인)');rights.href='/rights/'+(/^UC[A-Za-z0-9_-]{22}$/.test(channelId)?'?channel='+encodeURIComponent(channelId):'');rights.className='consent-rights-link';mountCreatorNotice(section);
  const list=el('ul');for(const term of consentTerms)list.append(el('li',term));section.append(list);
  const msg=el('p');msg.setAttribute('role','status');
  if(record?.state==='agreed'&&!preview){
@@ -50,7 +50,7 @@ export function mountChannelConsent(root,{record=null,preview=false,channelName=
   const label=el('label');label.className='channel-consent-check';const check=el('input');check.type='checkbox';check.disabled=preview;label.append(check,el('span',consentStatement));
   section.append(el('p',preview?'실제 동의는 로그인·채널 인증 후 가능합니다.':'아래 동의 내용을 체크한 후 동의하기 버튼을 누르세요.'));const b=el('button','동의하기');b.type='button';b.className='consent-agree';b.disabled=true;b.dataset.tone='primary';check.onchange=()=>{b.disabled=preview||!check.checked};
   b.onclick=async()=>{if(preview||b.disabled||!check.checked)return;b.disabled=true;check.disabled=true;try{await save()}catch(e){msg.textContent=e.message||'동의 저장 실패';check.disabled=false;b.disabled=!check.checked}};section.append(label,b);
-  if(preview){const refuse=el('button','작품 소개 및 시청 제공 거부');refuse.type='button';refuse.className='consent-withdraw';refuse.disabled=true;section.append(refuse,el('p','미리보기입니다. 실제 동의·철회는 Google 로그인 및 채널 인증 후 가능합니다. 로그인 없이 공개 해제 요청도 접수할 수 있습니다.'));}
+  if(preview){const refuse=el('button','작품 소개 및 시청 제공 거부');refuse.type='button';refuse.className='consent-withdraw';refuse.disabled=true;section.append(refuse,el('p','미리보기입니다. 실제 동의·철회는 Google 로그인 및 채널 인증 후 가능합니다. 로그인 없이 권리 신고도 접수할 수 있습니다. 신고만으로 공개 중단되지 않습니다.'));}
   if(record?.state==='withdrawn'){section.append(el('p','다시 동의해도 이전에 중단한 작품은 자동 공개되지 않습니다. 운영자가 확인 후 반영합니다.'));if(!record.processedAt){check.disabled=true;section.append(el('p','공개 중단 자동 처리 후 다시 동의할 수 있습니다.'));}}else if(!preview){const refuse=el('button','작품 소개 및 시청 제공 거부');refuse.type='button';refuse.className='consent-withdraw';refuse.onclick=async()=>{if(refuse.disabled||!confirm('채널 전체 작품의 소개를 거부하고 공개 중단을 요청할까요?'))return;refuse.disabled=true;try{await withdraw()}catch(e){msg.textContent=e.message||'공개 중단 요청 실패';refuse.disabled=false}};section.append(refuse);}
  }
  section.append(msg,rights);root.append(section);return section;

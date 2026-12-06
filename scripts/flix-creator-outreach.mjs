@@ -83,7 +83,7 @@ function priorCompactOutreachDraft(name,work='',channelId='',{published=true}={}
  ].join('\n')};
 }
 // Keep saved built-in templates migratable without overwriting custom wording.
-export function outreachDraft(name,work='',channelId='',options={}){
+function priorConsentOutreachDraft(name,work='',channelId='',options={}){
  const draft=priorCompactOutreachDraft(name,work,channelId,options);
  const lines=draft.body.split('\n'),consent=creatorConsentUrl(channelId),preview=creatorPreviewUrl(channelId);
  const start=lines.findIndex(line=>line.startsWith('현재 및 향후 공개 작품 소개에 동의하시면'));
@@ -96,6 +96,13 @@ export function outreachDraft(name,work='',channelId='',options={}){
  );
  return {...draft,body:lines.join('\n')};
 }
+// Default invitations direct the owner to authenticated consent/withdrawal; public reporting is not proof of ownership.
+function priorVerifiedOutreachDraft(name,work='',channelId='',options={}){
+ const draft=priorConsentOutreachDraft(name,work,channelId,options);
+ const body=draft.body.replace('작품 소개 동의하기 (Google 로그인·채널 인증):','작품 소개 동의하기·거부 및 철회 (Google 로그인·채널 인증):').replace('소개를 원하지 않거나 동의를 철회하려면 회신 또는 공개 해제 요청을 이용해 주세요. 로그인 없이 신청할 수 있으며 확인 후 공개를 중단하겠습니다.','소개를 원하지 않거나 동의를 철회하려면 위 링크에서 본인 채널 인증 후 선택하거나 공식 채널·이메일로 회신해 주세요. 확인 후 공개를 중단하겠습니다. 로그인 없이 신청하는 아래 권리 신고는 본인 미인증 검토 요청입니다.');
+ return {...draft,body};
+}
+export function outreachDraft(name,work='',channelId='',options={}){const d=priorVerifiedOutreachDraft(name,work,channelId,options);return {...d,body:d.body.replace('아래 링크에서 Google 로그인·채널 인증 후 동의하기를 눌러주세요.','아래 링크에서 YouTube 계정 연결 및 본인 채널 인증 후 동의해 주세요.').replace('작품 소개 동의하기·거부 및 철회 (Google 로그인·채널 인증):','작품 소개 동의하기·거부 및 철회 (YouTube 계정·채널 인증):')};}
 // Email and comments share exactly the same notice.
 export function outreachComment(name,work='',channelId='',options={}){
  return outreachDraft(name,work,channelId,options).body;
@@ -133,9 +140,9 @@ export async function copyAndVisit(channelId,text,{openTab,writeText,canVisit=()
 // Template tokens are rendered once, never evaluated as code or interpreted as HTML.
 function toTemplate(d,consentUrl=creatorConsentUrl()){return {subject:d.subject,body:d.body.replace('제작자님의 작품을 인상 깊게','{{work}}을 인상 깊게').replace(creatorPreviewUrl(),'{{studioUrl}}').replace(consentUrl,'{{consentUrl}}')};}
 export function defaultOutreachTemplate(){return toTemplate(outreachDraft('{{creator}}'))}
-export function recommendedOutreachTemplate(template){if(!template)return defaultOutreachTemplate();const d=validateOutreachTemplate(template),old=[...[previousOutreachDraft('{{creator}}'),legacyOutreachDraft('{{creator}}')].map(x=>toTemplate(x,legacyConsentUrl())),toTemplate(priorCompactOutreachDraft('{{creator}}'))];return old.some(x=>d.subject===x.subject&&d.body===x.body)?defaultOutreachTemplate():d;}
+export function recommendedOutreachTemplate(template){if(!template)return defaultOutreachTemplate();const d=validateOutreachTemplate(template),old=[...[previousOutreachDraft('{{creator}}'),legacyOutreachDraft('{{creator}}')].map(x=>toTemplate(x,legacyConsentUrl())),toTemplate(priorCompactOutreachDraft('{{creator}}')),toTemplate(priorConsentOutreachDraft('{{creator}}')),toTemplate(priorVerifiedOutreachDraft('{{creator}}'))];return old.some(x=>d.subject===x.subject&&d.body===x.body)?defaultOutreachTemplate():d;}
 export function validateOutreachTemplate(value){const subject=String(value?.subject||'').trim(),body=String(value?.body||'').trim();if(!subject||subject.length>300||/[\r\n]/.test(subject)||!body||body.length>6000)throw Error('제목 한 줄 300자, 본문 6,000자 이내로 입력하세요.');for(const match of (subject+'\n'+body).matchAll(/\{\{([^{}]+)\}\}/g))if(!['creator','work','studioUrl','consentUrl'].includes(match[1]))throw Error('지원하지 않는 자동 입력 항목: '+match[1]);if(!body.includes('{{studioUrl}}'))throw Error('본문에 제작자 공간 주소 {{studioUrl}}를 유지하세요.');return {subject,body};}
-export function renderOutreachTemplate(template,name,work='',channelId='',options={}){const d=recommendedOutreachTemplate(template),base=defaultOutreachTemplate();if(d.subject===base.subject&&d.body===base.body)return outreachDraft(name,work,channelId,options);const n=String(name||'제작자').trim().slice(0,120),w=String(work||'').trim().slice(0,200),values={creator:n.replace(/[\r\n]+/g,' '),work:w?'제작자님의 작품 「'+w.replace(/[\r\n]+/g,' ')+'」':'제작자님의 작품',studioUrl:creatorPreviewUrl(channelId),consentUrl:creatorConsentUrl(channelId)};const fill=s=>s.replace(/\{\{(creator|work|studioUrl|consentUrl)\}\}/g,(_,k)=>values[k]);const body=fill(d.body);return {subject:fill(d.subject),body:body.includes(values.consentUrl)?body:body+'\n\n작품 소개 동의하기 (Google 로그인·채널 인증): '+values.consentUrl}}
+export function renderOutreachTemplate(template,name,work='',channelId='',options={}){const d=recommendedOutreachTemplate(template),base=defaultOutreachTemplate();if(d.subject===base.subject&&d.body===base.body)return outreachDraft(name,work,channelId,options);const n=String(name||'제작자').trim().slice(0,120),w=String(work||'').trim().slice(0,200),values={creator:n.replace(/[\r\n]+/g,' '),work:w?'제작자님의 작품 「'+w.replace(/[\r\n]+/g,' ')+'」':'제작자님의 작품',studioUrl:creatorPreviewUrl(channelId),consentUrl:creatorConsentUrl(channelId)};const fill=s=>s.replace(/\{\{(creator|work|studioUrl|consentUrl)\}\}/g,(_,k)=>values[k]);const body=fill(d.body);return {subject:fill(d.subject),body:body.includes(values.consentUrl)?body:body+'\n\n작품 소개 동의하기·거부 및 철회 (YouTube 계정·채널 인증): '+values.consentUrl}}
 
 export function validateManualConsent(state,note){if(['agreed','agreedPromo','declined','withdrawn'].includes(state)&&!String(note||'').trim())throw Error('제작자 본인의 회신 내용 또는 확인 가능한 증빙 주소를 기록하세요.');}
 
