@@ -17,7 +17,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    const link=document.createElement('article');link.className='link-row';link.innerHTML='<input type="checkbox"><img alt=""><div><strong></strong></div>';link.querySelector('strong').textContent='B'.repeat(180);document.querySelector('#linkResults').append(link);
    const row=document.createElement('div');row.className='stat-row';row.innerHTML='<span></span><div class="stat-bar"></div><strong>123456789012345</strong>';row.querySelector('span').textContent='긴작품명'.repeat(50);document.querySelector('#statRank').append(row);
  });
- for(const width of [320,360,390,412,768,900,1024,1440]){
+ for(const width of [320,360,390,412,768,820,900,1024,1180,1440]){
    await page.setViewportSize({width,height:844});
    for(const panel of ['overview','works','links','updates','moderation','review','stats','intake','ops','backup']){
      const tab=page.locator(panel==='intake'?'#studioApprovalNav':'#studioNav button[data-panel="'+panel+'"]');

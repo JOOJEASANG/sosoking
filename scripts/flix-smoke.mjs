@@ -58,11 +58,12 @@ await page.getByRole('button',{name:'홈',exact:true}).click();await page.getByR
    assert.ok(m.scroll<=m.vw+1&&!m.out.length&&!m.wrong.length,label+' '+JSON.stringify(m));
  };
  const tabs=['home','browse','latest','search','my','creator','hall','submit'];
- for(const [width,height] of [[320,700],[360,800],[390,844],[412,840],[768,1024],[840,412],[1000,700],[1280,800],[1440,900]]){
+ for(const [width,height] of [[320,700],[360,800],[390,844],[412,840],[768,1024],[820,1180],[840,412],[1000,700],[1024,768],[1180,820],[1280,800],[1440,900]]){
    await page.setViewportSize({width,height});
    for(const name of tabs){
      await page.locator('button[data-tab="'+name+'"]').first().click();
      await audit(width+'x'+height+' '+name);
+     if(name==='browse'&&width>=700&&width<=1000){const grid=page.locator('#listing .grid').first();if(await grid.isVisible())assert.equal(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),3,'tablet browse columns')}
      if(width<=1000)await verifyBottom();
    }
    // Use a stable card for the viewport matrix; the hero rotates independently.
@@ -121,7 +122,7 @@ await page.getByRole('button',{name:'홈',exact:true}).click();await page.getByR
    await touch.route('https://i.ytimg.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="#333"/></svg>'}));
    await touch.goto(base);await touch.locator('#hero').waitFor({state:'visible'});
    assert.ok(await touch.evaluate(()=>matchMedia('(hover:none) and (pointer:coarse)').matches));
-   for(const [width,height] of [[1100,700],[390,844],[844,390]]){
+   for(const [width,height] of [[1100,700],[390,844],[844,390],[820,1180],[1024,768],[1180,820]]){
      await touch.setViewportSize({width,height});
      const g=await touch.locator('#mainNav').evaluate(el=>({bottom:el.getBoundingClientRect().bottom,height:innerHeight,position:getComputedStyle(el).position,scroll:document.documentElement.scrollWidth,width:innerWidth}));
      assert.equal(g.position,'fixed');assert.ok(Math.abs(g.bottom-g.height)<=2,JSON.stringify(g));assert.ok(g.scroll<=g.width+1,JSON.stringify(g));
