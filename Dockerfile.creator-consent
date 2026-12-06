@@ -3,6 +3,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY server/ ./server/
+COPY scripts/flix-catalog-validation.mjs ./scripts/flix-catalog-validation.mjs
+COPY public/flix/creator-studio/channel-consent.js ./public/flix/creator-studio/channel-consent.js
 USER node
 ENV NODE_ENV=production
 CMD ["node","server/creator-consent-server.mjs"]

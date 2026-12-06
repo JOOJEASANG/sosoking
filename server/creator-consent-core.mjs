@@ -1,4 +1,6 @@
 // YouTube OAuth-only creator consent. No Firebase Auth account or OAuth token is persisted.
+import {validateCatalog} from '../scripts/flix-catalog-validation.mjs';
+import {channelSuspension} from '../public/flix/creator-studio/channel-consent.js';
 export const readScope='https://www.googleapis.com/auth/youtube.readonly';
 export const validChannel=id=>typeof id==='string'&&/^UC[A-Za-z0-9_-]{22}$/.test(id);
 export class ConsentError extends Error{constructor(status,message){super(message);this.status=status}}
@@ -53,8 +55,25 @@ export async function processCreatorDecision({input,token,clientId,db,timestamp,
   const channelRef=db.doc('flixCreatorChannels/'+channelId),consentRef=db.doc('flixCreatorConsent/'+channelId);
   const [channel,consent]=await Promise.all([tx.get(channelRef),tx.get(consentRef)]);
   if(!channel.exists)fail(404,'등록된 채널이 아닙니다.');
-  const row=nextConsent(consent.data(),channel.data(),channelId,action,timestamp);
+  const old=consent.data(),row=nextConsent(old,channel.data(),channelId,action,timestamp);
+  // Verified refusal updates catalogue and consent in one transaction. If it fails, never report completion.
+  if(action==='withdrawn'&&(row||!old?.processedAt)){
+   const catRef=db.doc('flixPublic/catalog'),cat=await tx.get(catRef);
+   if(!cat.exists)fail(503,'공개 목록을 확인하지 못했습니다. 운영자에게 문의하거나 다시 시도해 주세요.');
+   const data=cat.data(),before=validateCatalog(JSON.parse(data.json));
+   if(!Number.isSafeInteger(data.revision)||data.revision<1)fail(503,'공개 목록 버전을 확인할 수 없습니다.');
+   const after=validateCatalog(channelSuspension(before,channelId));
+   if(JSON.stringify(before)!==JSON.stringify(after)){
+    const json=JSON.stringify(after);if(Buffer.byteLength(json)>700000)fail(503,'공개 목록 저장 한도를 확인해 주세요.');
+    const revision=data.revision+1;
+    tx.set(catRef,{json,revision,updatedAt:timestamp()});
+    tx.set(db.doc('flixAutomation/catalogSignal'),{revision,updatedAt:timestamp()});
+   }
+   const completed={...(row||old),processedAt:timestamp()};
+   tx.set(consentRef,completed);
+   return {channel:summary(channelId,channel.data(),completed)};
+  }
   if(row)tx.set(consentRef,row);
-  return {channel:summary(channelId,channel.data(),row||consent.data())};
+  return {channel:summary(channelId,channel.data(),row||old)};
  });
 }
