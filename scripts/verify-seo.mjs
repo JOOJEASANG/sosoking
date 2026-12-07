@@ -71,4 +71,5 @@ console.log('AI video SEO verification passed: '+urls.length+' sitemap URLs, '+h
 
 // Production details cannot expose a clickable original link until current publication has been checked.
 if(read('index.html').includes('data-live-catalog="required"'))for(const address of urls){const route=new URL(address).pathname;if(!route.startsWith('/works/'))continue;const html=read(path.join(route,'index.html'));if(!html.includes('id="seoWorkContent"'))continue;assert.doesNotMatch(html,/<a class="original-link" href=/);for(const a of html.matchAll(/<a class="original-link"[^>]*>/g))assert.match(a[0],/data-verified-href="https:\/\/www\.youtube\.com\/watch\?v=[^"]+" aria-disabled="true"/)}
-for(const route of ['index.html','privacy/index.html','terms/index.html','rights/index.html'])assert.ok(read(route).includes('mailto:sosoday1976@gmail.com'),'Missing operator contact: '+route);
+for(const address of urls){const html=read(path.join(new URL(address).pathname,'index.html'));assert.ok(html.includes('<span class="footer-contact">운영자 문의: sosoday1976@gmail.com</span>'),'Missing plain operator contact: '+address);assert.doesNotMatch(html,/href="mailto:sosoday1976@gmail\.com"/);}
+for(const route of ['privacy/index.html','terms/index.html','rights/index.html'])assert.ok(read(route).includes('mailto:sosoday1976@gmail.com'),'Missing operator contact: '+route);
