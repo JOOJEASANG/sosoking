@@ -14,7 +14,7 @@ export function installQuickEditor(getCurrent,onSaved){
  function set(name,value){const e=form.elements[name];if(e.type==='checkbox')e.checked=!!value;else e.value=value??''}
  function episodeRow(e,i){
   const row=document.createElement('fieldset');row.dataset.source=String(i);
-  const legend=document.createElement('legend');legend.textContent='등록 원본 '+e.number+'화 · '+e.title;row.append(legend);
+  const legend=document.createElement('legend');legend.textContent='등록 원본 '+(e.sourceNumber??e.number)+'화 · '+e.title;row.append(legend);
   const name=input('epDisplay',e.displayTitle||'');name.maxLength=120;
   const start=input('epStart',e.start??0,'number'),end=input('epEnd',e.end??'','number');for(const n of [start,end]){n.min=0;n.step='any'}
   row.append(label('소소킹 표시용 회차명 (선택)',name),label('시작 초',start),label('종료 초 (선택)',end));
