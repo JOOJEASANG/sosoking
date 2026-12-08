@@ -231,3 +231,17 @@ export function creatorNumberedEpisodes(rows,target){
  });
  return episodes;
 }
+
+// Primary content type, subject genre, and episode format are separate axes.
+export const WORK_TYPE_CATEGORIES=Object.freeze([["drama","AI 드라마","드라마"],["film","AI 영화","영화"],["animation","AI 애니메이션","애니메이션"],["documentary","AI 다큐멘터리","다큐멘터리"],["education","AI 교양·정보","교양·정보"],["variety","AI 예능","예능"],["music-video","AI 뮤직비디오","뮤직비디오"],["other","기타 AI 영상","기타"]].map(row=>Object.freeze(row)));
+export const WORK_TYPES=Object.freeze(WORK_TYPE_CATEGORIES.map(row=>row[2]));
+export const SUGGESTED_GENRES=Object.freeze(["액션","모험","판타지","SF","로맨스","코미디","스릴러","미스터리","범죄","공포","사극","역사","전쟁","가족","일상","휴먼","사회","자연","과학","기술","여행","문화","음악","스포츠","교육","기타"]);
+export function suggestedWorkType(candidate={}){
+ const t=String(candidate.title||'');
+ if(/다큐멘터리|(?:^|[^가-힣])다큐(?:[^가-힣]|$)|documentary/i.test(t))return '다큐멘터리';
+ if(/뮤직\s*비디오|music\s*video/i.test(t))return '뮤직비디오';
+ if(/교양|교육\s*영상|정보\s*영상|educational\s*video/i.test(t))return '교양·정보';
+ if(/예능|버라이어티|variety\s*show/i.test(t))return '예능';
+ if(WORK_TYPES.includes(candidate.autoKind))return candidate.autoKind;
+ return /애니메이션|animation/i.test(t)?'애니메이션':/영화|film|movie/i.test(t)?'영화':/드라마|사극|drama/i.test(t)?'드라마':'';
+}
