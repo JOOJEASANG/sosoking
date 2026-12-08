@@ -1,12 +1,11 @@
-import {groupCandidates,batchEligible,cleanCuration,sourceEpisode,candidateEpisodes,metadataFields,comparisonTitle,compilationRange,workSeriesKeys,sameCreator,originalIds,matchingCompilationWorks,addCompilation,compilationIdentity} from './curation-core.js';
+import {groupCandidates,batchEligible,cleanCuration,sourceEpisode,candidateEpisodes,metadataFields,comparisonTitle,compilationRange,workSeriesKeys,sameCreator,originalIds,matchingCompilationWorks,addCompilation,compilationIdentity,suggestedWorkType} from './curation-core.js';
 const seconds=s=>{const m=String(s).match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);return m?Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0):0};
 const normalize=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'');
 const adult=/19\s*금|청소년\s*관람\s*불가|성인\s*전용|성인\s*인증|연령\s*제한|age[\s-]*restricted|nsfw|(?:^|[\s[(])(?:18|19)\+(?=$|[\s)\]])/i;
 const unwanted=/(?:줄거리|스토리|내용|결말)\s*(?:요약|정리|해석|설명|리뷰)|(?:영화|드라마)\s*(?:리뷰|요약|해설|해석|줄거리)|명장면\s*모음|결말\s*포함|recap|shorts\b|쇼츠|숏폼|숏츠|예고|티저|trailer|teaser|하이라이트|highlight|비하인드|메이킹|튜토리얼|제작\s*(?:방법|과정|강의)|단편|short\s*film/i;
-const types=['드라마','영화','애니메이션'];
 export function candidateSafe(c,now=Date.now()){const checked=Date.parse(c.checkedAt),published=Date.parse(c.publishedAt);return c.verifiedPublic===true&&c.nonOriginal!==true&&c.aiEvidence!==false&&!c.adultLabel&&!adult.test(c.title||'')&&!unwanted.test([c.title,c.formatTags].join(' '))&&c.typeHint!=='trailer'&&/^[A-Za-z0-9_-]{11}$/.test(c.videoId||'')&&/^UC[A-Za-z0-9_-]{22}$/.test(c.channelId||'')&&!!c.creator?.trim()&&!!c.title?.trim()&&Number.isFinite(checked)&&checked<=now+60000&&now-checked<=24*3600000&&Number.isFinite(published)&&published<=now+60000&&seconds(c.duration)>=300}
-export function candidateType(c){return types.includes(c.autoKind)?c.autoKind:/애니메이션|animation/i.test(c.title)?'애니메이션':/영화|film|movie/i.test(c.title)?'영화':/드라마|사극|drama/i.test(c.title)?'드라마':''}
-function genre(title,type){return /사극|역사/.test(title)?'사극':/로맨스|멜로/.test(title)?'로맨스':/판타지/.test(title)?'판타지':/스릴러|추리/.test(title)?'스릴러':/코미디|개그/.test(title)?'코미디':type==='애니메이션'?'애니메이션':'기타'}
+export function candidateType(c){return suggestedWorkType(c)}
+function genre(title,type){return /사극|역사/.test(title)?'사극':/로맨스|멜로/.test(title)?'로맨스':/판타지/.test(title)?'판타지':/스릴러|추리/.test(title)?'스릴러':/코미디|개그/.test(title)?'코미디':'기타'}
 export function quickReviewPlan(catalog,groups,settings={},now=Date.now()){
  const next=structuredClone(catalog),clean=cleanCuration(settings),excluded=new Set(clean.excluded),held=new Set(clean.held||[]),used=new Set(next.flatMap(originalIds)),published=[];
  for(const g of groups){
