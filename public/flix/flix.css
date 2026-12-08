@@ -9,16 +9,16 @@
 /* Shared AI play-button identity; preserve the original artwork proportions. */
 .topbar .brand{flex:0 1 auto;min-width:0;max-width:330px}.brand-logo{display:block;width:clamp(210px,27vw,330px);height:auto;max-width:100%;object-fit:contain}.site-chrome #mainNav{flex:0 0 auto}.topbar #topSearch{flex:none}@media(max-width:1000px){.topbar .brand{max-width:calc(100% - 52px);flex:0 1 auto}.brand-logo{width:min(280px,100%);max-height:54px}.site-chrome #mainNav{width:100%}}
 
-/* Fullscreen video gets all available height when site controls are idle. The
-   narrow external handle is outside the official player, never an overlay. */
-#cinemaScreen{min-width:0;position:relative}#cinemaReveal{flex:none;align-self:stretch;min-width:24px;width:24px;min-height:44px;padding:0;border:0;border-radius:0;background:#101116;color:#a9a9b4;font-size:23px;line-height:1}
+/* Fullscreen video uses the entire screen when site controls are idle.
+   Do not reserve a side rail or overlay the official YouTube player. */
+#cinemaScreen{min-width:0;position:relative}
 #cinema:fullscreen #cinemaScreen,#cinema.cinema-fallback #cinemaScreen{display:flex;flex:1;min-height:0;min-width:0;width:100%;align-items:stretch;justify-content:center}
 #cinema:fullscreen #playerWrap,#cinema.cinema-fallback #playerWrap{min-height:0;min-width:0;flex:1;max-width:none;overflow:hidden;display:flex;align-items:center;justify-content:center}
 #cinema:fullscreen #playerWrap iframe,#cinema.cinema-fallback #playerWrap iframe{display:block;width:100%;height:100%;min-height:0}
 #cinema.controls-hidden #cinemaBar,#cinema.controls-hidden #cinemaHint{display:none}
 
 /* Tablet headers, touch hit targets and overflow hardening. */
-#cinemaReveal{width:32px;min-width:32px}#cinemaBar button{min-height:44px}#notice button{margin-left:8px}.topbar{min-width:0}.brand-logo{min-width:0}.work strong,.episode-copy strong{overflow-wrap:anywhere}.rail{overscroll-behavior-x:contain}#playerWrap iframe{display:block}.watching #topSearch{visibility:hidden}@media(min-width:1001px) and (max-width:1050px){.topbar{gap:10px}.site-chrome #mainNav{gap:0}.site-chrome #mainNav button{padding:8px;gap:4px;font-size:12px}.site-chrome #mainNav svg{width:18px;height:18px}.brand-logo{width:clamp(170px,24vw,270px)}}@media(max-width:360px){#mainNav button{font-size:10px}#cinemaBar button{font-size:13px}#watch .actions{gap:6px}}
+#cinemaBar button{min-height:44px}#notice button{margin-left:8px}.topbar{min-width:0}.brand-logo{min-width:0}.work strong,.episode-copy strong{overflow-wrap:anywhere}.rail{overscroll-behavior-x:contain}#playerWrap iframe{display:block}.watching #topSearch{visibility:hidden}@media(min-width:1001px) and (max-width:1050px){.topbar{gap:10px}.site-chrome #mainNav{gap:0}.site-chrome #mainNav button{padding:8px;gap:4px;font-size:12px}.site-chrome #mainNav svg{width:18px;height:18px}.brand-logo{width:clamp(170px,24vw,270px)}}@media(max-width:360px){#mainNav button{font-size:10px}#cinemaBar button{font-size:13px}#watch .actions{gap:6px}}
 
 @media(max-width:1000px){.site-chrome #mainNav{max-width:100%;width:100%;min-width:0}.site-chrome #mainNav button{min-width:0}.hero-actions{flex-wrap:wrap}.quick-tools{flex-wrap:wrap}}
 /* Round 1: align the artwork to the top, not the text baseline/center.

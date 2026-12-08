@@ -229,15 +229,16 @@ function syncLandscape(){if(!landscapeWatch.matches){landscapeDismissed=false;if
 landscapeWatch.addEventListener('change',syncLandscape);
 document.addEventListener('fullscreenchange',syncCinema);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&isCinema()){landscapeDismissed=true;leaveCinema()}});
 
-/* Only controls owned by this site are hidden. Never cover the YouTube iframe. */
+/* Only controls owned by this site are hidden. Never cover the YouTube iframe.
+   Pointer events inside the cross-origin player are not observable; pausing
+   through its native controls restores the site menu via the player API. */
 var cinemaPlaying=false,cinemaNearEnd=false,cinemaHideTimer=null;
-function revealCinema(arm=true){clearTimeout(cinemaHideTimer);cinemaHideTimer=null;$('cinema').classList.remove('controls-hidden');$('cinemaReveal').hidden=true;if(arm&&isCinema()&&cinemaPlaying&&!cinemaNearEnd&&!finished&&!$('cinemaHint').textContent){cinemaHideTimer=setTimeout(()=>{if(!isCinema()||!cinemaPlaying||cinemaNearEnd||finished||$('cinemaHint').textContent)return;if($('cinemaBar').contains(document.activeElement)){const focused=document.activeElement;if(focused?.matches(':focus-visible'))return;focused?.blur()}$('cinema').classList.add('controls-hidden');$('cinemaReveal').hidden=false;},3000)}}
+function revealCinema(arm=true){clearTimeout(cinemaHideTimer);cinemaHideTimer=null;$('cinema').classList.remove('controls-hidden');if(arm&&isCinema()&&cinemaPlaying&&!cinemaNearEnd&&!finished&&!$('cinemaHint').textContent){cinemaHideTimer=setTimeout(()=>{if(!isCinema()||!cinemaPlaying||cinemaNearEnd||finished||$('cinemaHint').textContent)return;if($('cinemaBar').contains(document.activeElement)){const focused=document.activeElement;if(focused?.matches(':focus-visible'))return;focused?.blur()}$('cinema').classList.add('controls-hidden');},3000)}}
 function updateCinemaPlayback(playing){if(playing)hasPlayed=true;if(playing===cinemaPlaying)return;cinemaPlaying=playing;if(playing){$('retryVideo').hidden=true;$('skipFailed').hidden=true;$('playbackFallback').hidden=true;$('cinemaHint').textContent='';$('playerStatus').textContent=''}revealCinema(playing)}
-$('cinemaReveal').onclick=()=>{revealCinema();if(matchMedia('(pointer:fine)').matches)$('full').focus({preventScroll:true})};
 $('cinemaBar').addEventListener('pointerdown',()=>revealCinema());
-$('cinema').addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&e.target!==$('cinemaReveal')&&!$('playerWrap').contains(e.target))revealCinema()});
+$('cinema').addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!$('playerWrap').contains(e.target))revealCinema()});
 $('cinemaBar').addEventListener('focusout',()=>queueMicrotask(()=>{if(!$('cinemaBar').contains(document.activeElement))revealCinema()}));
-document.addEventListener('keydown',e=>{if(isCinema()&&e.key!=='Escape'&&e.target!==$('cinemaReveal'))revealCinema()});
+document.addEventListener('keydown',e=>{if(isCinema()&&e.key!=='Escape')revealCinema()});
 
 function analyticsLabel(){const b=$('analyticsToggle');b.textContent=analyticsConsent?'선택적 이용 통계 끄기':'선택적 이용 통계 허용';b.setAttribute('aria-pressed',String(analyticsConsent))}
 const pageViews=createPageViewTracker();let activeView={path:viewerTabPath(tab),title:'소소킹',workId:null};
