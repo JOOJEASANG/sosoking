@@ -1,0 +1,6 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {creatorNumberedEpisodes,creatorEpisodeNumbers,episodeGapNumbers,displayedEpisodeNumber} from '../public/flix/curation-core.js';
+import {validateCatalog} from './flix-catalog-validation.mjs';
+const row=n=>({title:'별빛 '+n+'화',videoId:String(n).padStart(11,'0'),duration:'PT2M'});
+const work=episodes=>({id:'test',title:'별빛',creator:'제작자',genre:'기타',type:'드라마',status:'연재 중',language:'한국어',description:'소개',episodes});
+test('missing first and middle episodes do not renumber playable originals',()=>{const e=creatorNumberedEpisodes([row(2),row(4)]);assert.deepEqual(e.map(displayedEpisodeNumber),[2,4]);assert.deepEqual(e.map(x=>x.number),[1,2]);assert.deepEqual(episodeGapNumbers(e),[1,3]);validateCatalog([work(e)]);assert.deepEqual(creatorNumberedEpisodes([row(5)],work(e)).map(displayedEpisodeNumber),[2,4,5])});
+test('duplicates and backwards selections require review; old catalog stays valid',()=>{assert.throws(()=>creatorEpisodeNumbers([row(2),row(2)]));assert.throws(()=>creatorEpisodeNumbers([row(3),row(2)]));const e=creatorNumberedEpisodes([row(1),row(2)]);assert.equal(e[0].sourceNumber,undefined);validateCatalog([work(e)]);assert.throws(()=>validateCatalog([work([{...e[0],sourceNumber:2},e[1]])]))});

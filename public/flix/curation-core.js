@@ -148,7 +148,7 @@ export function episodeReplacement(work,oldEpisode,id,evidence,items,settings={}
   episode.start=start;
   if(end!==undefined){episode.end=end;episode.duration=end-start}
  }
- return {channel,episode:{...episode,...(keepDisplayTitle&&oldEpisode.displayTitle?{displayTitle:oldEpisode.displayTitle}:{})},warnings:manualVideoWarnings(c)};
+ return {channel,episode:{...episode,...(oldEpisode.sourceNumber!==undefined?{sourceNumber:oldEpisode.sourceNumber}:{}),...(keepDisplayTitle&&oldEpisode.displayTitle?{displayTitle:oldEpisode.displayTitle}:{})},warnings:manualVideoWarnings(c)};
 }
 
 // Keep the existing catalog genre string compatible with older releases.
@@ -203,4 +203,31 @@ export function verifiedPlaybackMode(work,id,evidence,settings={}){
  if(block)throw Error(block);
  if(work.sourceChannelId&&work.sourceChannelId!==c.channelId)throw Error('기존 공식 제작자 채널과 다릅니다.');
  return {channel:c.channelId,externalOnly:c.externalOnly===true};
+}
+
+// Keep playback IDs and history indexes stable while reserving missing source episode labels.
+export const displayedEpisodeNumber=e=>e.sourceNumber??e.number;
+export function episodeGapNumbers(episodes){
+ if(!episodes.some(e=>e.sourceNumber!==undefined))return [];
+ const numbers=episodes.map(displayedEpisodeNumber),seen=new Set(numbers),max=Math.max(0,...numbers);
+ if(max>999||numbers.some(n=>!Number.isInteger(n)||n<1))return [];
+ return Array.from({length:max},(_,i)=>i+1).filter(n=>!seen.has(n));
+}
+export function creatorEpisodeNumbers(rows,target){
+ const existing=target?.episodes||[],ids=rows.map(c=>sourceEpisode(c?.title)),keys=target?workSeriesKeys(target):new Set(ids[0]?[ids[0].key]:[]);
+ const known=ids.length>0&&ids.every(x=>x&&keys.has(x.key)&&x.key===ids[0].key);
+ const prev=existing.length?displayedEpisodeNumber(existing.at(-1)):0;
+ if(!known)return rows.map((_,i)=>prev+i+1);
+ const nums=ids.map(x=>x.number);
+ if(nums.some((n,i)=>n<=(i?nums[i-1]:prev)))throw Error('원본 회차가 중복되거나 순서가 다릅니다. 순서를 정리하거나 등록 작품에서 빈 회차를 편집하세요.');
+ if(existing.some(e=>{const id=sourceEpisode(e.title);return id&&keys.has(id.key)&&id.number!==displayedEpisodeNumber(e)}))throw Error('기존 작품의 회차 번호가 원본과 다릅니다. 등록 작품에서 원본 회차 번호 적용을 먼저 확인하세요.');
+ return nums;
+}
+export function creatorNumberedEpisodes(rows,target){
+ const episodes=[...(target?.episodes||[])],numbers=creatorEpisodeNumbers(rows,target);
+ rows.forEach((c,i)=>{
+  const next=episodes.length+1,number=numbers[i],result=candidateEpisodes(c,next);
+  for(const e of result)episodes.push(result.length===1&&number!==e.number?{...e,sourceNumber:number}:e);
+ });
+ return episodes;
 }

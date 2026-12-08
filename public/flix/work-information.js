@@ -1,4 +1,4 @@
-import {genreTags} from './curation-core.js';
+import {genreTags,displayedEpisodeNumber} from './curation-core.js';
 const plain=s=>String(s||'').replace(/\s+/g,' ').trim();
 const title=w=>plain(w?.displayTitle)||plain(w?.title);
 const generic=/^제작자가 공개한 AI 영상입니다[.\s]*(?:원본 영상에서 작품 정보를 확인할 수 있습니다[.\s]*)?$/;
@@ -17,5 +17,5 @@ export function workOverview(w){
 }
 export function workDescription(w){return confirmedSynopsis(w)?.text||workOverview(w)}
 export function episodeOverview(w,e){
- return [title(w)+' '+e.number+'화 · '+plain(w.creator)+'의 AI '+plain(w.type)+'.', '등록 원본: '+plain(e.title)+'.',runtimeLabel(seconds(e))?'재생시간 '+runtimeLabel(seconds(e))+'.':'',e.publishedAt?'원본 공개일 '+e.publishedAt+'.':'',w.language?'언어: '+plain(w.language)+'.':''].filter(Boolean).join(' ');
+ return [title(w)+' '+displayedEpisodeNumber(e)+'화 · '+plain(w.creator)+'의 AI '+plain(w.type)+'.', '등록 원본: '+plain(e.title)+'.',runtimeLabel(seconds(e))?'재생시간 '+runtimeLabel(seconds(e))+'.':'',e.publishedAt?'원본 공개일 '+e.publishedAt+'.':'',w.language?'언어: '+plain(w.language)+'.':''].filter(Boolean).join(' ');
 }
