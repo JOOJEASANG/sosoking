@@ -233,15 +233,27 @@ export function creatorNumberedEpisodes(rows,target){
 }
 
 // Primary content type, subject genre, and episode format are separate axes.
-export const WORK_TYPE_CATEGORIES=Object.freeze([["drama","AI 드라마","드라마"],["film","AI 영화","영화"],["animation","AI 애니메이션","애니메이션"],["documentary","AI 다큐멘터리","다큐멘터리"],["education","AI 교양·정보","교양·정보"],["variety","AI 예능","예능"],["music-video","AI 뮤직비디오","뮤직비디오"],["other","기타 AI 영상","기타"]].map(row=>Object.freeze(row)));
+export const WORK_TYPE_CATEGORIES=Object.freeze([["drama","AI 드라마","드라마"],["film","AI 영화","영화"],["animation","AI 애니메이션","애니메이션"],["documentary","AI 다큐멘터리","다큐멘터리"],["education","AI 교양·정보","교양·정보"],["variety","AI 예능","예능"],["short-film","AI 단편","단편"],["series-type","AI 시리즈","시리즈"],["other","기타 AI 영상","기타"]].map(row=>Object.freeze(row)));
 export const WORK_TYPES=Object.freeze(WORK_TYPE_CATEGORIES.map(row=>row[2]));
 export const SUGGESTED_GENRES=Object.freeze(["액션","모험","판타지","SF","로맨스","코미디","스릴러","미스터리","범죄","공포","사극","역사","전쟁","가족","일상","휴먼","사회","자연","과학","기술","여행","문화","음악","스포츠","교육","기타"]);
 export function suggestedWorkType(candidate={}){
  const t=String(candidate.title||'');
  if(/다큐멘터리|(?:^|[^가-힣])다큐(?:[^가-힣]|$)|documentary/i.test(t))return '다큐멘터리';
- if(/뮤직\s*비디오|music\s*video/i.test(t))return '뮤직비디오';
+ if(/뮤직\s*비디오|music\s*video/i.test(t))return '기타';
  if(/교양|교육\s*영상|정보\s*영상|educational\s*video/i.test(t))return '교양·정보';
  if(/예능|버라이어티|variety\s*show/i.test(t))return '예능';
  if(WORK_TYPES.includes(candidate.autoKind))return candidate.autoKind;
+ if(/단편|short\s*film/i.test(t))return '단편';
+ if(/시리즈|\bseries\b/i.test(t))return '시리즈';
  return /애니메이션|animation/i.test(t)?'애니메이션':/영화|film|movie/i.test(t)?'영화':/드라마|사극|drama/i.test(t)?'드라마':'';
 }
+
+// User-entered primary types share the existing catalogue and a browser-local option list.
+export function workTypeValue(value){const label=String(value??'').normalize('NFKC').trim().replace(/\s+/gu,' ');if(!/^[\p{L}\p{N}][\p{L}\p{N}\p{M} .·&+()_\/-]{0,23}$/u.test(label))throw Error('작품 유형은 문자 또는 숫자로 시작하며 1~24자로 입력하세요.');return label;}
+export function workTypeOptions(works=[],remembered=[]){const seen=new Set(),out=[];for(const value of [...WORK_TYPES,...remembered,...works.map(w=>w.type)]){let label;try{label=workTypeValue(value)}catch{continue}const key=label.toLocaleLowerCase('ko');if(label==='뮤직비디오'||seen.has(key))continue;seen.add(key);out.push(label)}return out;}
+const workTypeKey='sosoking.flix.admin.workTypeOptions.v1';
+export function rememberedWorkTypes(){try{const data=JSON.parse(localStorage.getItem(workTypeKey)||'[]');return Array.isArray(data)?workTypeOptions([],data.slice(0,300)): [...WORK_TYPES]}catch{return [...WORK_TYPES]}}
+export function installWorkTypePicker(select,getWorks,{allowEmpty=false,placement=null}={}){const row=document.createElement('div');row.className='work-type-add';row.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 8px';const input=document.createElement('input');input.type='text';input.maxLength=24;input.placeholder='새 유형 직접 입력';input.setAttribute('aria-label','새 작품 유형');input.style.cssText='flex:1;min-width:0;width:auto';const button=document.createElement('button');button.type='button';button.textContent='유형 추가';const status=document.createElement('span');status.setAttribute('role','status');status.style.cssText='flex-basis:100%;font-size:12px';row.append(input,button,status);(placement||select.closest('label')).after(row);let remembered=rememberedWorkTypes();
+ function refresh(value=select.value){remembered=workTypeOptions([], [...remembered,...rememberedWorkTypes()]);const types=workTypeOptions(getWorks(),remembered);select.replaceChildren(...(allowEmpty?[new Option('유형 선택','')]:[]),...types.map(t=>new Option(t,t)));if(value==='뮤직비디오')select.append(new Option('뮤직비디오 (기존 작품)',value));else if(value&&!types.includes(value)&&getWorks().some(w=>w.type===value))select.append(new Option(value,value));if([...select.options].some(o=>o.value===value))select.value=value;else select.value=allowEmpty?'':WORK_TYPES[0];}
+ function add(){try{const label=workTypeValue(input.value);if(label==='뮤직비디오')throw Error('뮤직비디오는 새 유형으로 추가할 수 없습니다.');const existing=workTypeOptions(getWorks(),remembered).find(t=>t.toLocaleLowerCase('ko')===label.toLocaleLowerCase('ko'));const chosen=existing||label;if(!existing){if(remembered.length>=300)throw Error('저장 가능한 유형 수를 초과했습니다.');remembered=workTypeOptions([], [...remembered,chosen]);try{localStorage.setItem(workTypeKey,JSON.stringify(remembered))}catch{}}refresh(chosen);input.value='';status.textContent=chosen+' 선택 완료';select.dispatchEvent(new Event('change',{bubbles:true}));}catch(e){status.textContent=e.message}}
+ button.onclick=add;input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add()}});input.addEventListener('input',()=>status.textContent='');refresh();return {refresh,clear(){input.value='';status.textContent='';}};}
