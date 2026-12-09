@@ -8,3 +8,4 @@
 - `YOUTUBE_PUBLIC_API_KEY`는 웹사이트 및 YouTube API 제한 적용한 브라우저용 Actions variable, `YOUTUBE_API_KEY`는 서버 secret. 50개씩 조회, 중복 제외, 5분 캐시, 실패 시 예약 조회. 기존 API 권한 설정 유지.
 - `npm ci`, `npm run check`, `npm run test:browser`, `npm run test:rules`. GitHub Actions 검증 성공 후 main 병합·Firebase Hosting 배포. 운영 데이터는 별도 삭제하지 않음.
 - 이전 생활정보/도구 및 초기 운영 코드: `archive/pre-final-cleanup-20261201` 브랜치에 보존. `docs/archive/` 및 이전 rules 스냅샷은 실제 보안 규칙 기준 검증에 필요해 유지.
+- 2026-12-09 정리: 과거 변경 기록, 초기 시드/승인 예제 및 폐기된 일회성 카탈로그 초기화 코드와 전용 테스트는 [정리 전 보존 브랜치](/JOOJEASANG/sosoking/tree/archive/pre-repository-cleanup-20261209)에 보관. 현행 운영 절차는 [운영 체크리스트](docs/final-operation-checklist-20261206.md), [제작자 인증 설정](docs/creator-quick-consent-20261206.md), [원본 회차 관리](docs/episode-number-gaps-20261208.md), [작품 분류](docs/work-classification-20261209.md) 참고. 이전 보안 규칙 및 현행 검증은 유지하며 운영 데이터는 변경하지 않음.
