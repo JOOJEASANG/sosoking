@@ -1,5 +1,5 @@
 import {setMemberExperience} from './member-experience-ui.js?v=personal20261203';
-import {setQuickAdmin} from './quick-admin.js?v=watch-actions20261205';
+import {setQuickAdmin} from './quick-admin.js?v=customtypes20261209';
 const $=id=>document.getElementById(id);
 const account=$('memberAccount'),dialog=$('memberDialog'),login=$('memberGoogle'),logout=$('memberLogout'),status=$('memberStatus'),name=$('memberName'),label=$('memberLabel');
 let profile=null,connection=null,pending=null,busy=false;

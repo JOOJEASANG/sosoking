@@ -1,6 +1,6 @@
 import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';import {validateCatalog} from './flix-catalog-validation.mjs';
 import {workFormat} from '../public/flix/advanced-discovery.js';
-import {hasGenre,displayedEpisodeNumber,episodeGapNumbers} from '../public/flix/curation-core.js';
+import {hasGenre,displayedEpisodeNumber,episodeGapNumbers,WORK_TYPE_CATEGORIES} from '../public/flix/curation-core.js';
 import {detailSourceSignature,episodeSourceSignature} from '../public/flix/publication-view.js';
 import {workDescription,confirmedSynopsis,workOverview,workFacts,workTags,episodeOverview} from '../public/flix/work-information.js';
 export const origin='https://sosoking.co.kr';
@@ -23,7 +23,7 @@ function infoMarkup(w){const synopsis=confirmedSynopsis(w),facts=workFacts(w);re
 // Only known publication dates; never invent a date or use the build time.
 const publishedEpisode=w=>w.episodes.filter(e=>e.publishedAt&&e.publishedAt<=new Date().toISOString().slice(0,10)).sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt)||b.number-a.number)[0];
 const description='한국 AI 드라마·영화·애니메이션·다큐멘터리 등 다양한 영상을 작품별로 찾아보세요. 완결작 정주행, 연재작 이어보기, 제작자가 공개한 몰아보기 영상까지 회원가입 없이 YouTube 공식 영상으로 시청할 수 있습니다.';
-const genres=[["drama","AI 드라마","드라마"],["film","AI 영화","영화"],["animation","AI 애니메이션","애니메이션"],["documentary","AI 다큐멘터리","다큐멘터리"],["education","AI 교양·정보","교양·정보"],["variety","AI 예능","예능"],["music-video","AI 뮤직비디오","뮤직비디오"],["other","기타 AI 영상","기타"]];
+const typeCategories=works=>{const fixed=[...WORK_TYPE_CATEGORIES,['music-video','AI 뮤직비디오','뮤직비디오']];const known=new Set(fixed.map(row=>row[2]));return [...fixed,...[...new Set(works.map(w=>w.type))].filter(type=>!known.has(type)).sort((a,b)=>a.localeCompare(b,'ko')).map(type=>['type-'+createHash('sha256').update(type,'utf8').digest('hex').slice(0,24),'AI '+type,type])]};
 const iconPaths={home:'M3 10 12 3l9 7v10h-6v-7H9v7H3z',grid:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',people:'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 21v-2a4 4 0 0 0-3-4 M16 3a4 4 0 0 1 0 8',clock:'M12 3v9l6 3 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',search:'M16 16l5 5 M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0',play:'M8 5l12 7-12 7z',arrow:'M5 12h14 M12 5l7 7-7 7'};
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+iconPaths[k]+'"/></svg>';
 const thumb=w=>'https://i.ytimg.com/vi/'+w.episodes[0].videoId+'/hqdefault.jpg';
@@ -44,7 +44,7 @@ function episodePage(w,e){
  const schema={'@context':'https://schema.org','@type':'WebPage',name:display(w)+' '+displayedEpisodeNumber(e)+'화',description:desc,url:origin+route,breadcrumb:crumbs(display(w)+' '+displayedEpisodeNumber(e)+'화',route),mainEntity:{'@type':w.type==='드라마'?'TVEpisode':'CreativeWork',name:e.displayTitle||e.title,description:desc,...(w.type==='드라마'?{episodeNumber:displayedEpisodeNumber(e),partOfSeries:{'@type':'TVSeries',name:display(w),url:origin+workUrl(w)}}:{}),image:thumb,url:origin+route,creditText:w.creator,...(e.publishedAt?{datePublished:e.publishedAt}:{})}};
  return page(title,desc,route,body,schema,thumb);
 }
-export function generateSeo(dest,catalog){const works=validateCatalog(catalog).filter(w=>w.hidden!==true);const urls=['/','/works/','/creators/'];const creators=[...new Set(works.map(w=>w.creator))].sort((a,b)=>a.localeCompare(b,'ko'));const write=(route,content)=>{const dir=path.join(dest,route.replace(/^\//,''));fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'index.html'),content)};
+export function generateSeo(dest,catalog){const works=validateCatalog(catalog).filter(w=>w.hidden!==true),genres=typeCategories(works);const urls=['/','/works/','/creators/'];const creators=[...new Set(works.map(w=>w.creator))].sort((a,b)=>a.localeCompare(b,'ko'));const write=(route,content)=>{const dir=path.join(dest,route.replace(/^\//,''));fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'index.html'),content)};
 const collections=[
  ['/completed/','완결 AI 드라마·영화 정주행','완결로 등록된 AI 드라마·영화·애니메이션의 공개 회차를 작품별로 찾아 처음부터 시청하세요.',works.filter(w=>w.status==='완결')],
  ['/series/','연재 중 AI 드라마·시리즈','연재 중인 AI 드라마와 애니메이션 등의 등록 회차를 확인하고 이어서 시청하세요.',works.filter(w=>w.status==='연재 중')],
