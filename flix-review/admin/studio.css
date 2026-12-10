@@ -506,3 +506,20 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
  #authPanel input:not([type=checkbox]):not([type=hidden]){font-size:16px;min-height:44px}
  #workspace .studio-content :is(#workSearch,#works,#creatorHandle,#creatorVideoSearch,#query,#candidateKind,#candidateSort){min-height:44px;font-size:16px}
 }
+
+/* Daily workflow first; system destinations stay reachable in the secondary menu. */
+@media(min-width:901px){
+ #workspace #studioNav #studioMore{display:flex;order:99;align-items:center;justify-content:flex-start;gap:8px;min-height:36px;padding:7px 8px;font-size:13px}
+ #workspace #studioNav #studioMore svg{width:17px;height:17px;flex:none}
+ #workspace #studioNav:not([data-more-open=true]) :is([data-panel=stats],[data-panel=review],[data-panel=ops],[data-panel=backup],.studio-advanced-label){display:none}
+ #workspace #studioNav .studio-advanced-label{display:none}
+}
+#workspace #quickEpisodePanel>details{border:1px solid var(--studio-border);border-radius:5px;padding:0 10px;margin:6px 0;background:#171b23}
+#workspace #quickEpisodePanel>details>summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:700;font-size:14px}
+#workspace #quickEpisodePanel>details[open]{padding-bottom:10px}
+#workspace #quickEpisodePanel>details>label{font-size:13px;margin:6px 0}
+#workspace #quickEpisodePanel>details input,#workspace #quickEpisodePanel>details select{display:block;width:100%;min-width:0;margin:4px 0}
+#workspace #workToolsPanel{margin-top:14px}
+#workspace .studio-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#workspace .studio-shortcuts button{min-height:56px;white-space:normal}
+@media(max-width:480px){#workspace .studio-shortcuts{grid-template-columns:1fr}#workspace .studio-shortcuts button{min-height:44px}}
