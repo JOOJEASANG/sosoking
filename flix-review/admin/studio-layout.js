@@ -64,7 +64,7 @@ function initWorkWorkspace(content){
  const heading=document.createElement('h3');heading.id='workDetailTitle';heading.textContent='새 작품 / 작품 선택';
  master.append(picker,$('workSearchStatus'),actions,list);
  detail.append(heading,state,$('quickEpisodePanel'),editor,$('workToolsPanel'));
- works.querySelector('h2').after(grid);$('workToolsPanel').querySelector('.work-tools-body').prepend(genre);grid.append(master,detail);
+ works.querySelector('h2').after(grid);grid.append(master,detail);$('workToolsPanel').querySelector('.work-tools-body').prepend(genre);
  $('workSearch').dispatchEvent(new Event('input'));
  $('workToolsPanel').querySelector('summary').textContent='고급 관리 · 장르 / 분리 / 이동 / 삭제';
 }
