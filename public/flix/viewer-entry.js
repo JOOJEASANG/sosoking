@@ -23,7 +23,7 @@ async function start(){
  }
  if(dialog.open)dialog.close();
  // Optional member UI must never prevent guest playback from starting.
- void import('/member-profile.js?v=watch-actions20261205').catch(()=>{
+ void import('/member-profile.js?v=customoptions20261210').catch(()=>{
   const account=document.getElementById('memberAccount');
   document.getElementById('memberLabel').textContent='로그인 다시 연결';
   account.setAttribute('aria-label','새로고침하여 로그인 다시 연결');
