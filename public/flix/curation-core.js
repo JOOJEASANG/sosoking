@@ -238,6 +238,36 @@ export function insertExternalEpisode(items,workId,position,id,evidence,settings
  return items.map(x=>x.id===workId?{...w,sourceChannelId:channel,adminReviewed:true,episodes:episodes.map((e,i)=>{const next={...e,number:i+1};if(next.sourceNumber===next.number)delete next.sourceNumber;return next}),...(w.finalEpisode!==undefined?{finalEpisode:episodes.length}: {})}:x);
 }
 
+// Middle insertion of a combined original preserves the individual originals and records its real coverage.
+export function insertMiddleVideo(items,workId,position,id,evidence,settings={}, {sourceNumber=null,endNumber=null}={}){
+ const c=evidence.find(x=>x.videoId===id),range=compilationIdentity(c?.title);
+ if(!range&&c?.typeHint!=='compilation'&&endNumber===null)return {items:insertExternalEpisode(items,workId,position,id,evidence,settings,{allowTitleMismatch:true,sourceNumber}),compilation:false};
+ const w=items.find(x=>x.id===workId);
+ if(!w||!Number.isInteger(position)||position<1||position>w.episodes.length+1)throw Error('삽입할 회차 위치를 선택하세요.');
+ const from=sourceNumber??range?.from??null,to=endNumber??range?.to??null;
+ if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to<=from||to>999)throw Error('몰아보기의 실제 시작 회차와 종료 회차를 입력하세요.');
+ if(range?.from&&(range.from!==from||range.to!==to))throw Error('입력한 범위와 원본 제목의 회차 범위가 다릅니다.');
+ // Correct clearly identifiable legacy labels without guessing or changing video order.
+ let episodes=w.episodes;
+ if(!episodes.some(e=>e.sourceNumber!==undefined)){
+  const keys=workSeriesKeys(w),originals=episodes.map(e=>sourceEpisode(e.title));
+  if(originals.every((x,i)=>x&&keys.has(x.key)&&x.number>(i?originals[i-1].number:0)))episodes=episodes.map((e,i)=>originals[i].number===e.number?e:{...e,sourceNumber:originals[i].number});
+ }
+ const corrected=items.map(x=>x.id===workId?{...w,episodes}:x);
+ const next=quickCompilationPlan(corrected,workId,id,evidence,settings);
+ return {compilation:true,from,to,items:next.map(x=>x.id===workId?{...x,compilations:compilationItems(x).map(entry=>entry.videoId===id?{...entry,from,to}:entry)}:x)};
+}
+
+// A ranged compilation is one playable entry, not invented individual episodes.
+export function episodeTimeline(w,{reverse=false}={}){
+ const originals=w.episodes.map((episode,index)=>({kind:'episode',number:displayedEpisodeNumber(episode),episode,index}));
+ const ranges=visibleCompilations(w).filter(c=>Number.isInteger(c.from)&&Number.isInteger(c.to)&&c.from>=1&&c.to>c.from).map(compilation=>({kind:'compilation',number:compilation.from,compilation}));
+ const gaps=episodeGapNumbers(w.episodes).filter(n=>!ranges.some(r=>n>=r.compilation.from&&n<=r.compilation.to)).map(number=>({kind:'gap',number}));
+ const order={compilation:0,episode:1,gap:2};
+ const rows=[...originals,...ranges,...gaps].sort((a,b)=>a.number-b.number||order[a.kind]-order[b.kind]);
+ return reverse?rows.reverse():rows;
+}
+
 /** Check only the playback mode of an existing original; never replace its metadata. */
 export function verifiedPlaybackMode(work,id,evidence,settings={}){
  if(!work?.episodes.some(e=>e.videoId===id))throw Error('이미 등록된 회차를 선택하세요.');
