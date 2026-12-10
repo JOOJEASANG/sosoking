@@ -76,19 +76,22 @@ try{
 
  await page.evaluate(()=>window.mockMemberChange({name:'관리자',admin:true}));
  await page.locator('#quickEditWork').click();
- await page.waitForFunction(()=>!document.querySelector('#quickEditorSave').disabled);
+ await page.waitForFunction(()=>document.querySelector('#quickEditor').open&&!document.querySelector('#quickEditorSave').disabled);
  await page.evaluate(()=>window.mockMemberChange(null));
  assert.ok(await page.locator('#quickEditWork').isHidden(),'logout hides editor immediately');
  assert.ok(await page.locator('#quickEditor').isHidden(),'logout closes editor dialog');
  await page.evaluate(()=>window.mockMemberChange({name:'관리자',admin:true}));
  await page.locator('#quickEditWork').click();
- await page.waitForFunction(()=>!document.querySelector('#quickEditorSave').disabled);
+ await page.waitForFunction(()=>document.querySelector('#quickEditor').open&&!document.querySelector('#quickEditorSave').disabled);
  const original=await page.locator('#originalVideoTitle').textContent();
  await page.locator('#quickEditor [name=displayTitle]').fill('짧은 작품 제목');
+ const quickType=page.locator('#quickEditor .work-type-add');await quickType.locator('input').fill('직접 입력 유형');await quickType.locator('button').click();assert.equal(await page.locator('#quickEditor [name=type]').inputValue(),'직접 입력 유형');
+ const quickGenre=page.locator('#quickEditor .genre-option-add');await quickGenre.locator('input').fill('직접 입력 장르');await quickGenre.locator('button').click();assert.match(await page.locator('#quickEditor [name=genre]').inputValue(),/직접 입력 장르/);
  await page.locator('#quickEpisodes [name=epDisplay]').first().fill('첫 번째 회차');
  page.once('dialog',d=>d.accept());
  await page.locator('#quickEditorSave').click();
  await page.waitForFunction(()=>!document.querySelector('#quickEditor').open);
+ assert.equal(await page.evaluate(()=>window.testQuickEdit.type),'직접 입력 유형');assert.match(await page.evaluate(()=>window.testQuickEdit.genre),/직접 입력 장르/);
  assert.match(await page.locator('#watchTitle').textContent(),/짧은 작품 제목/);
  assert.equal(await page.locator('#originalVideoTitle').textContent(),original);
  await page.locator('#back').click();
