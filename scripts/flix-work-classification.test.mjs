@@ -24,7 +24,7 @@ test('admin full editor, creator selection and quick editor expose all primary t
  for(const [source,selector] of [[admin,'<select name="type">'],[admin,'<select id="creatorWorkType">'],[home,'<select name="type">']]){
   const options=source.split(selector)[1].split('</select>')[0];for(const type of WORK_TYPES)assert.ok(options.includes('<option>'+type+'</option>'),type);assert.ok(!options.includes('<option>뮤직비디오</option>'));
  }
- assert.ok(home.includes('id="formats"'));
+ assert.ok(home.includes('id="types"'));assert.ok(home.includes('id="genres"'));assert.ok(!home.includes('id="formats"'));
 });
 test('every type has its own crawlable category and detail URL',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'flix-type-'));
