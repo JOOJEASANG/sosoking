@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {compilationIdentity,matchingCompilationWorks,addCompilation,originalIds,reorganizeWorks,manualVideoBlock,manualVideoWarnings} from '../public/flix/curation-core.js';
+import {compilationIdentity,matchingCompilationWorks,addCompilation,quickCompilationPlan,originalIds,reorganizeWorks,manualVideoBlock,manualVideoWarnings} from '../public/flix/curation-core.js';
 import {validateCatalog} from './flix-catalog-validation.mjs';
 import {validateCatalog as localValidate} from './flix-catalog-review.mjs';
 import {autoPublishWorks,hideAgeRestricted} from './flix-auto-publish.mjs';
@@ -18,3 +18,17 @@ test('ambiguous or missing channel identity stays in review',()=>{const legacy={
 test('moving episodes cannot silently drop attached compilation',()=>{const items=addCompilation([work],work.id,c);assert.throws(()=>reorganizeWorks(items,{sourceId:work.id,numbers:[1],newTitle:'새 작품',newId:'split-new'}),/몰아보기/);});
 
 test('manual short compilations pass validation while automatic minimum remains unchanged',()=>{const short={...c,duration:'PT90S'};assert.throws(()=>addCompilation([work],work.id,short),/10분/);const items=addCompilation([work],work.id,short,{manual:true});assert.equal(items[0].compilations[0].duration,90);assert.doesNotThrow(()=>validateCatalog(items));assert.equal(manualVideoBlock(short),'');assert.match(manualVideoBlock({...short,verifiedPublic:false}),/API/);assert.match(manualVideoBlock({...short,adultLabel:true}),/성인/);assert.match(manualVideoBlock(short,{excluded:[short.videoId]}),/제외/);assert.match(manualVideoBlock(short,{held:[short.videoId]}),/보류/);assert.match(manualVideoBlock(short,{registered:[short.videoId]}),/등록/);assert.ok(manualVideoWarnings({...short,nonOriginal:true,typeHint:'trailer'}).length>=2)});
+
+test('selected work compilation flow validates official channel, preserves episodes, and records publication evidence',()=>{
+ const legacy={...work};delete legacy.sourceChannelId;
+ const seed={...c,videoId:work.episodes[0].videoId};
+ const result=quickCompilationPlan([legacy],legacy.id,c.videoId,[seed,c]);
+ assert.deepEqual(result[0].episodes,legacy.episodes);
+ assert.equal(result[0].sourceChannelId,channel);assert.equal(result[0].adminReviewed,true);
+ assert.equal(result[0].compilations[0].videoId,c.videoId);validateCatalog(result);
+ assert.throws(()=>quickCompilationPlan([legacy],legacy.id,c.videoId,[c]));
+ assert.throws(()=>quickCompilationPlan([work],work.id,c.videoId,[{...c,channelId:'UC'+'b'.repeat(22)}]));
+ assert.throws(()=>quickCompilationPlan([work],work.id,c.videoId,[c],{excluded:[c.videoId]}));
+ assert.throws(()=>quickCompilationPlan(result,work.id,c.videoId,[c]));
+ assert.throws(()=>quickCompilationPlan([work],work.id,c.videoId,[{...c,externalOnly:true}]));
+});
