@@ -38,3 +38,11 @@
 .fixed-genre-picker{display:grid;gap:8px;min-width:0}.fixed-genre-picker select{width:100%;min-width:0}.fixed-genre-chips{display:flex;flex-wrap:wrap;gap:6px}.fixed-genre-chips button{font-size:13px;padding:6px 10px;min-height:36px}
 
 .work-type-add,.genre-option-add{display:flex;gap:6px;align-items:center;min-width:0}.work-type-add input,.genre-option-add input{flex:1;min-width:0;width:100%}.work-type-add button,.genre-option-add button{flex:none;min-height:40px;white-space:nowrap}
+
+/* Full-screen rows: use every pixel not occupied by the separate site controls.
+   The YouTube iframe itself retains the source aspect ratio and native controls. */
+#cinema:fullscreen,#cinema.cinema-fallback{box-sizing:border-box;padding:0;border:0;margin:0;gap:0;max-height:none}
+#cinema.cinema-fallback{width:100vw;height:100vh;height:100dvh;max-width:none}
+#cinema:fullscreen #cinemaScreen,#cinema.cinema-fallback #cinemaScreen{position:relative;display:block;flex:1 1 0;min-height:0;min-width:0;width:100%;overflow:hidden}
+#cinema:fullscreen #playerWrap,#cinema.cinema-fallback #playerWrap{position:absolute;inset:0;display:block;width:auto;height:auto;max-height:none;min-height:0;max-width:none;min-width:0;margin:0;padding:0;border:0;aspect-ratio:auto}
+#cinema:fullscreen #playerWrap>iframe,#cinema.cinema-fallback #playerWrap>iframe,#cinema:fullscreen #player,#cinema.cinema-fallback #player{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;border:0;margin:0}
