@@ -182,17 +182,48 @@ export function renameGenre(items,remembered,from,to){
  let count=0;const works=items.map(w=>{const tags=genreTags(w.genre);if(!tags.some(matches))return w;count++;return {...w,genre:genreValue(map(tags).join('·'))}});
  return {items:works,remembered:genreOptions([],map(genreOptions([],remembered)).concat(next)).slice(0,300),count};
 }
-export function insertExternalEpisode(items,workId,position,id,evidence,settings={}){
+export function insertExternalEpisode(items,workId,position,id,evidence,settings={}, {allowTitleMismatch=false,sourceNumber=null}={}){
  const w=items.find(x=>x.id===workId);
  if(!w||w.hidden||!Number.isInteger(position)||position<1||position>w.episodes.length+1)throw Error('공개 작품과 삽입할 회차 위치를 선택하세요.');
  const c=evidence.find(x=>x.videoId===id),seed=evidence.find(x=>x.videoId===w.episodes[0].videoId),channel=w.sourceChannelId||(seed?.verifiedPublic===true&&seed.channelId);
  const block=manualVideoBlock(c,{...settings,registered:items.flatMap(originalIds)});
  if(block)throw Error(block);
- const gaps=episodeGapNumbers(w.episodes),hasGap=gaps.length>0;if(!hasGap&&c.externalOnly!==true)throw Error('외부 재생 제한 영상 또는 비워 둔 회차만 이 메뉴에서 삽입하세요.');
  if(!channelId(channel)||c.channelId!==channel)throw Error('동일한 공식 제작자 채널의 영상만 추가할 수 있습니다.');
  if(c.typeHint==='trailer'||c.typeHint==='compilation'||compilationIdentity(c.title))throw Error('본편 회차 영상만 추가하세요.');
  const e=candidateEpisodes(c,position)[0];if(!e.duration||!e.publishedAt||!e.title)throw Error('공식 영상 정보가 부족합니다.');
- let episodes=[...w.episodes];if(hasGap){const identity=sourceEpisode(c.title);if(!identity||!workSeriesKeys(w).has(identity.key)||!gaps.includes(identity.number))throw Error('현재 비워 둔 실제 회차 번호와 작품명이 일치하는 원본만 추가할 수 있습니다.');const n=identity.number,expected=episodes.filter(x=>displayedEpisodeNumber(x)<n).length+1;if(position!==expected)throw Error('실제 '+n+'화의 삽입 위치를 선택하세요.');episodes=episodes.map(x=>({...x,sourceNumber:displayedEpisodeNumber(x)}));episodes.splice(position-1,0,{...e,sourceNumber:n});}else episodes.splice(position-1,0,e);
+ const identity=sourceEpisode(c.title),keys=workSeriesKeys(w),matched=identity&&keys.has(identity.key);
+ if(identity&&!matched&&!allowTitleMismatch)throw Error('기존 작품명과 다른 원본 제목입니다.');
+ if(sourceNumber!==null&&(!Number.isInteger(sourceNumber)||sourceNumber<1||sourceNumber>999))throw Error('실제 회차 번호는 1~999 사이의 정수로 입력하세요.');
+ if(identity&&sourceNumber!==null&&identity.number!==sourceNumber)throw Error('입력한 회차 번호와 원본 제목의 회차 번호가 다릅니다.');
+ let episodes=[...w.episodes];
+ // Older registrations used position as the label even when an original was missing.
+ // Infer labels only from an unambiguous, same-work, increasing sequence.
+ if(!episodes.some(x=>x.sourceNumber!==undefined)){
+  const originals=episodes.map(x=>sourceEpisode(x.title));
+  if(originals.every((x,i)=>x&&keys.has(x.key)&&x.number>(i?originals[i-1].number:0))){
+   episodes=episodes.map((x,i)=>({...x,sourceNumber:originals[i].number}));
+  }
+ }
+ const gaps=episodeGapNumbers(episodes),prev=position>1?displayedEpisodeNumber(episodes[position-2]):0,next=position<=episodes.length?displayedEpisodeNumber(episodes[position-1]):null;
+ const available=gaps.filter(n=>n>prev&&(next===null||n<next));
+ const requested=sourceNumber??identity?.number??null;
+ if(available.length){
+  const n=requested??(available.length===1?available[0]:null);
+  if(n===null)throw Error('빈 회차가 여러 개입니다. 추가할 실제 회차 번호를 입력하세요.');
+  if(!available.includes(n))throw Error('실제 '+n+'화가 들어갈 삽입 위치를 선택하세요.');
+  if(!matched&&!allowTitleMismatch)throw Error('빈 회차의 원본 작품명과 번호를 직접 확인하세요.');
+  episodes=episodes.map(x=>({...x,sourceNumber:displayedEpisodeNumber(x)}));
+  episodes.splice(position-1,0,{...e,sourceNumber:n});
+ }else{
+  // A numbered original must not duplicate an existing original of the same work.
+  if(matched&&episodes.some(x=>{const old=sourceEpisode(x.title);return old&&keys.has(old.key)&&old.number===identity.number}))throw Error('동일한 원본 회차가 이미 등록되어 있습니다. 기존 회차를 확인하세요.');
+  if(gaps.length&&requested!==null&&gaps.includes(requested))throw Error('실제 '+requested+'화가 들어갈 빈 회차 위치를 선택하세요.');
+  const n=prev+1;
+  if(requested!==null&&requested!==n)throw Error('실제 '+requested+'화가 들어갈 위치를 선택하세요. 기존 회차 번호도 확인하세요.');
+  // Without a reserved gap, insert at the chosen position and move later labels forward.
+  episodes=episodes.map((x,i)=>({...x,sourceNumber:displayedEpisodeNumber(x)+(i>=position-1?1:0)}));
+  episodes.splice(position-1,0,{...e,sourceNumber:n});
+ }
  return items.map(x=>x.id===workId?{...w,sourceChannelId:channel,adminReviewed:true,episodes:episodes.map((e,i)=>{const next={...e,number:i+1};if(next.sourceNumber===next.number)delete next.sourceNumber;return next}),...(w.finalEpisode!==undefined?{finalEpisode:episodes.length}: {})}:x);
 }
 
