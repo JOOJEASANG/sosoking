@@ -523,3 +523,5 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
 #workspace .studio-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #workspace .studio-shortcuts button{min-height:56px;white-space:normal}
 @media(max-width:480px){#workspace .studio-shortcuts{grid-template-columns:1fr}#workspace .studio-shortcuts button{min-height:44px}}
+
+#workspace .classification-filter{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--studio-text)}#workspace .classification-filter input{width:auto;flex:none}#creatorGenreSelected{display:flex;flex-wrap:wrap;gap:6px}#creatorGenreSelected button{min-height:36px;font-size:13px}#resetClassifications{border-color:#a95a6a;color:#ffc5d2;min-height:44px}
