@@ -8,7 +8,7 @@ const genreInput=form.elements.genre;
 const genrePicker=document.createElement('div');genrePicker.className='genre-picker';
 const genreSelect=document.createElement('select');genreSelect.id='genreChoices';genreSelect.setAttribute('aria-label','장르 선택');
 const genreChips=document.createElement('div');genreChips.id='genreSelected';genreChips.setAttribute('aria-label','선택한 장르');
-const genreHint=document.createElement('p');genreHint.textContent='목록에서 장르를 선택하세요. 최대 8개까지 선택할 수 있습니다. 작품 구성은 회차 및 연재 상태에 따라 자동 표시됩니다.';
+const genreHint=document.createElement('p');genreHint.textContent='목록에서 장르를 선택하세요. 최대 8개까지 선택할 수 있습니다.';
 genreInput.readOnly=true;genreInput.maxLength=80;
 genreInput.closest('label').after(genrePicker);genrePicker.append(genreSelect,genreChips,genreHint);
 const creatorGenreChips=document.createElement('div');creatorGenreChips.className='genre-picker';creatorGenreChips.id='creatorGenreSelected';$('creatorGenreChoice').closest('label').after(creatorGenreChips);
