@@ -9,7 +9,7 @@ import {dayKey,timePicks,calendarEntries,episodeCoverage,newSavedEpisodes,episod
 import {submissionVideoId} from './intake-core.js?v=service17';
 import {shareUrl} from './discovery-core.js?v=discovery20';
 import {installQuickEditor} from './quick-admin.js?v=customtypes20261209';
-import {visibleCompilations,genreTags,genreOptions,hasGenre,displayedEpisodeNumber,episodeGapNumbers,workTypeOptions} from './curation-core.js?v=customtypes20261209';
+import {visibleCompilations,genreTags,genreOptions,hasGenre,displayedEpisodeNumber,episodeGapNumbers,workTypeOptions} from './curation-core.js?v=fixedclassification20261210';
 import {coverflowPositions} from './budget-coverflow.js?v=cinematic20261202';
 import {seasonGroupKey,seriesMembers,distinctSeries,seriesResume,nextSeriesSeason,expandSeriesFavorites,toggleSeriesFavorite} from './season-core.js?v=seasons20261203';
 const displayName=x=>x?.displayTitle?.trim()||x?.title||'';
@@ -176,7 +176,7 @@ function applyCatalog(data,{authoritative=true}={}){
  catalog=next;catalogSignature=signature;catalogReady=true;const yearSelect=$('yearFilter'),oldYear=yearSelect.value;const years=[...new Set(catalog.flatMap(w=>w.episodes.map(e=>e.publishedAt||'')).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).map(x=>x.slice(0,4)))].sort().reverse();yearSelect.replaceChildren(new Option('전체',''),...years.map(y=>new Option(y,y)));yearSelect.value=years.includes(oldYear)?oldYear:'';$('catalogLoading').hidden=true;
  if($('notice').textContent.startsWith('작품 목록을 불러오지 못했습니다.'))$('notice').textContent='';
  if(authoritative){history=reconcileHistory(catalog,history);write('history',history);saveFavorites();}
- renderTypeFilters();const genres=['',...genreOptions(catalog)];if(!genres.includes(genre))genre='';
+ renderTypeFilters();const genres=['',...genreOptions(catalog).filter(g=>g!=='미분류')];if(!genres.includes(genre))genre='';
  $('genres').replaceChildren();for(const g of genres){const b=btn(g||'전체 장르',()=>{genre=g;render()});b.dataset.genre=g;$('genres').append(b)}
  if(current){
   const updated=catalog.find(w=>w.id===playingWork),updatedCompilation=playingCompilation&&visibleCompilations(updated).find(c=>c.videoId===playingCompilation),updatedIndex=playingCompilation?(updatedCompilation?Math.min(index,updated.episodes.length-1):-1):(updated?.episodes.findIndex(e=>episodeFingerprint(e)===playingEntry)??-1);
@@ -187,7 +187,7 @@ function applyCatalog(data,{authoritative=true}={}){
 }
 installMemberExperience(localLibrary,data=>applyLibrary(data));
 installQuickEditor(()=>current,items=>{catalogLoadToken++;applyCatalog(items);$('notice').textContent='관리자 변경사항을 공개 반영했습니다.'},()=>catalog);
-function renderTypeFilters(){const types=['',...workTypeOptions(catalog)];if(!types.includes(type))type='';$('types').replaceChildren();for(const t of types){const b=btn(t||'전체',()=>{type=t;render()});b.dataset.type=t;b.setAttribute('aria-pressed',String(t===type));$('types').append(b)}}
+function renderTypeFilters(){const used=new Set(catalog.map(w=>w.type));const types=['',...workTypeOptions(catalog).filter(t=>t!=='미분류'&&used.has(t))];if(!types.includes(type))type='';$('types').replaceChildren();for(const t of types){const b=btn(t||'전체',()=>{type=t;render()});b.dataset.type=t;b.setAttribute('aria-pressed',String(t===type));$('types').append(b)}}
 renderTypeFilters();
 for(const f of ['','단편','시리즈']){const b=btn(f||'전체',()=>{format=f;render()});b.dataset.format=f;$('formats').append(b)}
 let publicCloud;const cloudClient=()=>publicCloud??=import('/cloud-catalog.js').catch(error=>{publicCloud=null;throw error});
