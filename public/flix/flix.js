@@ -8,8 +8,8 @@ import {cachedRecord,CATALOG_CACHE,RECOMMENDATIONS_CACHE,RECOMMENDATIONS_TTL} fr
 import {dayKey,timePicks,calendarEntries,episodeCoverage,newSavedEpisodes,episodeFingerprint,monthReport,preferencePicks,reconcileHistory} from './binge-core.js?v=essential37';
 import {submissionVideoId} from './intake-core.js?v=service17';
 import {shareUrl} from './discovery-core.js?v=discovery20';
-import {installQuickEditor} from './quick-admin.js?v=customtypes20261209';
-import {visibleCompilations,genreTags,genreOptions,hasGenre,displayedEpisodeNumber,episodeGapNumbers,episodeTimeline,workTypeOptions} from './curation-core.js?v=middlecompilation20261210';
+import {installQuickEditor} from './quick-admin.js?v=customoptions20261210';
+import {visibleCompilations,genreTags,genreOptions,hasGenre,displayedEpisodeNumber,episodeGapNumbers,episodeTimeline,workTypeOptions} from './curation-core.js?v=customoptions20261210';
 import {coverflowPositions} from './budget-coverflow.js?v=cinematic20261202';
 import {seasonGroupKey,seriesMembers,distinctSeries,seriesResume,nextSeriesSeason,expandSeriesFavorites,toggleSeriesFavorite} from './season-core.js?v=seasons20261203';
 const displayName=x=>x?.displayTitle?.trim()||x?.title||'';
