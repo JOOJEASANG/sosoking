@@ -5,10 +5,9 @@ const p=new URLSearchParams(location.search),ep=p.get('ep'),play=document.getEle
 if(play&&/^[1-9]\d{0,4}$/.test(ep||'')){const href=new URL(play.href,location.origin),work=href.searchParams.get('work');if(href.origin===location.origin&&href.pathname==='/'&&/^[a-z0-9][a-z0-9-]{0,79}$/.test(work||'')){href.searchParams.set('ep',ep);play.href=href.href;const row=[...document.querySelectorAll('[data-episode]')].find(x=>x.dataset.episode===ep);play.textContent=row?'공유된 '+ep+'회차 시청하기':'공유된 '+ep+'회차 최신 등록 상태 확인';if(row){row.classList.add('shared-episode');row.setAttribute('aria-current','true')}}}
 
 // Search the already rendered, crawlable catalog without database reads.
-import {workFormat} from './advanced-discovery.js?v=format20261201';
 import {hasGenre} from './curation-core.js';
 import {isCurrentDetail,isCurrentEpisode} from './publication-view.js';
-let format='';const search=document.getElementById('discoverySearch');if(search){const cards=[...document.querySelectorAll('[data-discovery-card]')],count=document.getElementById('discoveryCount'),empty=document.getElementById('discoveryEmpty');const apply=()=>{const q=search.value.trim().normalize('NFKC').toLocaleLowerCase('ko');let n=0;for(const card of cards){card.hidden=card.dataset.unpublished==='true'||!!format&&card.dataset.workFormat!==format||!card.textContent.normalize('NFKC').toLocaleLowerCase('ko').includes(q);if(!card.hidden)n++}count.textContent=n+'개';empty.hidden=n!==0||(!q&&!format)};search.addEventListener('input',apply);document.querySelectorAll('[data-format]').forEach(b=>b.addEventListener('click',()=>{format=b.dataset.format;document.querySelectorAll('[data-format]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.format===format)));apply()}))}
+const search=document.getElementById('discoverySearch');if(search){const cards=[...document.querySelectorAll('[data-discovery-card]')],count=document.getElementById('discoveryCount'),empty=document.getElementById('discoveryEmpty');const apply=()=>{const q=search.value.trim().normalize('NFKC').toLocaleLowerCase('ko');let n=0;for(const card of cards){card.hidden=card.dataset.unpublished==='true'||!card.textContent.normalize('NFKC').toLocaleLowerCase('ko').includes(q);if(!card.hidden)n++}count.textContent=n+'개';empty.hidden=n!==0||!q};search.addEventListener('input',apply);}
 
 // The static SEO document remains crawlable; visible genre metadata uses the
 // same five-minute shared public catalog as the viewer, not a separate API.
@@ -27,7 +26,7 @@ function applyLiveGenres(items){
   if(node.matches('[data-discovery-card]')&&!node.dataset.recentSignature){const image=node.querySelector('img');if(image&&w.episodes?.[0]?.videoId)image.src='https://i.ytimg.com/vi/'+w.episodes[0].videoId+'/hqdefault.jpg';}
   delete node.dataset.unpublished;
   const card=node.querySelector('[data-live-genre]'),detail=node.querySelector('[data-live-detail-genre]');
-  if(card)card.textContent='AI '+w.type+' · '+w.genre;if(node.matches('[data-discovery-card]')){node.dataset.workFormat=workFormat(w);const meta=node.querySelector('[data-live-format]');if(meta)meta.textContent=workFormat(w)+' · '+w.creator+' · '+w.episodes.length+'개 영상';}
+  if(card)card.textContent='AI '+w.type+' · '+w.genre;if(node.matches('[data-discovery-card]')){const meta=node.querySelector('[data-live-work-meta]');if(meta)meta.textContent=w.creator+' · '+w.episodes.length+'개 영상';}
   if(detail)detail.textContent=w.genre;
  }
  search?.dispatchEvent(new Event('input'));

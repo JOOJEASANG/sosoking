@@ -24,7 +24,7 @@ test('admin full editor, creator selection and quick editor expose all primary t
  for(const [source,selector] of [[admin,'<select name="type">'],[admin,'<select id="creatorWorkType">'],[home,'<select name="type">']]){
   const options=source.split(selector)[1].split('</select>')[0];for(const type of WORK_TYPES)assert.ok(options.includes('<option>'+type+'</option>'),type);assert.ok(!options.includes('<option>뮤직비디오</option>'));
  }
- assert.ok(home.includes('id="formats"'));
+ assert.ok(home.includes('id="types"'));assert.ok(home.includes('id="genres"'));assert.ok(!home.includes('id="formats"'));
 });
 test('every type has its own crawlable category and detail URL',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'flix-type-'));
@@ -37,3 +37,5 @@ test('every type has its own crawlable category and detail URL',()=>{
 });
 
 test('classification reset changes only two fields and the fixed list does not inherit arbitrary options',()=>{const items=[make('기존 유형'),{...make(),id:'second',genre:'기존 장르',hidden:true,episodes:[{number:1,title:'기존 원본',videoId:'abcdefghijz',duration:100}]}];const result=resetWorkClassification(items);assert.deepEqual(result,items.map(w=>({...w,type:'미분류',genre:'미분류'})));assert.deepEqual(validateCatalog(result),result);assert.equal(workFormat(result[0]),workFormat(items[0]));assert.equal(selectedGenreValue('미분류','SF'),'SF');assert.equal(selectedGenreValue('SF','판타지'),'SF·판타지');assert.ok(!classificationGenreOptions(items).includes('기존 장르'));assert.equal(new Set(SUGGESTED_GENRES).size,93);});
+
+test('unclassified works can still generate detail pages without a classification category',()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'flix-unclassified-'));try{fs.writeFileSync(path.join(dir,'index.html'),'<head></head><body><footer></footer></body>');const urls=generateSeo(dir,[{...make('미분류'),genre:'미분류'}]);assert.ok(urls.includes('/works/classification-test/'));assert.ok(!fs.readFileSync(path.join(dir,'works/index.html'),'utf8').includes('seo-format-filter'));}finally{fs.rmSync(dir,{recursive:true,force:true})}});
