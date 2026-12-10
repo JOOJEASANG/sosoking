@@ -153,8 +153,15 @@ await page.setViewportSize({width:900,height:500});
  assert.equal(await compilationPage.locator('#episodes > button').count(),numberBefore);
  assert.equal(await compilationPage.locator('#next').isDisabled(),true);
  assert.match(await compilationPage.locator('#original').getAttribute('href'),/testcomp001/);
- await compilationPage.locator('#episodes > button').first().click();
+ const timelineCompilation=compilationPage.locator('#episodes > button[data-timeline-compilation="testcomp001"]');
+ assert.equal(await timelineCompilation.getAttribute('aria-current'),'true');
+ assert.equal(await compilationPage.locator('#episodes > button:not([data-timeline-compilation])').count(),first.episodes.length);
+ await compilationPage.locator('#episodes > button:not([data-timeline-compilation])').first().click();
  assert.equal(await compilationPage.locator('#compilationList button').getAttribute('aria-current'),'false');
+ assert.equal(await timelineCompilation.getAttribute('aria-current'),'false');
+ await timelineCompilation.click();
+ await compilationPage.locator('#watchTitle').filter({hasText:'1~5화 몰아보기'}).waitFor();
+ assert.equal(await timelineCompilation.getAttribute('aria-current'),'true');
  await compilationPage.close();
 
  // Explicitly linked seasons share one card but keep independent playback URLs and progress.
