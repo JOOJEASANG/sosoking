@@ -361,7 +361,7 @@ export function installWorkTypePicker(select,getWorks,{allowEmpty=false,placemen
  function refresh(value=select.value){
   const types=workTypeOptions(getWorks(),rememberedClassificationOptions('type')).filter(t=>t!==UNCLASSIFIED);
   if(value&&value!==UNCLASSIFIED&&!types.includes(value))types.push(workTypeValue(value));
-  select.replaceChildren(...(allowEmpty?[new Option('유형 선택','')]:[new Option(UNCLASSIFIED,UNCLASSIFIED)]),...types.map(t=>new Option(t,t)));
+  select.replaceChildren(...(allowEmpty?[new Option('유형 선택',''),new Option(UNCLASSIFIED,UNCLASSIFIED)]:[new Option(UNCLASSIFIED,UNCLASSIFIED)]),...types.map(t=>new Option(t,t)));
   select.value=value|| (allowEmpty?'':UNCLASSIFIED);
  }
  refresh();return {refresh,clear(){adder.input.value='';}};
