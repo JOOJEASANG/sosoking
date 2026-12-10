@@ -58,7 +58,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  assert.ok(await page.locator('#workInfoPanel').evaluate(e=>!e.open));
  assert.ok(await page.locator('#workToolsPanel').evaluate(e=>!e.open));
  assert.ok(await page.locator('#episodeUpdatesPanel').isHidden());
- assert.ok(await page.locator('#quickEpisodePanel').isVisible());
+ assert.ok(await page.locator('#quickEpisodePanel').isVisible());assert.ok(await page.locator('#quickEpisodeLinks').isVisible());assert.ok(await page.locator('#quickCompilationLink').isHidden());await page.locator('#quickCompilationPanel > summary').click();assert.ok(await page.locator('#quickCompilationLink').isVisible());await page.locator('#quickCompilationPanel > summary').click();
  await page.locator('#workInfoPanel > summary').click();
  const originalTitle=await page.locator('#editor [name=title]').inputValue();
  if(!await page.locator('#workInfoPanel').evaluate(e=>e.open))await page.locator('#workInfoPanel > summary').click();await page.locator('#editor [name=title]').fill(originalTitle+' 모바일 편집');
@@ -158,8 +158,12 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await dock.waitFor({state:'hidden'});
  assert.ok(await dock.isHidden());
   // At desktop widths the complete sidebar replaces the overflow button.
-  assert.ok(await page.locator('#studioMore').isHidden());
-  for(const panel of ['overview','stats','updates','moderation','review','ops','backup'])assert.ok(await page.locator('#studioNav [data-panel='+panel+']').isVisible(),'desktop menu must expose '+panel);assert.equal(await page.locator('#studioPlannerNav').count(),0);
+  assert.ok(await page.locator('#studioMore').isVisible());
+  for(const panel of ['overview','updates','moderation'])assert.ok(await page.locator('#studioNav [data-panel='+panel+']').isVisible());
+  for(const panel of ['stats','review','ops','backup'])assert.ok(await page.locator('#studioNav [data-panel='+panel+']').isHidden());
+  await page.locator('#studioMore').click();
+  for(const panel of ['stats','review','ops','backup'])assert.ok(await page.locator('#studioNav [data-panel='+panel+']').isVisible());
+  await page.keyboard.press('Escape');assert.equal(await page.locator('#studioPlannerNav').count(),0);
   // The same destinations stay reachable through the compact mobile menu.
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.locator('#studioPlannerNav').count(),0);
@@ -300,7 +304,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.locator('#studioNav [data-panel=works]').click();await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.selectWorkForEditing(a.getOnlineCatalog()[0].id)});
  assert.equal(await page.locator('.adminhead .backlink').getAttribute('aria-label'),'시청 사이트');assert.equal(await page.locator('.adminhead .backlink svg').count(),1);assert.equal(await page.locator('#confirmFinal').textContent(),'회차마감');const firstEpisode=page.locator('#episodes > article').first();assert.equal(await firstEpisode.getByRole('button',{name:'회차 삭제',exact:true}).locator('svg').count(),1);assert.ok(await firstEpisode.getByRole('button',{name:'회차 삭제',exact:true}).isVisible());assert.ok(await firstEpisode.getByRole('button',{name:'위로 이동',exact:true}).isDisabled());page.once('dialog',d=>d.dismiss());const originalRows=await page.locator('#episodes > article').count();await firstEpisode.getByRole('button',{name:'회차 삭제',exact:true}).click();assert.equal(await page.locator('#episodes > article').count(),originalRows);
  assert.equal(await page.locator('#studioNav [data-panel=genres]').count(),0);
- assert.ok(await page.locator('#workGenrePanel').isVisible());assert.ok(await page.locator('#genreRenameFrom').isHidden());
+ await page.locator('#workToolsPanel > summary').click();assert.ok(await page.locator('#workGenrePanel').isVisible());assert.ok(await page.locator('#genreRenameFrom').isHidden());
  await page.locator('#workGenrePanel>summary').click();
  for(const width of [320,390,760,901,1280,1440]){
   await page.setViewportSize({width,height:900});
