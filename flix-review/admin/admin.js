@@ -3,7 +3,7 @@ import {cleanCuration,groupCandidates,batchEligible,candidateEpisodes,sourceEpis
 import {validateCatalog,appendApproved,durationSeconds} from './validation.js';
 const $=id=>document.getElementById(id),form=$('editor');const online=document.documentElement.dataset.adminMode==='online';let onlineLookup=null,directPublish=null,quickPublish=null,quickBusy=false,workDelete=null,moderationBusy=false;const chosenGroups=new Set(),excludedGroups=new Set();let catalog=[],candidates=[],health=[],episodeUpdates=[],episodeUpdateInfo={},selected=null,candidatePage=0;let curation=cleanCuration({}),curationWrite=null;let editorBaseline='',publishedBaseline='[]',editorExtras=null,quickEpisodeBusy=false;const replacementEvidence=new Map();
 for(const input of form.querySelectorAll('[required]')){const mark=document.createElement('span');mark.textContent=' *';mark.className='required-mark';mark.setAttribute('aria-hidden','true');input.before(mark)}
-const editorTypePicker=installWorkTypePicker(form.elements.type,()=>catalog),creatorTypePicker=installWorkTypePicker($('creatorWorkType'),()=>catalog,{allowEmpty:true,placement:$('creatorEpisodeDrop')});
+const editorTypePicker=installWorkTypePicker(form.elements.type,()=>catalog),creatorTypePicker=installWorkTypePicker($('creatorWorkType'),()=>catalog,{allowEmpty:true});
 const genreInput=form.elements.genre;
 const genrePicker=document.createElement('div');genrePicker.className='genre-picker';
 const genreSelect=document.createElement('select');genreSelect.id='genreChoices';genreSelect.setAttribute('aria-label','장르 선택');
