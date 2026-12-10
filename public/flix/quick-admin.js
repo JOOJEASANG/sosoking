@@ -1,4 +1,4 @@
-import {installWorkTypePicker,installGenrePicker,workTypeValue} from './curation-core.js?v=fixedclassification20261210';
+import {installWorkTypePicker,installGenrePicker,workTypeValue} from './curation-core.js?v=customoptions20261210';
 const $=id=>document.getElementById(id);
 let connection=null,permitted=false,busy=false,epoch=0,baseline=null,workId=null;
 export function setQuickAdmin(conn,profile){
