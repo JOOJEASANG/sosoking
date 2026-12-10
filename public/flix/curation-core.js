@@ -298,14 +298,14 @@ export function workTypeOptions(works=[],remembered=[]){const seen=new Set(),out
 // Fixed choices on every device; catalog-only legacy values remain selectable until reclassified.
 export function installWorkTypePicker(select,getWorks,{allowEmpty=false}={}){
  function refresh(value=select.value){
-  const types=workTypeOptions(getWorks()).filter(t=>t!==UNCLASSIFIED);
+  const types=[...WORK_TYPES];
   select.replaceChildren(...(allowEmpty?[new Option('유형 선택','')]:[new Option(UNCLASSIFIED,UNCLASSIFIED)]),...types.map(t=>new Option(t,t)));
-  if(value==='뮤직비디오')select.append(new Option('뮤직비디오 (기존 작품)',value));
+  if(value!==UNCLASSIFIED&&value&&!types.includes(value)&&getWorks().some(w=>w.type===value))select.append(new Option(value+' (기존 분류)',value));
   if([...select.options].some(o=>o.value===value))select.value=value;else select.value=allowEmpty?'':UNCLASSIFIED;
  }
  refresh();return {refresh,clear(){}};
 }
-export function classificationGenreOptions(works=[]){return genreOptions(works,SUGGESTED_GENRES).filter(g=>g!==UNCLASSIFIED);}
+export function classificationGenreOptions(){return genreOptions([],SUGGESTED_GENRES);}
 export function selectedGenreValue(value,choice){const current=genreTags(value).filter(g=>g!==UNCLASSIFIED&&g!=='기타');return genreValue([...current,choice].join('·'));}
 export function installGenrePicker(input,getWorks){
  const container=document.createElement('div'),select=document.createElement('select'),chips=document.createElement('div');
