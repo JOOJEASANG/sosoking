@@ -1,4 +1,4 @@
-import {installWorkTypePicker,installGenrePicker,workTypeValue} from './curation-core.js?v=fixedclassification20261210';
+import {installWorkTypePicker,installGenrePicker,workTypeValue} from './curation-core.js?v=customoptions20261210';
 const $=id=>document.getElementById(id);
 let connection=null,permitted=false,busy=false,epoch=0,baseline=null,workId=null;
 export function setQuickAdmin(conn,profile){
@@ -31,5 +31,5 @@ export function installQuickEditor(getCurrent,onSaved,getWorks=()=>[]){
  if(action==='edit'){try{changes.type=workTypeValue(changes.type)}catch(e){status.textContent=e.message;return;}}
  changes.action=action;changes.episodes=[...root.children].map(row=>({sourceIndex:Number(row.dataset.source),displayTitle:row.querySelector('[name=epDisplay]').value,start:row.querySelector('[name=epStart]').value,end:row.querySelector('[name=epEnd]').value}));
  const version=epoch;lock(true);status.textContent='저장 중…';try{const items=await connection.editWork(workId,baseline,changes);if(version!==epoch||!permitted)return;onSaved(items);baseline=null;dialog.close();status.textContent='저장 완료'}catch(e){if(version===epoch)status.textContent=e.message||'저장 실패'}finally{if(version===epoch)lock(false)}}
- form.onsubmit=e=>{e.preventDefault();save('edit')};$('quickDelete').onclick=()=>save('delete');$('quickEditorClose').onclick=()=>{if(!busy)dialog.close()};dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});dialog.addEventListener('close',()=>{if(!busy){epoch++;baseline=null}});
+ form.onsubmit=e=>{e.preventDefault();save('edit')};$('quickDelete').onclick=()=>save('delete');$('quickEditorClose').onclick=()=>{if(!busy)dialog.close()};dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});dialog.addEventListener('close',()=>{if(!dialog.open&&!busy){epoch++;baseline=null}});
 }

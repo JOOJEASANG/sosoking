@@ -525,3 +525,5 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
 @media(max-width:480px){#workspace .studio-shortcuts{grid-template-columns:1fr}#workspace .studio-shortcuts button{min-height:44px}}
 
 #workspace .classification-filter{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--studio-text)}#workspace .classification-filter input{width:auto;flex:none}#creatorGenreSelected{display:flex;flex-wrap:wrap;gap:6px}#creatorGenreSelected button{min-height:36px;font-size:13px}#resetClassifications{border-color:#a95a6a;color:#ffc5d2;min-height:44px}
+
+#workspace .work-type-add,#workspace .genre-option-add{display:flex;gap:6px;align-items:center;min-width:0;margin:6px 0}#workspace .work-type-add input,#workspace .genre-option-add input{flex:1;width:100%;min-width:0}#workspace .work-type-add button,#workspace .genre-option-add button{flex:none;min-height:40px;white-space:nowrap}#workspace #quickEpisodePanel .force-insert-option{display:flex;align-items:center;gap:8px}#workspace #quickEpisodePanel .force-insert-option input{width:auto;flex:none;margin:0}

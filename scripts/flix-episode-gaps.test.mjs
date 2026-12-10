@@ -30,3 +30,11 @@ test('manual combined-video range and ordinary middle insertion share one entry 
  const single={...row(2),channelId:channel,verifiedPublic:true,publishedAt:'2026-12-10'};
  const q=insertMiddleVideo([w],w.id,2,single.videoId,[single]);assert.equal(q.compilation,false);assert.deepEqual(q.items[0].episodes.map(displayedEpisodeNumber),[1,2,4]);validateCatalog(q.items);
 });
+
+test('forced middle insertion uses selected position even with a conflicting source title or combined original',()=>{
+ const channel='UC'+'a'.repeat(22),w={...work(creatorNumberedEpisodes([row(1),row(2),row(3)])),sourceChannelId:channel},c={videoId:'forced00001',title:'별빛 99화',creator:w.creator,channelId:channel,verifiedPublic:true,typeHint:'review',duration:'PT8M',publishedAt:'2026-12-10'};
+ assert.throws(()=>insertMiddleVideo([w],w.id,2,c.videoId,[c]));
+ const p=insertMiddleVideo([w],w.id,2,c.videoId,[c],{}, {force:true});assert.equal(p.compilation,false);validateCatalog(p.items);assert.deepEqual(p.items[0].episodes.map(e=>e.videoId),[row(1).videoId,c.videoId,row(2).videoId,row(3).videoId]);assert.deepEqual(p.items[0].episodes.map(displayedEpisodeNumber),[1,2,3,4]);
+ assert.throws(()=>insertMiddleVideo(p.items,w.id,2,c.videoId,[c],{}, {force:true}));assert.throws(()=>insertMiddleVideo([w],w.id,2,c.videoId,[{...c,channelId:'UC'+'b'.repeat(22)}],{}, {force:true}));assert.throws(()=>insertMiddleVideo([w],w.id,2,c.videoId,[c],{excluded:[c.videoId]}, {force:true}));assert.throws(()=>insertMiddleVideo([w],w.id,2,c.videoId,[{...c,typeHint:'trailer'}],{}, {force:true}));
+ const combined={...c,title:'별빛 1~5화 몰아보기',typeHint:'compilation'};const q=insertMiddleVideo([w],w.id,2,c.videoId,[combined],{}, {force:true});assert.equal(q.compilation,false);assert.equal(q.items[0].episodes[1].videoId,c.videoId);validateCatalog(q.items);
+});
