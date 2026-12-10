@@ -193,19 +193,19 @@ export function renameGenre(items,remembered,from,to){
  let count=0;const works=items.map(w=>{const tags=genreTags(w.genre);if(!tags.some(matches))return w;count++;return {...w,genre:genreValue(map(tags).join('·'))}});
  return {items:works,remembered:genreOptions([],map(genreOptions([],remembered)).concat(next)).slice(0,300),count};
 }
-export function insertExternalEpisode(items,workId,position,id,evidence,settings={}, {allowTitleMismatch=false,sourceNumber=null}={}){
+export function insertExternalEpisode(items,workId,position,id,evidence,settings={}, {allowTitleMismatch=false,sourceNumber=null,force=false}={}){
  const w=items.find(x=>x.id===workId);
  if(!w||w.hidden||!Number.isInteger(position)||position<1||position>w.episodes.length+1)throw Error('공개 작품과 삽입할 회차 위치를 선택하세요.');
  const c=evidence.find(x=>x.videoId===id),seed=evidence.find(x=>x.videoId===w.episodes[0].videoId),channel=w.sourceChannelId||(seed?.verifiedPublic===true&&seed.channelId);
  const block=manualVideoBlock(c,{...settings,registered:items.flatMap(originalIds)});
  if(block)throw Error(block);
  if(!channelId(channel)||c.channelId!==channel)throw Error('동일한 공식 제작자 채널의 영상만 추가할 수 있습니다.');
- if(c.typeHint==='trailer'||c.typeHint==='compilation'||compilationIdentity(c.title))throw Error('본편 회차 영상만 추가하세요.');
- const e=candidateEpisodes(c,position)[0];if(!e.duration||!e.publishedAt||!e.title)throw Error('공식 영상 정보가 부족합니다.');
+ if(c.typeHint==='trailer'||!force&&(c.typeHint==='compilation'||compilationIdentity(c.title)))throw Error('본편 회차 영상만 추가하세요.');
+ const e=candidateEpisodes(force?{...c,chapters:[]}:c,position)[0];if(!e.duration||!e.publishedAt||!e.title)throw Error('공식 영상 정보가 부족합니다.');
  const identity=sourceEpisode(c.title),keys=workSeriesKeys(w),matched=identity&&keys.has(identity.key);
- if(identity&&!matched&&!allowTitleMismatch)throw Error('기존 작품명과 다른 원본 제목입니다.');
+ if(identity&&!matched&&!allowTitleMismatch&&!force)throw Error('기존 작품명과 다른 원본 제목입니다.');
  if(sourceNumber!==null&&(!Number.isInteger(sourceNumber)||sourceNumber<1||sourceNumber>999))throw Error('실제 회차 번호는 1~999 사이의 정수로 입력하세요.');
- if(identity&&sourceNumber!==null&&identity.number!==sourceNumber)throw Error('입력한 회차 번호와 원본 제목의 회차 번호가 다릅니다.');
+ if(!force&&identity&&sourceNumber!==null&&identity.number!==sourceNumber)throw Error('입력한 회차 번호와 원본 제목의 회차 번호가 다릅니다.');
  let episodes=[...w.episodes];
  // Older registrations used position as the label even when an original was missing.
  // Infer labels only from an unambiguous, same-work, increasing sequence.
@@ -218,7 +218,13 @@ export function insertExternalEpisode(items,workId,position,id,evidence,settings
  const gaps=episodeGapNumbers(episodes),prev=position>1?displayedEpisodeNumber(episodes[position-2]):0,next=position<=episodes.length?displayedEpisodeNumber(episodes[position-1]):null;
  const available=gaps.filter(n=>n>prev&&(next===null||n<next));
  const requested=sourceNumber??identity?.number??null;
- if(available.length){
+ if(force){
+  const n=sourceNumber??(available.includes(identity?.number)?identity.number:prev+1);
+  if(n<=prev||n>999||next!==null&&n>next)throw Error('선택한 위치에 맞는 실제 회차 번호를 입력하세요.');
+  const shift=next!==null&&n===next;
+  episodes=episodes.map((x,i)=>({...x,sourceNumber:displayedEpisodeNumber(x)+(shift&&i>=position-1?1:0)}));
+  episodes.splice(position-1,0,{...e,sourceNumber:n});
+ }else if(available.length){
   const n=requested??(available.length===1?available[0]:null);
   if(n===null)throw Error('빈 회차가 여러 개입니다. 추가할 실제 회차 번호를 입력하세요.');
   if(!available.includes(n))throw Error('실제 '+n+'화가 들어갈 삽입 위치를 선택하세요.');
@@ -239,14 +245,14 @@ export function insertExternalEpisode(items,workId,position,id,evidence,settings
 }
 
 // Middle insertion of a combined original preserves the individual originals and records its real coverage.
-export function insertMiddleVideo(items,workId,position,id,evidence,settings={}, {sourceNumber=null,endNumber=null}={}){
+export function insertMiddleVideo(items,workId,position,id,evidence,settings={}, {sourceNumber=null,endNumber=null,force=false}={}){
  const c=evidence.find(x=>x.videoId===id),range=compilationIdentity(c?.title);
- if(!range&&c?.typeHint!=='compilation'&&endNumber===null)return {items:insertExternalEpisode(items,workId,position,id,evidence,settings,{allowTitleMismatch:true,sourceNumber}),compilation:false};
+ if(endNumber===null&&(force||!range&&c?.typeHint!=='compilation'))return {items:insertExternalEpisode(items,workId,position,id,evidence,settings,{allowTitleMismatch:true,sourceNumber,force}),compilation:false};
  const w=items.find(x=>x.id===workId);
  if(!w||!Number.isInteger(position)||position<1||position>w.episodes.length+1)throw Error('삽입할 회차 위치를 선택하세요.');
  const from=sourceNumber??range?.from??null,to=endNumber??range?.to??null;
  if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to<=from||to>999)throw Error('몰아보기의 실제 시작 회차와 종료 회차를 입력하세요.');
- if(range?.from&&(range.from!==from||range.to!==to))throw Error('입력한 범위와 원본 제목의 회차 범위가 다릅니다.');
+ if(!force&&range?.from&&(range.from!==from||range.to!==to))throw Error('입력한 범위와 원본 제목의 회차 범위가 다릅니다.');
  // Correct clearly identifiable legacy labels without guessing or changing video order.
  let episodes=w.episodes;
  if(!episodes.some(e=>e.sourceNumber!==undefined)){
@@ -308,7 +314,7 @@ export function creatorNumberedEpisodes(rows,target){
 export const UNCLASSIFIED='미분류';
 export const WORK_TYPE_CATEGORIES=Object.freeze([["drama","AI 드라마","드라마"],["film","AI 영화","영화"],["animation","AI 애니메이션","애니메이션"],["documentary","AI 다큐멘터리","다큐멘터리"],["education","AI 교양·정보","교양·정보"],["variety","AI 예능","예능"],["web-drama","AI 웹드라마","웹드라마"],["web-film","AI 웹영화","웹영화"],["sitcom","AI 시트콤","시트콤"],["sketch-comedy","AI 스케치 코미디","스케치 코미디"],["animated-short","AI 애니메이션 단편","애니메이션 단편"],["motion-comic","AI 모션코믹","모션코믹"],["audio-drama","AI 오디오 드라마","오디오 드라마"],["mockumentary","AI 모큐멘터리","모큐멘터리"],["experimental-film","AI 실험 영화","실험 영화"],["visual-poem","AI 영상 시","영상 시"],["storytelling","AI 스토리텔링","스토리텔링"],["interview","AI 인터뷰","인터뷰"],["essay","AI 영상 에세이","영상 에세이"],["educational-animation","AI 교육 애니메이션","교육 애니메이션"],["other","기타 AI 영상","기타"]].map(row=>Object.freeze(row)));
 export const WORK_TYPES=Object.freeze(WORK_TYPE_CATEGORIES.map(row=>row[2]));
-export const SUGGESTED_GENRES=Object.freeze(["액션","모험","판타지","SF","로맨스","코미디","스릴러","미스터리","범죄","공포","사극","역사","전쟁","가족","일상","휴먼","사회","자연","과학","기술","여행","문화","음악","스포츠","교육","감동","힐링","성장","우정","청춘","학원","직장","의학","법정","수사","첩보","정치","경제","재난","생존","좀비","포스트 아포칼립스","디스토피아","유토피아","우주","로봇","인공지능","사이버펑크","스팀펑크","미래","타임슬립","시간여행","초능력","초자연","퇴마","오컬트","괴담","신화","전설","민속","무협","검술","격투","밀리터리","해양","탐험","추격","심리","반전","추리","서스펜스","느와르","블랙코미디","풍자","패러디","드라마","멜로","짝사랑","이별","결혼","부부","휴머니즘","동물","환경","생태","음식","요리","예술","철학","종교","전기","실화","기타"]);
+export const SUGGESTED_GENRES=Object.freeze([]);
 export function resetWorkClassification(items){return items.map(w=>w.type===UNCLASSIFIED&&w.genre===UNCLASSIFIED?w:{...w,type:UNCLASSIFIED,genre:UNCLASSIFIED});}
 export function suggestedWorkType(candidate={}){
  const t=String(candidate.title||'');
@@ -324,26 +330,51 @@ export function suggestedWorkType(candidate={}){
 
 // User-entered primary types share the existing catalogue and a browser-local option list.
 export function workTypeValue(value){const label=String(value??'').normalize('NFKC').trim().replace(/\s+/gu,' ');if(!/^[\p{L}\p{N}][\p{L}\p{N}\p{M} .·&+()_\/-]{0,23}$/u.test(label))throw Error('작품 유형은 문자 또는 숫자로 시작하며 1~24자로 입력하세요.');return label;}
-export function workTypeOptions(works=[],remembered=[]){const seen=new Set(),out=[];for(const value of [...WORK_TYPES,...remembered,...works.map(w=>w.type)]){let label;try{label=workTypeValue(value)}catch{continue}const key=label.toLocaleLowerCase('ko');if(label==='뮤직비디오'||seen.has(key))continue;seen.add(key);out.push(label)}return out;}
-// Fixed choices on every device; catalog-only legacy values remain selectable until reclassified.
-export function installWorkTypePicker(select,getWorks,{allowEmpty=false}={}){
- function refresh(value=select.value){
-  const types=[...WORK_TYPES];
-  select.replaceChildren(...(allowEmpty?[new Option('유형 선택','')]:[new Option(UNCLASSIFIED,UNCLASSIFIED)]),...types.map(t=>new Option(t,t)));
-  if(value!==UNCLASSIFIED&&value&&!types.includes(value)&&getWorks().some(w=>w.type===value))select.append(new Option(value+' (기존 분류)',value));
-  if([...select.options].some(o=>o.value===value))select.value=value;else select.value=allowEmpty?'':UNCLASSIFIED;
- }
- refresh();return {refresh,clear(){}};
+export function workTypeOptions(works=[],remembered=[]){const seen=new Set(),out=[];for(const value of [...remembered,...works.map(w=>w.type)]){let label;try{label=workTypeValue(value)}catch{continue}const key=label.toLocaleLowerCase('ko');if(label==='뮤직비디오'||seen.has(key))continue;seen.add(key);out.push(label)}return out;}
+// Catalog-backed options and user-created browser choices, without preset suggestions.
+const classificationKeys={type:'sosoking.flix.admin.workTypeOptions.v1',genre:'sosoking.flix.admin.genreOptions.v1'};
+const rememberedCache={type:[],genre:[]};
+export function rememberedClassificationOptions(kind){
+ let stored=[];try{const v=JSON.parse(localStorage.getItem(classificationKeys[kind])||'[]');if(Array.isArray(v))stored=v.filter(x=>typeof x==='string').slice(0,300)}catch{}
+ const all=[...rememberedCache[kind],...stored];
+ return (kind==='type'?workTypeOptions([],all):genreOptions([],all)).filter(x=>x!==UNCLASSIFIED).slice(0,300);
 }
-export function classificationGenreOptions(){return genreOptions([],SUGGESTED_GENRES);}
+export function rememberClassificationOption(kind,value){
+ const label=kind==='type'?workTypeValue(value):genreValue(value);
+ if(label===UNCLASSIFIED||kind==='genre'&&genreTags(label).length!==1||kind==='type'&&label==='뮤직비디오')throw Error('새 분류 이름을 한 개씩 입력하세요.');
+ const old=rememberedClassificationOptions(kind),match=old.find(x=>x.toLocaleLowerCase('ko')===label.toLocaleLowerCase('ko'));
+ if(match)return match;if(old.length>=300)throw Error('저장 가능한 옵션 수를 초과했습니다.');
+ rememberedCache[kind]=[...old,label];try{localStorage.setItem(classificationKeys[kind],JSON.stringify(rememberedCache[kind]))}catch{}
+ return label;
+}
+export function clearRememberedClassificationOptions(){for(const kind of ['type','genre']){rememberedCache[kind]=[];try{localStorage.removeItem(classificationKeys[kind])}catch{}}}
+export function classificationAdder(kind,onAdd){
+ const row=document.createElement('div');row.className=kind==='type'?'work-type-add':'genre-option-add';
+ const input=document.createElement('input');input.type='text';input.maxLength=24;input.placeholder=kind==='type'?'새 유형 입력':'새 장르 입력';input.setAttribute('aria-label',input.placeholder);
+ const button=document.createElement('button');button.type='button';button.textContent='추가';
+ function add(){try{const raw=input.value.trim();if(!raw)return;const label=rememberClassificationOption(kind,raw);input.value='';onAdd(label);input.setCustomValidity('');}catch(e){input.setCustomValidity(e.message);input.reportValidity();input.setCustomValidity('')}}
+ button.onclick=add;input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add()}});row.append(input,button);return {row,input};
+}
+export function installWorkTypePicker(select,getWorks,{allowEmpty=false,placement}={}){
+ const adder=classificationAdder('type',label=>{refresh(label);select.dispatchEvent(new Event('change',{bubbles:true}))});
+ (placement||select.closest('label')).after(adder.row);
+ function refresh(value=select.value){
+  const types=workTypeOptions(getWorks(),rememberedClassificationOptions('type')).filter(t=>t!==UNCLASSIFIED);
+  if(value&&value!==UNCLASSIFIED&&!types.includes(value))types.push(workTypeValue(value));
+  select.replaceChildren(...(allowEmpty?[new Option('유형 선택','')]:[new Option(UNCLASSIFIED,UNCLASSIFIED)]),...types.map(t=>new Option(t,t)));
+  select.value=value|| (allowEmpty?'':UNCLASSIFIED);
+ }
+ refresh();return {refresh,clear(){adder.input.value='';}};
+}
+export function classificationGenreOptions(works=[],remembered=[]){return genreOptions(works,remembered).filter(g=>g!==UNCLASSIFIED);}
 export function selectedGenreValue(value,choice){const current=genreTags(value).filter(g=>g!==UNCLASSIFIED&&g!=='기타');return genreValue([...current,choice].join('·'));}
 export function installGenrePicker(input,getWorks){
  const container=document.createElement('div'),select=document.createElement('select'),chips=document.createElement('div');
  container.className='fixed-genre-picker';select.setAttribute('aria-label','장르 선택');chips.className='fixed-genre-chips';
  input.readOnly=true;input.closest('label').after(container);container.append(select,chips);
- function refresh(){const values=genreTags(input.value);select.replaceChildren(new Option('장르 선택 (복수 가능)',''),...classificationGenreOptions(getWorks()).filter(g=>!hasGenre(input.value,g)).map(g=>new Option(g,g)));chips.replaceChildren(...values.filter(g=>g!==UNCLASSIFIED).map(g=>{const b=document.createElement('button');b.type='button';b.textContent=g+' ×';b.setAttribute('aria-label',g+' 제거');b.onclick=()=>{input.value=values.filter(x=>x!==g).join('·')||UNCLASSIFIED;input.dispatchEvent(new Event('input',{bubbles:true}));refresh()};return b}));}
- select.onchange=()=>{if(!select.value)return;try{input.value=selectedGenreValue(input.value,select.value);input.dispatchEvent(new Event('input',{bubbles:true}));refresh()}catch(e){select.value='';select.setCustomValidity(e.message);select.reportValidity();select.setCustomValidity('')}};
+ function choose(g){input.value=selectedGenreValue(input.value,g);input.dispatchEvent(new Event('input',{bubbles:true}));refresh();}
+ const adder=classificationAdder('genre',choose);container.append(adder.row);
+ function refresh(){const values=genreTags(input.value);select.replaceChildren(new Option('장르 선택 (복수 가능)',''),...classificationGenreOptions(getWorks(),rememberedClassificationOptions('genre')).filter(g=>!hasGenre(input.value,g)).map(g=>new Option(g,g)));chips.replaceChildren(...values.filter(g=>g!==UNCLASSIFIED).map(g=>{const b=document.createElement('button');b.type='button';b.textContent=g+' ×';b.setAttribute('aria-label',g+' 제거');b.onclick=()=>{input.value=values.filter(x=>x!==g).join('·')||UNCLASSIFIED;input.dispatchEvent(new Event('input',{bubbles:true}));refresh()};return b}));}
+ select.onchange=()=>{if(!select.value)return;try{choose(select.value)}catch(e){select.value='';select.setCustomValidity(e.message);select.reportValidity();select.setCustomValidity('')}};
  refresh();return {refresh};
 }
-
-
