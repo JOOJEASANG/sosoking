@@ -24,6 +24,18 @@ export function isNumberedEpisodeCandidate(c){
  return !!c&&c.typeHint!=='trailer'&&c.typeHint!=='compilation'&&c.nonOriginal!==true&&!!sourceEpisode(c.title);
 }
 export function workSeriesKeys(w){return new Set([w.tracking?.matchTitle,w.title,...(Array.isArray(w.seriesAliases)?w.seriesAliases:[]),...w.episodes.slice(0,1).map(e=>sourceEpisode(e.title)?.title)].filter(Boolean).map(seriesKey).filter(usableKey))}
+export function episodeUpdateEligible(work){
+ const {episodes}=work;
+ return !work.hidden&&work.status==='연재 중'&&work.finalEpisode===undefined&&channelId(work.sourceChannelId)
+  &&episodes.length>0&&new Set(episodes.map(e=>e.videoId)).size===episodes.length&&!episodes.some(e=>e.start>0||e.end);
+}
+
+// A partial upload list only supersedes the videos that YouTube actually returned.
+export function mergeEpisodeScan(previous,fresh,result){
+ if(!result.truncated)return fresh;
+ const inspected=new Set([...(result.items||[]),...(result.rejected||[])].map(item=>item.videoId));
+ return [...previous.filter(row=>!inspected.has(row.videoId)),...fresh];
+}
 // Review-only matching. Never use a similar title for automatic publication.
 export function followupMatch(w,identity,items=[]){
  if(!identity||!w?.sourceChannelId||w.hidden||w.status!=='연재 중'||w.finalEpisode!==undefined||w.episodes.some(e=>displayedEpisodeNumber(e)===identity.number))return '';

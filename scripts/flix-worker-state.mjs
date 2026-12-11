@@ -8,7 +8,7 @@ export function shouldReadScan(state,signal,policy,now=Date.now(),force=false,ha
 
 export function compactScan(report,signalRevision=0){
  const result={signalRevision};
- for(const key of ['pendingCatalogChange','policyVersion','state','checkedAt','generalAt','healthAt','retryAfter','tracked','scannedWorks','scannedChannels','fallbackSearches','added','autoWorks','ageHidden','candidateCount','searchQuota'])if(report[key]!==undefined)result[key]=report[key];
+ for(const key of ['pendingCatalogChange','policyVersion','state','checkedAt','generalAt','healthAt','retryAfter','tracked','scannedWorks','scannedChannels','fallbackSearches','added','autoWorks','ageHidden','candidateCount','episodeUpdateEligible','episodeChannelsChecked','episodeChannelsFailed','searchQuota'])if(report[key]!==undefined)result[key]=report[key];
  try{result.trackingSuggestions=JSON.parse(report.trackSuggestions||'[]').length;}catch{result.trackingSuggestions=0;}
  return result;
 }

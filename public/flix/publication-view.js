@@ -1,3 +1,5 @@
+export const episodeFingerprint=e=>e.videoId+':'+(e.start||0)+':'+(e.end||'');
+
 // Hosting snapshots must not expose unpublished works or compilations.
 export function publicCatalogSnapshot(items) {
   return items.filter(w=>w.hidden!==true).map(w=>({...w,...(Array.isArray(w.compilations)?{compilations:w.compilations.filter(c=>c.hidden!==true)}:{})}));

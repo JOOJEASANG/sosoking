@@ -7,7 +7,7 @@ import {relatedWorks,creatorWorks,episodeCardTitle} from './experience-core.js?v
 import {cachedRecord,CATALOG_CACHE,RECOMMENDATIONS_CACHE,RECOMMENDATIONS_TTL} from './data-cache.js?v=cost30';
 import {dayKey,timePicks,calendarEntries,episodeCoverage,newSavedEpisodes,episodeFingerprint,monthReport,preferencePicks,reconcileHistory} from './binge-core.js?v=essential37';
 import {submissionVideoId} from './intake-core.js?v=service17';
-import {shareUrl} from './discovery-core.js?v=discovery20';
+import {shareUrl,sharedEpisodeIndex} from './discovery-core.js?v=episodes20261211';
 import {installQuickEditor} from './quick-admin.js?v=reviewadmin20261211';
 import {visibleCompilations,genreTags,genreOptions,hasGenre,displayedEpisodeNumber,episodeGapNumbers,episodeTimeline,workTypeOptions} from './curation-core.js?v=customoptions20261210';
 import {coverflowPositions} from './budget-coverflow.js?v=cinematic20261202';
@@ -163,10 +163,17 @@ function showSharedWork(){
  const linked=catalog.find(w=>w.id===id);
  if(!linked){$('notice').textContent='공유된 작품이 현재 공개 목록에 없습니다.';return;}
  if($('notice').textContent.startsWith('공유된 작품'))$('notice').textContent='';
- const i=linked.episodes.findIndex(e=>String(e.number)===params.get('ep'));const sharedCompilation=visibleCompilations(linked).find(c=>c.videoId===params.get('compilation'));
+ const i=sharedEpisodeIndex(linked.episodes,params);const sharedCompilation=visibleCompilations(linked).find(c=>c.videoId===params.get('compilation'));
  const prompt=node('section',undefined,'shared-link');prompt.append(node('h2','공유된 작품 · '+linked.title));
- if(params.has('ep')&&i<0)prompt.append(node('p','요청한 회차는 현재 공개 목록에 없습니다. 작품에서 다른 회차를 선택할 수 있습니다.','meta'));
- prompt.append(btn(sharedCompilation?'▶ 공유 몰아보기':i>=0?'▶ 공유 회차 시청하기':'▶ 작품 보기',()=>openWork(linked,i<0?null:i,sharedCompilation||null)));$('listing').prepend(prompt);
+ if(params.has('compilation')&&!sharedCompilation){
+  prompt.append(node('p','공유된 몰아보기 영상은 현재 공개 목록에 없습니다.','meta'));
+ }else if(params.has('source')&&i<0){
+  prompt.append(node('p','공유된 원본 회차는 현재 공개 목록에 없습니다.','meta'));
+ }else{
+  if(params.has('ep')&&i<0)prompt.append(node('p','요청한 회차는 현재 공개 목록에 없습니다. 작품에서 다른 회차를 선택할 수 있습니다.','meta'));
+  prompt.append(btn(sharedCompilation?'▶ 공유 몰아보기':i>=0?'▶ 공유 회차 시청하기':'▶ 작품 보기',()=>openWork(linked,i<0?null:i,sharedCompilation||null)));
+ }
+ $('listing').prepend(prompt);
 }
 function applyCatalog(data,{authoritative=true}={}){
  if(!Array.isArray(data))return false;

@@ -128,5 +128,24 @@ await page.getByRole('button',{name:'홈',exact:true}).click();await page.getByR
      assert.equal(g.position,'fixed');assert.ok(Math.abs(g.bottom-g.height)<=2,JSON.stringify(g));assert.ok(g.scroll<=g.width+1,JSON.stringify(g));
    }
  }finally{await touch.close()}
+ // Follow an indexed share whose original chapter has moved to a different slot.
+ const chapter=new URL(base+'/works/seocho-24/?ep=1');
+ chapter.searchParams.set('source','gW58QTOplF0:802:1754');
+ await page.goto(chapter.href);
+ await page.locator('.shared-episode').waitFor();
+ assert.equal(await page.locator('.shared-episode').getAttribute('data-episode'),'2');
+ assert.match(await page.locator('#seoPlay').textContent(),/2회차/);
+ const playerUrl=new URL(await page.locator('#seoPlay').getAttribute('href'),base);
+ assert.equal(playerUrl.searchParams.get('source'),chapter.searchParams.get('source'));
+ assert.equal(await page.locator('#seoWorkUnavailable a').first().getAttribute('href'),playerUrl.href);
+ playerUrl.searchParams.set('ep','1');
+ await page.goto(playerUrl.href);
+ await page.getByRole('button',{name:'▶ 공유 회차 시청하기'}).click();
+ await page.waitForFunction(()=>window.mockPlayer?.o.playerVars.start===802);
+ assert.match(await page.locator('#watchTitle').textContent(),/2화/);
+ playerUrl.searchParams.set('source','removed0001:0:');
+ await page.goto(playerUrl.href);
+ await page.getByText('공유된 원본 회차는 현재 공개 목록에 없습니다.').waitFor();
+ assert.equal(await page.locator('.shared-link button').count(),0);
   console.log('Viewer responsive geometry: nine viewport sizes, eight tabs, watch, spoiler, reverse, social and SEO detail passed');
  console.log('Mobile viewer smoke passed (mock player; no live video claim)')}finally{await browser.close();server.close()}

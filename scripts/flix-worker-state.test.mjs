@@ -24,7 +24,7 @@ async function runWorker(initial={},env={},fetchImpl=async()=>({ok:false,status:
  const source=await fs.readFile(new URL('./flix-online-worker.mjs',import.meta.url),'utf8');
  const rows=new Map(Object.entries(initial)),reads=[],writes=[],logs=[],projections=[];
  const snap=path=>({exists:rows.has(path),data:()=>rows.get(path)});
- const ref=path=>({path,get:async()=>{reads.push(path);return snap(path)},set:async value=>{writes.push(path);rows.set(path,value)}});
+ const ref=path=>({path,get:async()=>{reads.push(path);return snap(path)},set:async(value,options)=>{writes.push(path);rows.set(path,options?.merge?{...rows.get(path),...value}:value)}});
  const db={doc:ref,getAll:async(r,{fieldMask})=>{reads.push(r.path);projections.push({path:r.path,fieldMask});const row=rows.get(r.path);return [{exists:rows.has(r.path),data:()=>row&&Object.fromEntries(fieldMask.filter(k=>k in row).map(k=>[k,row[k]]))}]},runTransaction:async fn=>fn({get:r=>r.get(),set:(r,v)=>{writes.push(r.path);rows.set(r.path,v)}}),collection:()=>{const q={where:()=>q,limit:()=>q,get:async()=>({size:0,docs:[]})};return q}};
  const process={env,exitCode:0};
  const args={fs,process,initializeApp:()=>{},applicationDefault:()=>({}),getFirestore:()=>db,FieldValue:{serverTimestamp:()=>stamp(Date.now())},Timestamp:{fromMillis:stamp},getAuth:()=>({getUser:async()=>({disabled:false})}),fetch:fetchImpl,console:{log:(...x)=>logs.push(x),error:(...x)=>logs.push(x)},dispatchPush:async()=>{throw Error('Unexpected push')}};
@@ -119,4 +119,43 @@ test('manual catalog publication refreshes video counts even within six hours',a
  assert.equal(r.exitCode,0);
  const metrics=JSON.parse(r.rows.get('flixPublic/recommendations').youtubeStats);
  assert.ok(metrics.rows.some(row=>row[0]===id&&row[1]===1234&&row[2]===56));
+});
+
+test('refresh reports the actual episode count and propagates a failed channel lookup',async()=>{
+ const channelId='UC'+'a'.repeat(22),first='episode0001',next='episode0002',creator='공식 채널';
+ const work={id:'series',title:'별빛 여행',creator,genre:'드라마',language:'한국어',type:'드라마',status:'연재 중',description:'작품 소개',addedAt:'2026-12-01',sourceChannelId:channelId,episodes:[{number:1,title:'별빛 여행 1화',videoId:first}]};
+ const initial={'flixPublic/catalog':{json:JSON.stringify([work]),revision:1},'admins/admin':{enabled:true},'flixAutomation/refresh':{owner:'admin',id:'episode-refresh',status:'pending',requestedAt:stamp(Date.now())}};
+ for(const failChannel of [false,true]){
+  const requests=[];
+  const result=await runWorker(initial,{YOUTUBE_API_KEY:'test-only'},async url=>{
+   const resource=url.pathname.split('/').at(-1);requests.push(resource);
+   if(resource==='channels')return {ok:!failChannel,status:failChannel?503:200,json:async()=>({items:[{id:channelId,contentDetails:{relatedPlaylists:{uploads:'uploads'}}}]})};
+   if(resource==='playlistItems')return {ok:true,json:async()=>({items:[{contentDetails:{videoId:next}}]})};
+   assert.equal(resource,'videos');
+   const id=url.searchParams.get('id');
+   return {ok:true,json:async()=>({items:[{id,snippet:{title:work.title+(id===first?' 1화':' 2화'),channelTitle:creator,channelId,publishedAt:'2026-12-01T00:00:00Z'},status:{privacyStatus:'public',embeddable:true},contentDetails:{duration:'PT4M'}}]})};
+  });
+  const refresh=result.rows.get('flixAutomation/refresh'),report=result.rows.get('flixAutomation/report');
+  assert.equal(requests.filter(x=>x==='channels').length,1);
+  assert.equal(result.reads.filter(x=>x==='flixAutomation/report').length,1);
+  assert.equal(report.episodeChannelsChecked,1);
+  assert.equal(result.exitCode,failChannel?1:0);
+  assert.equal(report.state,failChannel?'partial':'ok');
+  assert.equal(refresh.status,failChannel?'error':'done');
+  assert.equal(report.episodeChannelsFailed,Number(failChannel));
+  if(failChannel)assert.match(refresh.error,/후속 회차 채널 1개 조회 실패/);
+  else{assert.equal(refresh.count,1);assert.equal(report.candidateCount,JSON.parse(report.episodeUpdates).length)}
+  assert.equal(JSON.parse(result.rows.get('flixPublic/catalog').json)[0].episodes.length,1);
+ }
+});
+
+test('a missing API key preserves the reserved daily budget and previous candidates',async()=>{
+ const previous={episodeUpdateState:JSON.stringify({used:8}),episodeUpdates:JSON.stringify([{workId:'series'}]),candidateCount:1};
+ const result=await runWorker({'flixPublic/catalog':{json:'[]',revision:1},'flixAutomation/report':previous});
+ const report=result.rows.get('flixAutomation/report');
+ assert.equal(result.exitCode,1);
+ assert.equal(report.state,'api-key-missing');
+ assert.equal(report.episodeUpdateState,previous.episodeUpdateState);
+ assert.equal(report.episodeUpdates,previous.episodeUpdates);
+ assert.equal(report.candidateCount,1);
 });
