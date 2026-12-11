@@ -11,6 +11,8 @@ test('partial channel scans keep unseen candidates for seven days and discard re
  const scan=result=>scanEpisodeUpdates([w],{},old,{now,reserve:async()=>{},lookup:async()=>result});
  const partial=await scan(page);
  assert.deepEqual(partial.rows.map(row=>row.episode),[2,5,7]);
+ assert.deepEqual(new Set(partial.state.audit[channel].inspected),new Set([3,4,5,7].map(n=>episode(n).videoId)));
+ assert.equal(updatePlan([w],partial.state,now+8*24*H).state.audit[channel].inspected,undefined);
  assert.equal(partial.rows[0].checkedAt,now-H);
  assert.equal(partial.rows[1].checkedAt,now);
  assert.deepEqual((await scan({...page,truncated:false})).rows.map(row=>row.episode),[5,7]);

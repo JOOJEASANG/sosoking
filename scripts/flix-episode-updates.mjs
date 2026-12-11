@@ -1,4 +1,4 @@
-import {episodeUpdateEligible as updateEligible,mergeEpisodeScan,sourceEpisode,followupMatch,originalIds} from '../public/flix/curation-core.js';
+import {episodeUpdateEligible as updateEligible,episodeScanCoverage,mergeEpisodeScan,sourceEpisode,followupMatch,originalIds} from '../public/flix/curation-core.js';
 import {excludedFormat} from './flix-discovery-policy.mjs';
 import {durationSeconds} from './flix-catalog-validation.mjs';
 export const DAILY_CHANNEL_LIMIT=10;
@@ -8,6 +8,13 @@ export function updatePlan(items,previous={},now=Date.now()){
  const day=new Date(now+9*H).toISOString().slice(0,10),groups=new Map();
  for(const w of items.filter(updateEligible)){const list=groups.get(w.sourceChannelId)||[];list.push(w);groups.set(w.sourceChannelId,list)}
  const audit=Object.fromEntries(Object.entries(previous.audit||{}).filter(([id,row])=>groups.has(id)&&Number.isFinite(row?.at)&&row.at<=now));
+ // A page's video IDs only matter while a manually discovered candidate can still be valid.
+ for(const [id,row] of Object.entries(audit)){
+  if(row.inspected&&now-row.at>7*24*H){
+   const {inspected,...summary}=row;
+   audit[id]=summary;
+  }
+ }
  const used=previous.day===day&&Number.isSafeInteger(previous.used)?Math.max(0,Math.min(DAILY_CHANNEL_LIMIT,previous.used)):0;
  const due=[...groups.keys()].filter(id=>now-(audit[id]?.at||0)>=24*H).sort((a,b)=>(audit[a]?.at||0)-(audit[b]?.at||0)||a.localeCompare(b)).slice(0,DAILY_CHANNEL_LIMIT-used);
  return {groups,due,state:{day,used,audit},eligible:[...groups.values()].reduce((n,x)=>n+x.length,0)};
@@ -33,9 +40,9 @@ export async function scanEpisodeUpdates(items,previous,rows,{now=Date.now(),blo
    const result=await lookup(id);
    if(!result?.verified||!result.channels?.includes(id))throw Error('채널 확인 실패');
    const fresh=channelCandidates(items,plan.groups.get(id),result.items||[],blocked,now);
-   const previousRows=candidates.filter(c=>c.channelId===id);
-   candidates=[...candidates.filter(c=>c.channelId!==id),...mergeEpisodeScan(previousRows,fresh,result)];
-   state.audit[id]={at:now,status:'ok',truncated:!!result.truncated};
+   const previousRows=candidates.filter(c=>c.channelId===id),coverage=episodeScanCoverage(result);
+   candidates=[...candidates.filter(c=>c.channelId!==id),...mergeEpisodeScan(previousRows,fresh,coverage)];
+   state.audit[id]={at:now,status:'ok',truncated:!!result.truncated,...(coverage?{inspected:coverage}:{})};
   }catch{
    failed++;
    state.audit[id]={at:now,status:'error'};

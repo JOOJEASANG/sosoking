@@ -1,5 +1,5 @@
 import {quickReviewPlan} from './quick-review.js';
-import {cleanCuration,groupCandidates,batchEligible,candidateEpisodes,sourceEpisode,followupMatch,mergeEpisodeScan,isNumberedEpisodeCandidate,aliasTitles,playlistId,reorganizeWorks,sameCreator,workSeriesKeys,originalIds,compilationItems,addCompilation,compilationIdentity,quickEpisodePlan,quickCompilationPlan,quickEpisodeIds,manualVideoBlock,manualVideoWarnings,manualSeriesWarning,episodeReplacementId,episodeReplacement,genreTags,genreValue,genreOptions,hasGenre,renameGenre,insertMiddleVideo,verifiedPlaybackMode,displayedEpisodeNumber,episodeGapNumbers,creatorEpisodeNumbers,creatorNumberedEpisodes,suggestedWorkType,UNCLASSIFIED,classificationGenreOptions,selectedGenreValue,resetWorkClassification,rememberedClassificationOptions,clearRememberedClassificationOptions,classificationAdder,installWorkTypePicker,workTypeValue,workTypeOptions} from './curation-core.js';
+import {cleanCuration,groupCandidates,batchEligible,candidateEpisodes,sourceEpisode,followupMatch,episodeScanCoverage,mergeEpisodeScan,isNumberedEpisodeCandidate,aliasTitles,playlistId,reorganizeWorks,sameCreator,workSeriesKeys,originalIds,compilationItems,addCompilation,compilationIdentity,quickEpisodePlan,quickCompilationPlan,quickEpisodeIds,manualVideoBlock,manualVideoWarnings,manualSeriesWarning,episodeReplacementId,episodeReplacement,genreTags,genreValue,genreOptions,hasGenre,renameGenre,insertMiddleVideo,verifiedPlaybackMode,displayedEpisodeNumber,episodeGapNumbers,creatorEpisodeNumbers,creatorNumberedEpisodes,suggestedWorkType,UNCLASSIFIED,classificationGenreOptions,selectedGenreValue,resetWorkClassification,rememberedClassificationOptions,clearRememberedClassificationOptions,classificationAdder,installWorkTypePicker,workTypeValue,workTypeOptions} from './curation-core.js';
 import {validateCatalog,appendApproved,durationSeconds} from './validation.js';
 const $=id=>document.getElementById(id),form=$('editor');const online=document.documentElement.dataset.adminMode==='online';let onlineLookup=null,directPublish=null,quickPublish=null,quickBusy=false,workDelete=null,moderationBusy=false;const chosenGroups=new Set(),excludedGroups=new Set();let catalog=[],candidates=[],health=[],episodeUpdates=[],episodeUpdateInfo={},manualScans=new Map(),scanBusy=false,selected=null,candidatePage=0;let curation=cleanCuration({}),curationWrite=null;let editorBaseline='',publishedBaseline='[]',editorExtras=null,quickEpisodeBusy=false;const replacementEvidence=new Map();
 for(const input of form.querySelectorAll('[required]')){const mark=document.createElement('span');mark.textContent=' *';mark.className='required-mark';mark.setAttribute('aria-hidden','true');input.before(mark)}
@@ -362,13 +362,27 @@ export function getOnlineCatalog(){return structuredClone(validateCatalog(catalo
 export function setOnlineLookupResult(x){if(x.channelPage&&lookupData?.nextPageToken===x.channelPage&&x.channels?.[0]===lookupData.channels?.[0]){lookupData={...x,channelUrl:lookupData.channelUrl||x.channelUrl,skippedRegistered:(lookupData.skippedRegistered||0)+(x.skippedRegistered||0),items:[...new Map([...lookupData.items,...x.items].map(c=>[c.videoId,c])).values()],rejected:[...lookupData.rejected,...x.rejected]};renderCreatorBoard();$('lookupStatus').textContent='누적 조회 '+lookupData.items.length+'개 · 이전 영상 추가 완료'+lookupNote(lookupData);return;}if(x.channelPage)return;lookupData=x;$('reviewed').checked=false;renderLinks();$('lookupStatus').textContent='조회 '+x.items.length+'개 · 제한 '+x.rejected.length+'개'+(x.verified?' · API 확인 완료':' · 수동 검토 필요') +lookupNote(x)}
 // Read-only list, populated by the existing operator report. The current catalog and
 // exclusion policy take precedence over a previously discovered candidate.
-export function setEpisodeUpdates(rows,info={}){episodeUpdates=Array.isArray(rows)?rows:[];episodeUpdateInfo=info||{};renderWorkScan();renderEpisodeUpdates()}
+export function setEpisodeUpdates(rows,info={}){
+ episodeUpdates=Array.isArray(rows)?rows:[];
+ episodeUpdateInfo=info||{};
+ for(const [workId,scan] of manualScans){
+  const audit=episodeUpdateInfo.state?.audit?.[scan.channelId],last=scan.reportAt??scan.checkedAt;
+  if(!scan.rows||audit?.status!=='ok'||!(audit.at>last))continue;
+  if(audit.truncated){
+   const fresh=episodeUpdates.filter(row=>row?.workId===workId&&row.channelId===scan.channelId&&row.checkedAt>last);
+   // Older reports list the matches but do not identify other videos on the page.
+   scan.rows=mergeEpisodeScan(scan.rows,fresh,Array.isArray(audit.inspected)?audit.inspected:[]);
+  }else{
+   scan.rows=null;
+  }
+  scan.reportAt=audit.at;
+ }
+ renderWorkScan();
+ renderEpisodeUpdates();
+}
 function currentEpisodeUpdates(){
  const overrides=new Map();
- for(const [workId,scan] of manualScans){
-  const audit=episodeUpdateInfo.state?.audit?.[scan.channelId];
-  if(scan.rows&&!(audit?.status==='ok'&&audit.at>scan.checkedAt))overrides.set(workId,scan.rows);
- }
+ for(const [workId,scan] of manualScans)if(scan.rows)overrides.set(workId,scan.rows);
  return [...episodeUpdates.filter(row=>!overrides.has(row?.workId)),...[...overrides.values()].flat()];
 }
 function renderWorkScan(){
@@ -390,7 +404,7 @@ $('scanWorkUpdates').onclick=async()=>{
  const used=new Set(catalog.flatMap(originalIds)),at=Date.now(),rows=[];
  for(const c of result.items||[]){const x=sourceEpisode(c.title),match=followupMatch(w,x,catalog);if(!match||!isNumberedEpisodeCandidate(c)||c.typeHint!=='review'||c.channelId!==w.sourceChannelId||c.verifiedPublic!==true||manualVideoBlock(c,curation)||used.has(c.videoId)||!durationSeconds(c.duration)||!Number.isFinite(Date.parse(c.publishedAt)))continue;rows.push({workId:w.id,videoId:c.videoId,channelId:c.channelId,title:c.title,episode:x.number,duration:durationSeconds(c.duration),publishedAt:c.publishedAt.slice(0,10),externalOnly:c.externalOnly===true,match,checkedAt:at});}
  const previous=currentEpisodeUpdates().filter(row=>row?.workId===w.id&&at-row.checkedAt<=7*86400000&&!used.has(row.videoId)&&!registeredLookupIds.has(row.videoId)&&!curation.excluded.includes(row.videoId)&&!curation.held.includes(row.videoId));
- const merged=mergeEpisodeScan(previous,rows,result);
+ const merged=mergeEpisodeScan(previous,rows,episodeScanCoverage(result));
  manualScans.set(w.id,{at,checkedAt:at,channelId:w.sourceChannelId,status:'ok',count:merged.length,rows:merged,truncated:!!result.truncated});
  renderEpisodeUpdates();
  if(merged.length)showWorkUpdates();else msg('신규 회차 후보가 없습니다. 최근 영상 범위와 작품명을 확인하세요.');

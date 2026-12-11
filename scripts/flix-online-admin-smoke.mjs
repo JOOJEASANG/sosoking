@@ -349,14 +349,28 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
   a.setOnlineCatalog([w]);a.selectWorkForEditing(w.id);a.setCuration({});
   const row=n=>({workId:w.id,channelId:w.sourceChannelId,videoId:'partial'+String(n).padStart(4,'0'),episode:n,title:w.title+' '+n+'화',publishedAt:'2026-12-01',checkedAt:Date.now()-60000});
   a.setEpisodeUpdates([row(2),row(3),row(4)]);
-  a.connectOnlineLookup(async()=>({verified:true,channels:[w.sourceChannelId],truncated:true,items:[{...row(2),verifiedPublic:true,typeHint:'review',duration:'PT90S'}],rejected:[{videoId:row(3).videoId}]}));
+  a.connectOnlineLookup(async()=>({verified:true,channels:[w.sourceChannelId],truncated:true,items:[2,6].map(n=>({...row(n),verifiedPublic:true,typeHint:'review',duration:'PT90S'})),rejected:[{videoId:row(3).videoId}]}));
  });
  await page.locator('#scanWorkUpdates').click();
  await page.locator('#episodeUpdatesList').getByText(/4화 ·/).waitFor();
- assert.equal(await page.locator('#episodeUpdatesList .episode-update-row').count(),2);
+ assert.equal(await page.locator('#episodeUpdatesList .episode-update-row').count(),3);
  assert.doesNotMatch(await page.locator('#episodeUpdatesList').textContent(),/3화 ·/);
  await page.locator('#episodeUpdatesList').getByRole('button',{name:'회차 추가 준비'}).click();
- assert.match(await page.locator('#workScanStatus').textContent(),/후보 2개 · 최근 영상 일부 확인/);
+ assert.match(await page.locator('#workScanStatus').textContent(),/후보 3개 · 최근 영상 일부 확인/);
+ const reportTime=await page.evaluate(async()=>{
+  const a=await import('/admin/admin.js'),w=a.getOnlineCatalog()[0],at=Date.now();
+  const fresh={workId:w.id,channelId:w.sourceChannelId,videoId:'partial0005',episode:5,title:w.title+' 5화',checkedAt:at};
+  a.setEpisodeUpdates([fresh],{state:{audit:{[w.sourceChannelId]:{at,status:'ok',truncated:true,inspected:['partial0002','partial0005']}}}});
+  return at;
+ });
+ const partialList=await page.locator('#episodeUpdatesList').textContent();
+ assert.match(partialList,/6화 ·/);assert.match(partialList,/5화 ·/);assert.match(partialList,/4화 ·/);
+ assert.doesNotMatch(partialList,/[23]화 ·/);
+ await page.evaluate(async at=>{
+  const a=await import('/admin/admin.js'),w=a.getOnlineCatalog()[0];
+  a.setEpisodeUpdates([],{state:{audit:{[w.sourceChannelId]:{at:at+1,status:'ok',truncated:false}}}});
+ },reportTime);
+ assert.equal(await page.locator('#episodeUpdatesList .episode-update-row').count(),0);
  // Regression: open and closed episode rows must keep icon geometry at desktop/mobile widths.
  const episodeRow=page.locator('#episodes > article').first();await episodeRow.locator('.episode-edit-summary').click();
  for(const width of [320,390,760,1024,1280,1920]){await page.setViewportSize({width,height:900});const geometry=await episodeRow.evaluate(row=>{const a=row.querySelector('.episode-row-actions'),s=row.querySelector('.episode-edit-summary'),check=row.querySelector('.episode-keep-label input'),rect=e=>e.getBoundingClientRect(),ar=rect(a),sr=rect(s),cr=rect(check),buttons=[...a.querySelectorAll('button')].map(b=>({w:rect(b).width,h:rect(b).height,svg:!!b.querySelector('svg')}));return {buttons,header:ar.top>=sr.top-3&&ar.bottom<=sr.bottom+6,check:{w:cr.width,h:cr.height},row:rect(row).width,body:row.querySelector('.episode-edit-fields').scrollWidth,overflow:document.documentElement.scrollWidth>innerWidth+1}});assert.ok(geometry.header,'actions must stay in episode header '+JSON.stringify(geometry));assert.ok(geometry.buttons.every(b=>b.svg&&b.w<=44&&b.h<=44&&b.h>=(width<=760?44:30)),'no stretched deletion buttons '+JSON.stringify(geometry));assert.ok(geometry.check.w<=20&&geometry.check.h<=20,'native checkbox must not stretch');assert.ok(!geometry.overflow,'episode editor overflow at '+width);}

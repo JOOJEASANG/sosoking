@@ -31,9 +31,13 @@ export function episodeUpdateEligible(work){
 }
 
 // A partial upload list only supersedes the videos that YouTube actually returned.
-export function mergeEpisodeScan(previous,fresh,result){
- if(!result.truncated)return fresh;
- const inspected=new Set([...(result.items||[]),...(result.rejected||[])].map(item=>item.videoId));
+export function episodeScanCoverage(result){
+ if(!result.truncated)return null;
+ return [...new Set([...(result.items||[]),...(result.rejected||[])].map(item=>item.videoId).filter(videoId))];
+}
+export function mergeEpisodeScan(previous,fresh,coverage){
+ if(coverage===null)return fresh;
+ const inspected=new Set([...coverage,...fresh.map(row=>row.videoId)]);
  return [...previous.filter(row=>!inspected.has(row.videoId)),...fresh];
 }
 // Review-only matching. Never use a similar title for automatic publication.
