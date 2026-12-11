@@ -77,6 +77,8 @@ try{
  await page.setViewportSize({width:390,height:844});
  await page.locator('#rightsToConsent').click();
  await page.locator('#quickConsent').waitFor({state:'visible'});
+ assert.match(await page.locator('#intro').textContent(),/공식 채널 답글이나 이메일 회신/);
+ assert.match(await page.locator('#quickConsent [role=status]').textContent(),/sosoday1976@gmail\.com/);
  assert.ok(await page.getByRole('button',{name:'YouTube 계정 연결 · 채널 인증',exact:true}).isDisabled());
  assert.ok(await page.locator('#auth').isHidden());
  assert.equal(await page.locator('#channelConsent input').count(),0);
