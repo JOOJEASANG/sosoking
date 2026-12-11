@@ -72,7 +72,7 @@ export function getPublishedCatalog(){return JSON.parse(publishedBaseline)}
 export function markCatalogPublished(json=JSON.stringify(catalog)){publishedBaseline=json;updateEditState()}
 function updateEditState(){const cancel=$('cancelWorkEdit');if(cancel)cancel.disabled=!hasEditorChanges()&&!hasCatalogChanges();const e=$('editState');if(e)e.textContent=hasEditorChanges()?'저장하지 않은 편집 내용이 있습니다.':online&&hasCatalogChanges()?'편집 저장 완료 · 홈페이지 공개 반영 필요':selected?'저장된 작품 · 변경사항 없음':'작품 선택 또는 새 작품 작성';document.dispatchEvent(new CustomEvent('studio-draft-state',{detail:{editing:hasEditorChanges(),draft:hasCatalogChanges()}}))}
 function allowDiscard(){return !hasEditorChanges()||confirm('편집창에 저장하지 않은 변경사항이 있습니다. 변경 내용을 버리고 이동할까요?')}
-export function cancelCurrentEdit(){if(!hasEditorChanges()&&!hasCatalogChanges())return false;if(!confirm(hasCatalogChanges()?'현재 미공개 초안과 편집을 모두 취소하고 마지막 공개 목록으로 돌아갈까요?':'현재 편집 내용을 취소할까요?'))return false;if(hasCatalogChanges()){catalog=JSON.parse(publishedBaseline);replacementEvidence.clear()}load(selected);msg('편집 취소 완료 · 공개 작품은 그대로 유지됩니다.');return true}
+export function cancelCurrentEdit(){if(online&&$('publish')?.disabled)return false;if(!hasEditorChanges()&&!hasCatalogChanges())return false;if(!confirm(hasCatalogChanges()?'현재 미공개 초안과 편집을 모두 취소하고 마지막 공개 목록으로 돌아갈까요?':'현재 편집 내용을 취소할까요?'))return false;if(hasCatalogChanges()){catalog=JSON.parse(publishedBaseline);replacementEvidence.clear()}load(selected);msg('편집 취소 완료 · 공개 작품은 그대로 유지됩니다.');return true}
 document.addEventListener('studio-cancel-edit',cancelCurrentEdit);
 export function selectWorkForEditing(id){if(!allowDiscard()){$('works').value=selected||'';return false}load(id);return true}
 // Size the entire two-pane workspace using its document position, never scroll position.
@@ -227,8 +227,9 @@ async function deleteSelectedWorks(ids){
  if(works.length!==ids.length)return;
  if(!confirm(works.length+'개 작품을 홈페이지에서 삭제하고 원본 영상을 자동 수집 제외 목록에 추가할까요? 유튜브 원본은 삭제되지 않습니다.'))return;
  if(works.length===catalog.length&&!confirm('등록된 작품 전체를 삭제합니다. 정말 삭제할까요?'))return;
+ try{localStorage.setItem('sosoking.flix.admin.preDeleteBackup',JSON.stringify({at:new Date().toISOString(),items:catalog}));}catch{if(!confirm('이 브라우저에 삭제 전 백업을 저장하지 못했습니다. 백업 없이 삭제를 계속할까요?'))return;}
  moderationBusy=true;lockQuickPublication(true,'작품을 삭제하고 재등록을 차단하는 중입니다.');renderWorkOptions();
- try{const result=await workDelete(ids);deleteSelection.clear();msg('작품 '+result.count+'개 삭제 완료 · 원본 영상 '+result.removed+'개 자동 수집 제외');}
+ try{const result=await workDelete(ids);deleteSelection.clear();msg('작품 '+result.count+'개 삭제 완료 · 원본 영상 '+result.removed+'개 자동 수집 제외 · 삭제 전 백업은 데이터 관리에서 확인하세요.');}
  catch(e){msg('삭제 실패: '+e.message)}
  finally{moderationBusy=false;lockQuickPublication(false);renderWorkOptions()}
 }
@@ -376,7 +377,7 @@ $('scanWorkUpdates').onclick=async()=>{
  if(hasEditorChanges()||hasCatalogChanges())return msg('편집 내용을 저장·공개하거나 편집 취소 후 검색하세요.');
  scanBusy=true;renderWorkScan();$('workScanStatus').textContent='공식 제작자 채널 검색 중…';
  try{const result=await lookup('https://www.youtube.com/channel/'+w.sourceChannelId,{force:true,directOnly:true});
- if(lookup!==onlineLookup||selected!==w.id||!result?.verified||!result.channels?.includes(w.sourceChannelId))throw Error('채널을 확인하지 못했습니다.');
+ if(lookup!==onlineLookup||selected!==w.id||hasEditorChanges()||hasCatalogChanges()||!result?.verified||!result.channels?.includes(w.sourceChannelId))throw Error('채널을 확인하지 못했습니다.');
  const used=new Set(catalog.flatMap(originalIds)),at=Date.now(),rows=[];
  for(const c of result.items||[]){const x=sourceEpisode(c.title),match=followupMatch(w,x,catalog);if(!match||!isNumberedEpisodeCandidate(c)||c.typeHint!=='review'||c.channelId!==w.sourceChannelId||c.verifiedPublic!==true||manualVideoBlock(c,curation)||used.has(c.videoId)||!durationSeconds(c.duration)||!Number.isFinite(Date.parse(c.publishedAt)))continue;rows.push({workId:w.id,videoId:c.videoId,channelId:c.channelId,title:c.title,episode:x.number,duration:durationSeconds(c.duration),publishedAt:c.publishedAt.slice(0,10),externalOnly:c.externalOnly===true,match,checkedAt:at});}
  manualUpdates=[...manualUpdates.filter(c=>c.workId!==w.id),...rows];manualScans.set(w.id,{at,status:'ok',count:rows.length});renderEpisodeUpdates();if(rows.length)showWorkUpdates();else msg('신규 회차 후보가 없습니다. 최근 영상 범위와 작품명을 확인하세요.');
