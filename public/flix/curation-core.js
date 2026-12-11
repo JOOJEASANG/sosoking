@@ -24,6 +24,16 @@ export function isNumberedEpisodeCandidate(c){
  return !!c&&c.typeHint!=='trailer'&&c.typeHint!=='compilation'&&c.nonOriginal!==true&&!!sourceEpisode(c.title);
 }
 export function workSeriesKeys(w){return new Set([w.tracking?.matchTitle,w.title,...(Array.isArray(w.seriesAliases)?w.seriesAliases:[]),...w.episodes.slice(0,1).map(e=>sourceEpisode(e.title)?.title)].filter(Boolean).map(seriesKey).filter(usableKey))}
+// Review-only matching. Never use a similar title for automatic publication.
+export function followupMatch(w,identity,items=[]){
+ if(!identity||!w?.sourceChannelId||w.hidden||w.status!=='연재 중'||w.finalEpisode!==undefined||w.episodes.some(e=>displayedEpisodeNumber(e)===identity.number))return '';
+ const keys=workSeriesKeys(w),similar=key=>key.length>=4&&identity.key.length>=4&&(key.includes(identity.key)||identity.key.includes(key))&&Math.min(key.length,identity.key.length)/Math.max(key.length,identity.key.length)>=0.55;
+ const exact=keys.has(identity.key);
+ if(!exact&&![...keys].some(similar))return '';
+ if(items.some(other=>other.id!==w.id&&other.sourceChannelId===w.sourceChannelId&&[...workSeriesKeys(other)].some(k=>k===identity.key||!exact&&similar(k))))return '';
+ const consistent=w.episodes.every(e=>{const x=sourceEpisode(e.title);return x&&x.number===displayedEpisodeNumber(e)&&keys.has(x.key)});
+ return exact&&consistent?'exact':'review';
+}
 export function aliasTitles(value){const rows=Array.isArray(value)?value:String(value||'').split(/\r?\n/);const unique=new Map();for(const row of rows){const s=String(row||'').trim();if(!s)continue;const k=seriesKey(s);if(s.length>100||!usableKey(k)||sourceEpisode(s)||/[|]/.test(s))throw Error('별칭은 회차 번호 없이 실제 작품명만 한 줄씩 입력하세요 (100자 이하).');unique.set(k,s)}if(unique.size>3)throw Error('작품명 별칭은 최대 3개입니다.');return [...unique.values()]}
 export function groupCandidates(items,settings={}){const {excluded,trusted}=cleanCuration(settings),skip=new Set(excluded),trust=new Set(trusted),groups=new Map(),seen=new Set();for(const c of items){if(!videoId(c.videoId)||seen.has(c.videoId)||skip.has(c.videoId))continue;seen.add(c.videoId);const identity=sourceEpisode(c.title),safe=identity&&channelId(c.channelId)&&c.creator;const key=c.workId&&safe?'work:'+c.workId+':'+c.channelId:safe?'series:'+c.channelId+':'+identity.key:'video:'+c.videoId;let g=groups.get(key);if(!g){g={key,title:safe?(c.workId&&c.seriesMatchTitle?c.seriesMatchTitle:identity.title):c.title,creator:c.creator,channelId:c.channelId,workId:c.workId||null,trusted:trust.has(c.channelId),items:[]};groups.set(key,g)}g.items.push({...c,sourceNumber:safe?identity.number:null})}return [...groups.values()].map(g=>{g.items.sort((a,b)=>(a.sourceNumber||0)-(b.sourceNumber||0)||a.videoId.localeCompare(b.videoId));const ns=g.items.map(x=>x.sourceNumber);g.contiguous=ns.every((n,i)=>Number.isInteger(n)&&n===ns[0]+i);return g}).sort((a,b)=>Number(!!b.workId)-Number(!!a.workId)||Number(b.trusted)-Number(a.trusted)||b.items.length-a.items.length)}
 export function batchEligible(group,start=1){return !!group?.contiguous&&group.items.length>0&&group.items[0].sourceNumber===start}
