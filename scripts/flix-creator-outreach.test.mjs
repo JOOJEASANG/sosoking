@@ -65,3 +65,28 @@ test('consent link appears before withdrawal, with correct channel scope',()=>{c
 test('default notice distinguishes owner withdrawal and anonymous reporting; older built-in text migrates',()=>{const id='UC'+'a'.repeat(22),d=outreachDraft('제작자','작품',id);assert.match(d.body,/거부 및 철회 \(YouTube 계정·채널 인증\)/);assert.match(d.body,/본인 채널 인증 후 선택/);assert.match(d.body,/권리 신고는 본인 미인증 검토 요청/);assert.ok(d.body.includes(creatorConsentUrl(id)));assert.ok(d.body.includes('/rights/?channel='+id));const current=defaultOutreachTemplate(),old={...current,body:current.body.replace('아래 링크에서 YouTube 계정 연결 및 본인 채널 인증 후 동의해 주세요.','아래 링크에서 Google 로그인·채널 인증 후 동의하기를 눌러주세요.').replace('작품 소개 동의하기·거부 및 철회 (YouTube 계정·채널 인증):','작품 소개 동의하기 (Google 로그인·채널 인증):').replace('소개를 원하지 않거나 동의를 철회하려면 위 링크에서 본인 채널 인증 후 선택하거나 공식 채널·이메일로 회신해 주세요. 확인 후 공개를 중단하겠습니다. 로그인 없이 신청하는 아래 권리 신고는 본인 미인증 검토 요청입니다.','소개를 원하지 않거나 동의를 철회하려면 회신 또는 공개 해제 요청을 이용해 주세요. 로그인 없이 신청할 수 있으며 확인 후 공개를 중단하겠습니다.')};assert.deepEqual(recommendedOutreachTemplate(old),current)});
 
 test('prior verified invitation migrates to YouTube-only account picker without overwriting custom text',()=>{const current=defaultOutreachTemplate(),prior={...current,body:current.body.replace('아래 링크에서 YouTube 계정 연결 및 본인 채널 인증 후 동의해 주세요.','아래 링크에서 Google 로그인·채널 인증 후 동의하기를 눌러주세요.').replace('작품 소개 동의하기·거부 및 철회 (YouTube 계정·채널 인증):','작품 소개 동의하기·거부 및 철회 (Google 로그인·채널 인증):')};assert.deepEqual(recommendedOutreachTemplate(prior),current);assert.match(current.body,/YouTube 계정 연결 및 본인 채널 인증/)});
+
+test('invitations offer official replies while automatic channel consent is unconfigured',()=>{
+ const channel='UC'+'h'.repeat(22),options={published:false,quickConsentAvailable:false};
+ const manual=defaultOutreachTemplate(options),online=defaultOutreachTemplate();
+ for(const template of [null,online,manual]){
+  const notice=renderOutreachTemplate(template,'제작자','별빛',channel,options);
+  assert.match(notice.body,/소개하고자 합니다/);
+  assert.match(notice.body,/공식 채널.*답글.*이메일로 회신/);
+  assert.match(notice.body,/sosoday1976@gmail\.com/);
+  assert.ok(notice.body.includes(creatorPreviewUrl(channel)));
+  assert.ok(notice.body.includes('/rights/?channel='+channel));
+  assert.ok(!notice.body.includes(creatorConsentUrl(channel)));
+  assert.equal(outreachComment('제작자','별빛',channel,options),notice.body);
+  const quickCopy=registeredChannelNotice(template,'제작자',channel,options);
+  assert.ok(!quickCopy.body.includes(creatorConsentUrl(channel)));
+  assert.ok(quickCopy.body.includes(officialChannelLink(channel)));
+ }
+ assert.deepEqual(recommendedOutreachTemplate(manual,{quickConsentAvailable:true}),online);
+ assert.deepEqual(recommendedOutreachTemplate(online,options),manual);
+ const custom={subject:'직접 작성',body:'안녕하세요 {{creator}}님\n{{studioUrl}}'};
+ assert.deepEqual(recommendedOutreachTemplate(custom,options),custom);
+ const rendered=registeredChannelNotice(custom,'꽃길',channel,options);
+ assert.ok(rendered.body.startsWith('안녕하세요 꽃길님\n'+creatorPreviewUrl(channel)));
+ assert.match(rendered.body,/이메일로 회신/);
+});

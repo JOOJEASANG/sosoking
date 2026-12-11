@@ -529,3 +529,9 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
 #workspace .work-type-add,#workspace .genre-option-add{display:flex;gap:6px;align-items:center;min-width:0;margin:6px 0}#workspace .work-type-add input,#workspace .genre-option-add input{flex:1;width:100%;min-width:0}#workspace .work-type-add button,#workspace .genre-option-add button{flex:none;min-height:40px;white-space:nowrap}#workspace #quickEpisodePanel .force-insert-option{display:flex;align-items:center;gap:8px}#workspace #quickEpisodePanel .force-insert-option input{width:auto;flex:none;margin:0}
 
 .work-edit-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.work-edit-head h3{margin:0;min-width:0;overflow-wrap:anywhere}.work-scan-panel{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.work-scan-panel p{margin:0;flex:1;min-width:120px}#scanWorkUpdates{flex:none}#cancelWorkEdit{min-height:40px}#workspace #workStatusFilter{width:100%;max-width:none}
+
+:is(.studio-workbar,#studioNav) .candidate-count {background:#f8c975;color:#261906;padding:2px 7px;border-radius:12px;font-weight:750}
+#episodeUpdatesList :is(button,a),#manualLog summary,#episodeUpdatesList summary {display:inline-flex;align-items:center;min-height:44px;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
+#episodeUpdatesList .batch-prepare {border-color:#87c9b6;background:#193a35;color:#d9fff3;border-radius:9px}
+#episodeUpdatesList .episode-update-group,#manualLog {padding:14px;margin-block:12px;border-radius:12px;background:#1c202c;overflow-wrap:anywhere}
+#episodeUpdatesList p,#manualLog p,#channelUsage {font-size:14px;line-height:1.6;color:#d0d7e4}

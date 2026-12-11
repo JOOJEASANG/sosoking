@@ -468,3 +468,47 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
  #mainContent #filters select,#mainContent #quickTools>button:not([hidden]),#mainContent .chips button{min-height:44px}
  #mainContent #filters select{font-size:16px}
 }
+
+/* Shared reading and interaction styles */
+#viewerConsent {max-height:88dvh;overflow:auto;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+#viewerConsent .welcome {padding:14px 16px;background:#222633;border-radius:12px;color:#d6dbe6;margin-block:12px;font-size:15px}
+#viewerConsent .welcome strong {color:white;font-size:clamp(17px,4vw,21px)}
+#viewerConsentAccept {width:100%;min-height:48px}
+.loading-cards {display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px}
+.loading-cards i {background:#272d39;aspect-ratio:16/9;border-radius:10px}
+#listing .work .art,#relatedWorks .work .art {aspect-ratio:16/9;border-radius:10px;overflow:hidden}
+.work .art .card-note {position:absolute;inset:auto auto 8px 8px;color:#fff;font-size:12px;line-height:1.4;font-weight:700;background:#111521ed;border:1px solid #ffffff40;padding:3px 7px;border-radius:6px}
+#listing .work .details,#relatedWorks .work .details {padding-block:10px;gap:6px}
+#listing .work .details strong,#relatedWorks .work .details strong {font-size:clamp(15px,1.2vw,18px);line-height:1.4;overflow-wrap:anywhere}
+#listing .work .meta,#watch .meta,#hero .hero-meta {color:#c4ccda;font-size:14px;line-height:1.55;white-space:normal;overflow-wrap:anywhere}
+#mainContent :is(.hero-actions,.actions,.section-head) button,#jumpPlayer {border-radius:10px;min-height:44px}
+#episodePanel,#watchTitle {scroll-margin-top:90px}
+#jumpEpisodes {display:block;width:100%;border-radius:10px;min-height:44px;margin:10px 0;white-space:normal}
+#jumpEpisodes,#jumpPlayer {background:#252c39;color:#f4f6fc;border:1px solid #485268}
+#jumpPlayer {width:100%;margin:12px 0}
+#mainContent :is(button,a,summary):focus-visible {outline:3px solid #9acbff;outline-offset:2px}
+@media(max-width:760px){
+ .loading-cards {grid-template-columns:1fr 1fr}
+ #watch summary {padding-block:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .loading-cards i {animation:loadingPulse 1.25s ease-in-out infinite alternate}
+ @keyframes loadingPulse {to {background:#383f50}}
+ #listing .work .art img {transition:transform .2s ease}
+ #listing .work:is(:hover,:focus-visible) .art img {transform:scale(1.035)}
+ #watch:not([hidden]) .watch-heading {animation:watchEnter .18s ease-out}
+ @keyframes watchEnter {from {opacity:.3;transform:translateY(5px)}}
+}
+@media(prefers-reduced-motion:reduce){
+ #mainContent *,#viewerConsent * {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+#hero {border-radius:14px;isolation:isolate}
+#hero .eyebrow {color:#ffb1bb;font-size:14px;letter-spacing:.035em}
+#hero .hero-copy h1 {line-height:1.22;text-wrap:balance;word-break:keep-all}
+#hero .hero-description {color:#e1e5ef;line-height:1.65}
+#listing .section-head {margin-bottom:12px}
+#listing .section-head h2 {font-size:clamp(19px,2vw,24px);letter-spacing:-.03em}
+#reportPlayback {min-height:44px;border-radius:10px;margin-block:6px}
+@media(max-width:420px){
+ .work .art .card-note {font-size:11px;inset:auto auto 5px 5px;padding:2px 5px}
+}

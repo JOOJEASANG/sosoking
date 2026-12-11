@@ -7,7 +7,7 @@ const button=(text,fn)=>{const b=el('button',text);b.type='button';b.onclick=fn;
 export function quickConsentConfig(data){
  try{const url=new URL(data?.endpoint);if(url.protocol!=='https:'||!url.hostname.endsWith('.run.app')||url.username||url.password||url.port||url.pathname!=='/api/creator-consent'||url.search||url.hash||!/^\d+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(data.clientId))return null;return {endpoint:url.href,clientId:data.clientId}}catch{return null}
 }
-export async function readQuickConsentConfig(){try{const r=await fetch('/creator-consent-config.json',{cache:'no-store'});return r.ok?quickConsentConfig(await r.json()):null}catch{return null}}
+export async function readQuickConsentConfig(){try{const r=await fetch('/creator-consent-config.json',{cache:'no-store',signal:AbortSignal.timeout(5000)});return r.ok?quickConsentConfig(await r.json()):null}catch{return null}}
 function loadGoogle(){if(window.google?.accounts?.oauth2)return Promise.resolve();return new Promise((resolve,reject)=>{const script=el('script');script.src='https://accounts.google.com/gsi/client';script.async=true;const timer=setTimeout(()=>{script.remove();reject(Error('Google 인증 연결 시간 초과'))},15000);script.onload=()=>{clearTimeout(timer);resolve()};script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('Google 인증을 불러오지 못했습니다.'))};document.head.append(script)})}
 export function mountQuickConsent(root,{config,channelId='',request=fetch,googleReady=loadGoogle,googleApi=()=>window.google?.accounts?.oauth2}={}){
 
@@ -39,7 +39,7 @@ export function mountQuickConsent(root,{config,channelId='',request=fetch,google
    }catch(e){fail(e.message||'YouTube 계정 연결 실패')}
   });auth.className='consent-agree';auth.disabled=!oauth||!config;
   content.append(auth,link('기존 인증 제작자 공간 (선택)','/creator-studio/approval/?tab=consent&manual=1'+suffix),link('로그인 없이 권리 신고 (본인 미인증 · 관리자 확인)',rights),link('운영자 문의','mailto:sosoday1976@gmail.com'));
-  if(!config){say('자동 채널 인증은 OAuth 및 서버 설정 완료 후 이용할 수 있습니다. 공식 채널·이메일로 회신하거나 권리 신고를 이용해 주세요.');return}
+  if(!config){say('소소킹 운영자 이메일은 sosoday1976@gmail.com입니다. 공개 해제 요청은 아래 권리 신고에서도 접수할 수 있습니다.');return}
   say(oauth?'':'YouTube 인증 연결 준비 중');
   if(!oauth){Promise.resolve().then(()=>googleReady()).then(()=>{oauth=googleApi();if(!oauth)throw Error('Google 인증 연결 실패');if(content.contains(auth)){auth.disabled=false;say('')}}).catch(()=>say('YouTube 인증 연결을 준비하지 못했습니다. 새로고침하거나 공식 회신을 이용하세요.'))}
 
