@@ -343,6 +343,17 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  await page.locator('#studioNav [data-panel=links]').click();assert.match(await page.locator('#episodeUpdatesShortcut').textContent(),/후보 1개/);await page.locator('#episodeUpdatesShortcut').click();assert.match(await page.locator('#episodeUpdatesList').textContent(),/YouTube 전용/);await page.locator('#episodeUpdatesList').getByRole('button',{name:'회차 추가 준비'}).click();assert.equal(await page.locator('#quickEpisodeLinks').inputValue(),'https://www.youtube.com/watch?v=newupdate01');assert.equal(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(x=>x.id==='yt-direct00001').episodes.length}),1);
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.setCuration({excluded:['newupdate01']})});assert.match(await page.locator('#episodeUpdatesStatus').textContent(),/후보 0개/);
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.getOnlineCatalog()[0];a.connectOnlineLookup(async(input,options)=>{if(input!=='https://www.youtube.com/channel/'+w.sourceChannelId||!options.directOnly)throw Error('expected direct channel lookup');return {verified:true,channels:[w.sourceChannelId],items:[{videoId:'newupdate02',title:'후속 검증 작품 2화',creator:w.creator,channelId:w.sourceChannelId,verifiedPublic:true,typeHint:'review',duration:'PT90S',publishedAt:'2026-12-01'}]}})});await page.locator('#scanWorkUpdates').click();await page.locator('#episodeUpdatesList').getByText('2화 · 후속 검증 작품 2화',{exact:true}).waitFor();await page.locator('#episodeUpdatesList').getByRole('button',{name:'회차 추가 준비'}).click();assert.equal(await page.locator('#quickEpisodeLinks').inputValue(),'https://www.youtube.com/watch?v=newupdate02');assert.match(await page.locator('#workScanStatus').textContent(),/후보 1개/);
+ // A batch must start at the next episode, stop at the first gap and never publish on preparation.
+ await page.evaluate(async()=>{
+  const a=await import('/admin/admin.js'),w=a.getOnlineCatalog()[0];
+  a.setOnlineCatalog([w]);a.setCuration({});
+  a.setEpisodeUpdates([5,3,2].map(n=>({workId:w.id,channelId:w.sourceChannelId,videoId:'batchtest0'+n,episode:n,title:w.title+' '+n+'화',checkedAt:Date.now()})));
+ });
+ await page.locator('#studioNav [data-panel=links]').click();
+ await page.locator('#episodeUpdatesShortcut').click();
+ await page.locator('#episodeUpdatesList .batch-prepare').click({timeout:5000});
+ assert.equal(await page.locator('#quickEpisodeLinks').inputValue(),'https://www.youtube.com/watch?v=batchtest02\nhttps://www.youtube.com/watch?v=batchtest03');
+ assert.equal(await page.evaluate(async()=>(await import('/admin/admin.js')).getOnlineCatalog()[0].episodes.length),1);
  // A partial manual check supersedes checked videos and keeps unseen scheduled candidates.
  await page.evaluate(async()=>{
   const a=await import('/admin/admin.js'),w=a.getOnlineCatalog()[0];

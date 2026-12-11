@@ -415,6 +415,15 @@ $('scanWorkUpdates').onclick=async()=>{
  }
  finally{scanBusy=false;renderWorkScan()}
 };
+function prepareUpdates(w,rows){
+ if(hasEditorChanges()||hasCatalogChanges())return msg('현재 변경사항을 먼저 저장하고 공개 반영하세요.');
+ if(!selectWorkForEditing(w.id))return;
+ document.dispatchEvent(new CustomEvent('studio-panel',{detail:'works'}));
+ $('appendEpisodePanel').open=true;
+ $('quickEpisodeLinks').value=rows.map(c=>'https://www.youtube.com/watch?v='+c.videoId).join('\n');
+ $('quickEpisodeStatus').textContent=rows.length+'개 후보 · 원본과 순서를 확인하고 회차 추가를 누르세요. 공개 전 다시 확인합니다.';
+ $('quickEpisodePanel').scrollIntoView({block:'start'});
+}
 function renderEpisodeUpdates(){
  const root=$('episodeUpdatesList'),status=$('episodeUpdatesStatus'),shortcut=$('episodeUpdatesShortcut');if(!root||!status)return;
  const active=catalog.filter(w=>!w.hidden&&w.status==='연재 중'&&w.finalEpisode===undefined),byId=new Map(active.map(w=>[w.id,w])),used=new Set([...catalog.flatMap(originalIds),...curation.excluded,...curation.held]),seen=new Set(),now=Date.now();
@@ -424,10 +433,45 @@ function renderEpisodeUpdates(){
  const state=episodeUpdateInfo.state||{},errors=Object.values(state.audit||{}).filter(x=>x.status==='error').length;
  status.textContent='연재 중 '+active.length+'작품 · 조회 가능 '+(episodeUpdateInfo.eligible??'—')+'작품 · 후보 '+rows.length+'개'+(Number.isInteger(state.used)?' · 일일 채널 '+state.used+' / 10개':'')+(errors?' · 조회 실패 채널 '+errors+'개':'');
  root.replaceChildren();
+ for(const badge of document.querySelectorAll('[data-shortcut="updates"],#studioNav [data-panel="updates"]')){
+  let count=badge.querySelector('.candidate-count');
+  if(!count){count=el('span');count.className='candidate-count';badge.append(count)}
+  count.textContent=String(rows.length);count.hidden=!rows.length;
+ }
+ const gaps=catalog.filter(w=>!w.hidden).map(w=>({w,missing:episodeGapNumbers(w.episodes)})).filter(x=>x.missing.length);
+ if(gaps.length){
+  const panel=el('details'),summary=el('summary','등록 번호가 비어 있는 작품 '+gaps.length+'개');
+  panel.append(summary);
+  for(const {w,missing} of gaps){
+   panel.append(button((w.displayTitle||w.title)+' · '+missing.slice(0,10).join(', ')+'화'+(missing.length>10?' 외 '+(missing.length-10)+'편':''),()=>{
+    if(selectWorkForEditing(w.id))document.dispatchEvent(new CustomEvent('studio-panel',{detail:'works'}));
+   }));
+  }
+  root.append(panel);
+ }
+ const ops=$('opsAdmin');
+ if(ops){
+  let usage=$('channelUsage');
+  if(!usage){usage=el('p');usage.id='channelUsage';ops.querySelector('h2').after(usage)}
+  usage.textContent='자동 회차 검색 · 최근 보고 기준 '+(Number.isInteger(state.used)?'하루 '+state.used+' / 10채널':'집계 대기')+' · 조회 실패 '+errors+'채널';
+ }
  const grouped=new Map();for(const c of rows){const group=grouped.get(c.workId)||[];group.push(c);grouped.set(c.workId,group)}
  for(const [id,list] of grouped){const w=byId.get(id),section=el('article');section.className='episode-update-group';const heading=el('h3',w.displayTitle||w.title);section.append(heading,el('p',w.creator+' · 등록 '+w.episodes.length+'화 · 신규 후보 '+list.length+'개'));
  const sorted=list.sort((a,b)=>a.episode-b.episode||a.videoId.localeCompare(b.videoId));
- for(const c of sorted){const row=el('div');row.className='episode-update-row';const img=el('img');img.src='https://i.ytimg.com/vi/'+c.videoId+'/hqdefault.jpg';img.alt='';img.loading='lazy';const info=el('div');const review=followupMatch(w,sourceEpisode(c.title),catalog)==='review',unique=sorted.filter(x=>x.episode===c.episode).length===1,next=c.episode===displayedEpisodeNumber(w.episodes.at(-1))+1&&unique,fill=episodeGapNumbers(w.episodes).includes(c.episode)&&unique;info.append(el('strong',c.episode+'화 · '+c.title),el('p',[review?'제목·회차 확인 필요':'',c.publishedAt,c.externalOnly?'YouTube 전용':'사이트 재생 가능',fill?'빈 회차 재등록 후보':next?'다음 회차':unique?'앞 회차 확인 필요':'같은 회차 후보 복수'].filter(Boolean).join(' · ')));const actions=el('div');actions.className='episode-update-actions';const link=el('a','원본 보기');link.href='https://www.youtube.com/watch?v='+c.videoId;link.target='_blank';link.rel='noopener noreferrer';const b=button(fill?'빈 회차 채우기':next?'회차 추가 준비':'작품 확인',()=>{if(hasEditorChanges()||hasCatalogChanges())return msg('현재 변경사항을 먼저 저장하고 공개 반영하세요.');if(!selectWorkForEditing(w.id))return;document.dispatchEvent(new CustomEvent('studio-panel',{detail:'works'}));if(fill){$('externalEpisodeNumber').value=String(c.episode);$('externalEpisodeLink').value='https://www.youtube.com/watch?v='+c.videoId;$('externalEpisodePosition').value=String(w.episodes.filter(e=>displayedEpisodeNumber(e)<c.episode).length+1);$('externalEpisodeLink').closest('details').open=true;$('externalEpisodeLink').scrollIntoView({block:'center'});}else if(next){$('appendEpisodePanel').open=true;$('quickEpisodeLinks').value='https://www.youtube.com/watch?v='+c.videoId;$('quickEpisodeStatus').textContent='후보 영상입니다. 원본 및 회차 순서를 확인한 뒤 회차 추가를 누르세요.';$('quickEpisodePanel').scrollIntoView({block:'start'})}else $('editor').scrollIntoView({block:'start'})});actions.append(link,b);info.append(actions);row.append(img,info);section.append(row)}root.append(section)}
+ const batch=[];
+ let expected=displayedEpisodeNumber(w.episodes.at(-1))+1;
+ for(const c of sorted){
+  if(c.episode<expected)continue;
+  if(c.episode!==expected||batch.length===20||sorted.filter(x=>x.episode===expected).length!==1||
+     followupMatch(w,sourceEpisode(c.title),catalog)!=='exact'||c.externalOnly)break;
+  batch.push(c);expected++;
+ }
+ if(online&&batch.length>1){
+  const prepare=button(batch[0].episode+'~'+batch.at(-1).episode+'화 일괄 추가 준비',()=>prepareUpdates(w,batch));
+  prepare.className='batch-prepare';
+  section.append(prepare,el('p','아래 원본을 검토하세요. 회차 추가 화면에서 다시 조회한 후 직접 공개합니다.'));
+ }
+ for(const c of sorted){const row=el('div');row.className='episode-update-row';const img=el('img');img.src='https://i.ytimg.com/vi/'+c.videoId+'/hqdefault.jpg';img.alt='';img.loading='lazy';const info=el('div');const review=followupMatch(w,sourceEpisode(c.title),catalog)==='review',unique=sorted.filter(x=>x.episode===c.episode).length===1,next=c.episode===displayedEpisodeNumber(w.episodes.at(-1))+1&&unique,fill=episodeGapNumbers(w.episodes).includes(c.episode)&&unique;info.append(el('strong',c.episode+'화 · '+c.title),el('p',[review?'제목·회차 확인 필요':'',c.publishedAt,c.externalOnly?'YouTube 전용':'사이트 재생 가능',fill?'빈 회차 재등록 후보':next?'다음 회차':unique?'앞 회차 확인 필요':'같은 회차 후보 복수'].filter(Boolean).join(' · ')));const actions=el('div');actions.className='episode-update-actions';const link=el('a','원본 보기');link.href='https://www.youtube.com/watch?v='+c.videoId;link.target='_blank';link.rel='noopener noreferrer';const b=button(fill?'빈 회차 채우기':next?'회차 추가 준비':'작품 확인',()=>{if(next)return prepareUpdates(w,[c]);if(hasEditorChanges()||hasCatalogChanges())return msg('현재 변경사항을 먼저 저장하고 공개 반영하세요.');if(!selectWorkForEditing(w.id))return;document.dispatchEvent(new CustomEvent('studio-panel',{detail:'works'}));if(fill){$('externalEpisodeNumber').value=String(c.episode);$('externalEpisodeLink').value='https://www.youtube.com/watch?v='+c.videoId;$('externalEpisodePosition').value=String(w.episodes.filter(e=>displayedEpisodeNumber(e)<c.episode).length+1);$('externalEpisodeLink').closest('details').open=true;$('externalEpisodeLink').scrollIntoView({block:'center'});}else $('editor').scrollIntoView({block:'start'})});actions.append(link,b);info.append(actions);row.append(img,info);section.append(row)}root.append(section)}
  if(!rows.length)root.append(el('p','현재 표시할 후속 회차 후보가 없습니다. 미완결 작품은 순차 확인하며, 첫 검사가 아직 실행되지 않았을 수 있습니다.'));
 }
 export function setOnlineCandidates(items){if(!Array.isArray(items))return;candidates=items;candidatePage=0;refresh()}
