@@ -11,8 +11,7 @@ export function editWorkPlan(items,id,baseline,changes,settings={}){
  w.displayTitle=trim(changes.displayTitle,120);w.genre=genreValue(changes.genre);w.description=trim(changes.description,2000);
  w.status=changes.status;w.type=changes.type;if(typeof changes.automationLocked==='boolean')w.automationLocked=changes.automationLocked;
  w.hidden=changes.hidden===true;w.featured=changes.featured===true||changes.featuredFixed===true;w.featuredFixed=changes.featuredFixed===true;
- const enabled=w.status==='연재 중'&&changes.trackingEnabled===true;
- w.tracking={enabled,autoPublish:enabled&&changes.trackingAuto===true,matchTitle:trim(changes.matchTitle,200)||old.tracking?.matchTitle||old.title};
+ w.tracking={enabled:false,autoPublish:false,matchTitle:old.tracking?.matchTitle||old.title};
  if(!Array.isArray(changes.episodes)||!changes.episodes.length)throw Error('최소 한 회차를 남겨주세요. 전체 삭제는 작품 삭제를 이용하세요.');
  const seen=new Set();
  w.episodes=changes.episodes.map((patch,i)=>{
