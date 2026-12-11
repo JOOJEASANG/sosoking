@@ -1,5 +1,5 @@
 import {initializeApp,getApps} from 'firebase/app';
-import {getAuth} from 'firebase/auth';
+import {getAuth,setPersistence,browserLocalPersistence,signOut} from 'firebase/auth';
 import {doc,getDocFromServer} from 'firebase/firestore';
 export function memberApp(base){return getApps().find(a=>a.name==='sosoking-member')||initializeApp(base.options,'sosoking-member')}
 export async function hasAdminAccess(db,user,token){
@@ -10,9 +10,18 @@ export async function hasAdminAccess(db,user,token){
  const markers=await Promise.all(refs.map(ref=>getDocFromServer(ref)));
  return markers.some(s=>s.exists()&&s.data().enabled!==false);
 }
-export async function existingMemberAdmin(base,dbFor){
- const app=memberApp(base),auth=getAuth(app);
- await auth.authStateReady();
- const user=auth.currentUser;if(!user||user.isAnonymous)return null;
- try{const token=await user.getIdTokenResult();if(token.signInProvider!=='google.com'||!await hasAdminAccess(dbFor(app),user,token)||auth.currentUser?.uid!==user.uid)return null;return {app,auth}}catch{return null}
+// Use one persisted interactive account on viewer and both administrator pages.
+export async function sharedSiteSession(base,{member=memberApp,authFor=getAuth,persist=setPersistence}={}){
+ const app=member(base),auth=authFor(app),legacy=authFor(base);
+ await Promise.all([auth.authStateReady(),legacy.authStateReady()]);
+ // Retain the previous administrator session in this tab until logout.
+ // New sign-ins always use the named account; anonymous service auth is never selected.
+ if((!auth.currentUser||auth.currentUser.isAnonymous)&&legacy.currentUser&&!legacy.currentUser.isAnonymous)return {app:base,auth:legacy};
+ await persist(auth,browserLocalPersistence);
+ return {app,auth};
+}
+export async function signOutSiteSessions(base,{member=memberApp,authFor=getAuth,logout=signOut}={}){
+ const accounts=[authFor(member(base)),authFor(base)];
+ await Promise.all(accounts.map(a=>a.authStateReady()));
+ await Promise.all(accounts.filter(a=>a.currentUser&&!a.currentUser.isAnonymous).map(a=>logout(a)));
 }
