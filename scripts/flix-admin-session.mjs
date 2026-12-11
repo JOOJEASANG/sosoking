@@ -11,17 +11,17 @@ export async function hasAdminAccess(db,user,token){
  return markers.some(s=>s.exists()&&s.data().enabled!==false);
 }
 // Use one persisted interactive account on viewer and both administrator pages.
-export async function sharedSiteSession(base){
- const app=memberApp(base),auth=getAuth(app),legacy=getAuth(base);
+export async function sharedSiteSession(base,{member=memberApp,authFor=getAuth,persist=setPersistence}={}){
+ const app=member(base),auth=authFor(app),legacy=authFor(base);
  await Promise.all([auth.authStateReady(),legacy.authStateReady()]);
  // Retain the previous administrator session in this tab until logout.
  // New sign-ins always use the named account; anonymous service auth is never selected.
- if(!auth.currentUser&&legacy.currentUser&&!legacy.currentUser.isAnonymous)return {app:base,auth:legacy};
- await setPersistence(auth,browserLocalPersistence);
+ if((!auth.currentUser||auth.currentUser.isAnonymous)&&legacy.currentUser&&!legacy.currentUser.isAnonymous)return {app:base,auth:legacy};
+ await persist(auth,browserLocalPersistence);
  return {app,auth};
 }
-export async function signOutSiteSessions(base){
- const accounts=[getAuth(memberApp(base)),getAuth(base)];
+export async function signOutSiteSessions(base,{member=memberApp,authFor=getAuth,logout=signOut}={}){
+ const accounts=[authFor(member(base)),authFor(base)];
  await Promise.all(accounts.map(a=>a.authStateReady()));
- await Promise.all(accounts.filter(a=>a.currentUser&&!a.currentUser.isAnonymous).map(a=>signOut(a)));
+ await Promise.all(accounts.filter(a=>a.currentUser&&!a.currentUser.isAnonymous).map(a=>logout(a)));
 }
