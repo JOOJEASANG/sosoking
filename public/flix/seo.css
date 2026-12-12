@@ -123,3 +123,8 @@
 @media(min-width:900px) and (max-width:1000px) and (orientation:landscape){
  .seo-detail-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
 }
+.seo-detail-copy a[data-primary-play]{display:inline-flex;align-items:center;min-height:46px;background:#ff8e94;color:#1f1020;padding:10px 18px;border-radius:10px;font-weight:800}
+.seo-detail-copy a[data-primary-play][aria-disabled=true]{background:#363c4b;color:#d5e1f4}
+[data-live-story] strong{color:#94e6d3}
+[data-live-story] summary{cursor:pointer;font-weight:700;padding:12px 0}
+[data-live-story] p{white-space:pre-line;overflow-wrap:anywhere}

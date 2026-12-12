@@ -21,6 +21,13 @@ export function mountQuickConsent(root,{config,channelId='',request=fetch,google
  async function api(input){if(!accessToken)throw Error('YouTube 채널 인증이 필요합니다.');const response=await request(config.endpoint,{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify(input),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(25000)});const data=await response.json();if(!response.ok)throw Error(typeof data.error==='string'?data.error:'인증 연결을 확인하세요.');return data}
  async function reset(){if(busy)return;generation++;await endSession();showLogin()}
  function showLogin(){
+  if(!config){
+   content.replaceChildren(el('h2','공식 채널 답글 또는 이메일로 회신해 주세요'),el('p','안내받은 작품명과 채널 주소를 적고 소개 동의, 거절, 철회 중 원하시는 내용을 알려주세요.'));
+   if(scope)content.append(el('p','안내받은 채널 · '+scope));
+   content.append(link('공개 해제 및 권리 신고',rights),link('기존 인증 제작자 로그인','/creator-studio/approval/?tab=consent&manual=1'+suffix));
+   say('운영자 이메일  sosoday1976@gmail.com');
+   return;
+  }
   content.replaceChildren(el('h2','제작자 본인 인증 · 동의 및 철회'),el('p','YouTube 계정을 선택하고 본인 채널을 확인한 후 작품 소개에 동의하거나 거부·철회할 수 있습니다.'));
   if(scope)content.append(el('p','안내받은 대상 채널: '+scope));
   content.append(el('p','별도 회원가입이나 제작자 등급 신청은 필요하지 않습니다. YouTube 읽기 전용 권한만 요청하며 영상이나 댓글을 수정하지 않습니다.'),link('개인정보처리 안내','/privacy/'));
@@ -39,7 +46,7 @@ export function mountQuickConsent(root,{config,channelId='',request=fetch,google
    }catch(e){fail(e.message||'YouTube 계정 연결 실패')}
   });auth.className='consent-agree';auth.disabled=!oauth||!config;
   content.append(auth,link('기존 인증 제작자 공간 (선택)','/creator-studio/approval/?tab=consent&manual=1'+suffix),link('로그인 없이 권리 신고 (본인 미인증 · 관리자 확인)',rights),link('운영자 문의','mailto:sosoday1976@gmail.com'));
-  if(!config){say('소소킹 운영자 이메일은 sosoday1976@gmail.com입니다. 공개 해제 요청은 아래 권리 신고에서도 접수할 수 있습니다.');return}
+
   say(oauth?'':'YouTube 인증 연결 준비 중');
   if(!oauth){Promise.resolve().then(()=>googleReady()).then(()=>{oauth=googleApi();if(!oauth)throw Error('Google 인증 연결 실패');if(content.contains(auth)){auth.disabled=false;say('')}}).catch(()=>say('YouTube 인증 연결을 준비하지 못했습니다. 새로고침하거나 공식 회신을 이용하세요.'))}
 

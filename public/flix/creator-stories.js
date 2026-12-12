@@ -1,0 +1,36 @@
+// Only fields explicitly reviewed for publication belong to a catalog story.
+export const picks={recommend:'소소킹 추천작',month:'이달의 제작자',hidden:'숨은 명작',new:'주목할 만한 신작',award:'소소킹 선정 우수작'};
+export const questions=['처음 떠올린 장면은 무엇인가요?','첫 회에서 놓치기 아쉬운 장면은요?'];
+export const reactions={story:'이야기와 반전',character:'인물의 매력',mood:'분위기와 음악',next:'다음 회차 기대'};
+export const requestKinds={story:'작품 소개·홍보',update:'휴재·완결·공개 일정',episode:'회차 누락·순서',fix:'작품 정보 정정',pick:'추천작 심사',interview:'제작자 인터뷰',remove:'소개 내리기',other:'기타 문의',partner:'협업·제휴 제안'};
+export const requestStates={pending:'접수',reviewing:'검토 중',completed:'처리 완료',published:'소개 공개',declined:'반려',forwarded:'제작자 검토 중',accepted:'제안 수락',passed:'제안 거절'};
+export const clean=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
+export const storyFields={hook:60,point:150,entry:60,news:120,answer1:300,answer2:300};
+export const storyText=d=>Object.fromEntries(Object.entries(storyFields).map(([k,n])=>[k,clean(d?.[k],n)]));
+export const monthOf=(time=Date.now())=>new Date(time+32400000).toISOString().slice(0,7);
+export function getStory(work,now=Date.now()){
+ const s=work?.creatorStory;
+ if(!s||work.hidden||!work.sourceChannelId||work.sourceChannelId!==s.channelId)return null;
+ const pick=Object.hasOwn(picks,s.pick)&&(s.pick!=='month'||s.month===monthOf(now))?s.pick:'';
+ return {...storyText(s),pick,reason:pick?clean(s.reason,180):'',profile:/^[a-f0-9-]{36}$/.test(s.profile||'')?s.profile:''};
+}
+export function reviewedStory(work,request,selection,profile='',now=Date.now()){
+ if(!work||work.hidden||!request.channelId||work.sourceChannelId!==request.channelId||work.id!==request.workId)throw Error('공개 작품과 인증 채널을 다시 확인하세요.');
+ if(!['story','pick','interview'].includes(request.kind))throw Error('공개할 수 없는 요청입니다.');
+ const s=storyText(request);
+ if(!s.hook)throw Error('한 줄 소개가 필요합니다.');
+ if(selection.pick&&!Object.hasOwn(picks,selection.pick))throw Error('선정 항목을 확인하세요.');
+ if(selection.pick&&!clean(selection.reason,180))throw Error('선정 이유를 입력하세요.');
+ return {...s,channelId:work.sourceChannelId,profile,
+  pick:selection.pick||'',reason:selection.pick?clean(selection.reason,180):'',
+  month:selection.pick==='month'?monthOf(now):''};
+}
+export function socialUrl(value){
+ if(!value)return '';
+ try{const u=new URL(value);
+ if(u.protocol!=='https:'||u.port||u.username||u.password||!['instagram.com','x.com','threads.net','threads.com','facebook.com','tiktok.com','blog.naver.com','youtube.com'].includes(u.hostname.replace(/^www\./,'')))return '';
+ if(!/^\/@?[\w.\-]+\/?$/.test(u.pathname))return '';
+ if(u.hostname.endsWith('youtube.com')&&!u.pathname.startsWith('/@'))return '';
+ return u.origin+u.pathname;
+ }catch{return ''}
+}

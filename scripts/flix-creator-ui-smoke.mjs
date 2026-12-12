@@ -54,9 +54,19 @@ try{
   assert.ok(await page.locator('#body form button:not([disabled])').count()===0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'guest tab overflow '+tab);
  }
+ await page.locator('.studio-promo summary').first().click();
+ const canvas=page.locator('.studio-promo canvas');await canvas.waitFor();
+ const original=await canvas.evaluate(el=>el.toDataURL());
+ await page.getByLabel('한 줄 소개',{exact:true}).fill('별이 사라진 날');
+ assert.notEqual(await canvas.evaluate(el=>el.toDataURL()),original);
+ assert.ok(await page.getByRole('button',{name:'소개 검토 요청'}).isDisabled());
+ const [cardFile]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'PNG 저장'}).click()]);
+ assert.match(cardFile.suggestedFilename(),/sosoking[.]png$/);
+ for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:820});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'promotion overflow '+width)}
  await page.goto(base+'/creator-studio/approval/?preview=creator&tab=submit&channel='+scoped);await page.locator('.creator-owned-works').waitFor();assert.equal(await page.locator('#creatorWorkspaceNav a').count(),4);assert.equal(await page.getByText('작품 등록 신청',{exact:true}).count(),0);assert.equal(await page.locator('#body form').count(),0);
  for(const tab of ['dashboard','news','schedule']){await page.goto(base+'/creator-studio/approval/?preview=creator&tab='+tab+'&channel='+scoped);await page.locator('.creator-owned-works').waitFor();assert.equal(await page.locator('#creatorWorkspaceNav a').count(),4);assert.equal(await page.locator('.production-planner').count(),0)}
- await page.goto(base+'/creator-studio/approval/?preview=creator&tab=profile&channel='+scoped);await page.getByLabel('소개',{exact:true}).waitFor();assert.ok(await page.getByRole('button',{name:'YouTube 채널 소개 가져오기',exact:true}).isDisabled());assert.equal(await page.locator('#body form textarea').count(),1);assert.equal(await page.getByLabel('제작자명',{exact:true}).inputValue(),'예시 AI 스튜디오');assert.equal(await page.locator('#body a[href*="/about"]').count(),1);
+ await page.goto(base+'/creator-studio/approval/?preview=creator&tab=profile&channel='+scoped);await page.getByLabel('소개',{exact:true}).waitFor();assert.ok(await page.getByRole('button',{name:'YouTube 채널 소개 가져오기',exact:true}).isDisabled());assert.equal(await page.locator('#body form textarea').count(),4);
+ for(const title of ['신작 예고와 공개 일정','대표작','공식 SNS 주소','받고 싶은 협업 제안','작품 활동과 수상 이력'])assert.ok(await page.getByLabel(title,{exact:true}).isVisible(),title);assert.equal(await page.getByLabel('제작자명',{exact:true}).inputValue(),'예시 AI 스튜디오');assert.equal(await page.locator('#body a[href*="/about"]').count(),1);
  assert.deepEqual(guestRequests,[],'explicit guest preview must not fetch Firebase configuration or private data');
  page.off('request',monitor);
  // Previously sent withdrawal links still lead to a clearly separated consent entry.
@@ -79,7 +89,8 @@ try{
  await page.locator('#quickConsent').waitFor({state:'visible'});
  assert.match(await page.locator('#intro').textContent(),/공식 채널 답글이나 이메일 회신/);
  assert.match(await page.locator('#quickConsent [role=status]').textContent(),/sosoday1976@gmail\.com/);
- assert.ok(await page.getByRole('button',{name:'YouTube 계정 연결 · 채널 인증',exact:true}).isDisabled());
+ assert.equal(await page.getByRole('button',{name:'YouTube 계정 연결 · 채널 인증',exact:true}).count(),0);
+ assert.ok(await page.getByText('공식 채널 답글 또는 이메일로 회신해 주세요').isVisible());
  assert.ok(await page.locator('#auth').isHidden());
  assert.equal(await page.locator('#channelConsent input').count(),0);
  assert.ok(await page.locator('#quickConsent a[href="/rights/?channel='+scoped+'"]').isVisible());

@@ -1,3 +1,4 @@
+import {getStory} from './creator-stories.js';
 import {genreTags,displayedEpisodeNumber} from './curation-core.js';
 const plain=s=>String(s||'').replace(/\s+/g,' ').trim();
 const title=w=>plain(w?.displayTitle)||plain(w?.title);
@@ -12,10 +13,14 @@ export function workFacts(w){
 }
 export function workTags(w){return [...new Set([w.type?'AI '+w.type:'',...genreTags(w.genre||''),w.language,w.season?'시즌 '+w.season:'',w.status].map(plain).filter(Boolean))].slice(0,14)}
 export function workOverview(w){
- const f=workFacts(w),base=title(w)+'은(는) '+plain(w.creator)+'의 '+plain(w.genre)+' AI '+plain(w.type)+' 작품입니다.';
- return [base, f.count?'현재 등록된 영상 '+f.count+'개'+(w.status?' · '+w.status:'')+'.':'',f.total?'등록 회차 전체 재생시간 '+runtimeLabel(f.total)+'.':'',w.language?'언어: '+plain(w.language)+'.':''].filter(Boolean).join(' ');
+ const f=workFacts(w),base='《'+title(w)+'》 · '+plain(w.creator)+'의 '+plain(w.genre)+' AI '+plain(w.type);
+ return [base, f.count?'등록 영상 '+f.count+'개':'',w.status,f.total?'전체 '+runtimeLabel(f.total):'',plain(w.language)].filter(Boolean).join(' · ');
 }
-export function workDescription(w){return confirmedSynopsis(w)?.text||workOverview(w)}
+export function workDescription(w){return getStory(w)?.hook||confirmedSynopsis(w)?.text||workOverview(w)}
 export function episodeOverview(w,e){
  return [title(w)+' '+displayedEpisodeNumber(e)+'화 · '+plain(w.creator)+'의 AI '+plain(w.type)+'.', '등록 원본: '+plain(e.title)+'.',runtimeLabel(seconds(e))?'재생시간 '+runtimeLabel(seconds(e))+'.':'',e.publishedAt?'원본 공개일 '+e.publishedAt+'.':'',w.language?'언어: '+plain(w.language)+'.':''].filter(Boolean).join(' ');
+}
+
+export function detailIntroduction(w){
+ return getStory(w)?.hook||confirmedSynopsis(w)?.text||'아래 회차 목록에서 보고 싶은 영상을 선택하세요.';
 }

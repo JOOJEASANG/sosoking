@@ -1,0 +1,74 @@
+  // A ticket retains its original text. Only the verified channel can act on a forwarded inquiry.
+  function validStudioExtras(data) {
+   let e = data.get('extra', {});
+   return e is map && e.keys().hasOnly(['social','milestones','openFor','lead','premiere'])
+    && studioText(e.get('social',''),200) && studioText(e.get('milestones',''),500)
+    && studioText(e.get('openFor',''),120) && studioText(e.get('lead',''),80)
+    && studioText(e.get('premiere',''),180);
+  }
+  match /flixStudioReceipts/{uid} {
+   allow create,update: if verifiedGoogle() && uid == request.auth.uid
+    && request.resource.data.keys().hasOnly(['id','at'])
+    && request.resource.data.id.matches('^[0-9]{13}-[a-zA-Z0-9]{20}$')
+    && request.resource.data.at == request.time
+    && (resource == null || request.time >= resource.data.at + duration.value(15,'s'));
+  }
+  match /flixStudioRequests/{id} {
+   function myInbox() { return activeCreator() && resource.data.inbox == creatorRole(request.auth.uid).channelId; }
+   function owns() { return verifiedGoogle() && request.auth.uid == resource.data.uid; }
+   function receipt() {
+    let r = getAfter(/databases/$(database)/documents/flixStudioReceipts/$(request.auth.uid)).data;
+    return r.id == id && r.at == request.time;
+   }
+   function partner(d) {
+    let public = get(/databases/$(database)/documents/flixCreatorPublic/$(d.profile)).data;
+    return d.profile.matches('^[a-f0-9-]{36}$') && public.sourceChannelId == d.channelId
+     && public.extra.openFor.size() > 0 && d.workId == '' && d.body.size()>0;
+   }
+   function creatorRequest(d) {
+    return activeCreator() && d.channelId == creatorRole(request.auth.uid).channelId
+     && d.profile == '' && d.kind in ['story','update','episode','fix','pick','interview','remove','other']
+     && (d.workId.matches('^[a-z0-9][a-z0-9-]{0,79}$') || (d.kind=='other' && d.workId==''))
+     && (d.kind in ['story','pick','interview'] ? d.hook.size()>0 : d.body.size()>0);
+   }
+   function validRequest(d) {
+    return d.keys().hasOnly(['uid','channelId','workId','kind','body','hook','point','entry','news','answer1','answer2','state','reply','createdAt','updatedAt','inbox','profile'])
+     && d.uid == request.auth.uid && studioChannel(d.channelId) && d.state == 'pending'
+     && d.inbox == '' && d.reply == '' && d.createdAt == request.time && d.updatedAt == request.time
+     && studioText(d.hook,60) && studioText(d.point,150) && studioText(d.entry,60) && studioText(d.news,120)
+     && studioText(d.answer1,300) && studioText(d.answer2,300) && studioText(d.body,1000)
+     && (d.kind == 'partner' ? partner(d) : creatorRequest(d));
+   }
+   allow get: if flixAdmin() || owns() || myInbox();
+   allow list: if request.query.limit<=30 && (flixAdmin() || owns() || myInbox());
+   allow create: if verifiedGoogle() && receipt() && validRequest(request.resource.data);
+   function operatorDecision(d) {
+    return flixAdmin() && resource.data.state in ['pending','reviewing']
+     && d.diff(resource.data).affectedKeys().hasOnly(['state','reply','inbox','updatedAt'])
+     && (d.state=='reviewing' || d.reply.size()>0)
+     && ((d.inbox == '' && (d.state in ['reviewing','declined','completed']
+       || (d.state=='published' && d.kind in ['story','pick','interview'])))
+       || (d.kind=='partner' && d.state=='forwarded' && d.inbox==d.channelId && partner(d)));
+   }
+   function respond(d) {
+    return myInbox() && resource.data.kind=='partner' && resource.data.state=='forwarded'
+     && d.diff(resource.data).affectedKeys().hasOnly(['state','reply','updatedAt'])
+     && d.state in ['accepted','passed'] && d.reply.size()>0;
+   }
+   allow update: if request.resource.data.updatedAt == request.time && studioText(request.resource.data.reply,1000)
+    && (operatorDecision(request.resource.data) || respond(request.resource.data));
+  }
+  // Aggregates contain no identifiers for individual viewers. Only the scheduled worker writes.
+  match /flixStudioReports/{channel} {
+   allow get: if activeCreator() && creatorRole(request.auth.uid).channelId == channel;
+  }
+  match /flixViewerReactions/{id} {
+   function valid(d) {
+    return d.keys().hasOnly(['uid','workId','day','answer','updatedAt']) && d.uid == request.auth.uid
+     && d.workId.matches('^[a-z0-9][a-z0-9-]{0,79}$') && id == d.uid+'_'+d.workId
+     && d.day == flixDay() && d.updatedAt == request.time && d.answer in ['story','character','mood','next'];
+   }
+   allow create: if flixViewer() && valid(request.resource.data);
+   allow update: if flixViewer() && valid(request.resource.data) && resource.data.uid == request.auth.uid
+    && request.time >= resource.data.updatedAt + duration.value(60,'s');
+  }

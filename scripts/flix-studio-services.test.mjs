@@ -1,0 +1,92 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {getStory,reviewedStory,socialUrl} from '../public/flix/creator-stories.js';
+import {weeklyReports,weekStart,publishReports} from './flix-studio-reports.mjs';
+import {dayOf,dayLabel} from './flix-stats-core.mjs';
+import {checkRules} from './flix-rules-guard.mjs';
+import {generateSeo} from './flix-seo.mjs';
+const channel='UC'+'a'.repeat(22);
+const work={id:'work-one',sourceChannelId:channel,title:'작품'};
+const ticket={workId:work.id,kind:'story',channelId:channel,hook:'연말 한 편',point:'관전 포인트',body:'비공개 메모',reply:'답변',uid:'creator'};
+const now=Date.parse('2026-12-12T01:00:00Z');
+test('reviewed story is bound to a public work and only contains publishable fields',()=>{
+ const story=reviewedStory(work,ticket,{pick:'month',reason:'선정 이유'},'',now);
+ assert.equal(story.hook,ticket.hook);
+ assert.ok(!('body' in story||'uid' in story||'reply' in story));
+ for(const change of [{sourceChannelId:'different'},{hidden:true},{id:'another-work'}]){
+  assert.throws(()=>reviewedStory({...work,...change},ticket,{}));
+ }
+ assert.throws(()=>reviewedStory(work,ticket,{pick:'award'}));
+ assert.throws(()=>reviewedStory(work,{...ticket,kind:'other'},{}));
+ assert.equal(getStory({...work,creatorStory:story},now).pick,'month');
+ assert.equal(getStory({...work,creatorStory:story},Date.parse('2026-12-31T15:00:00Z')).pick,'');
+ assert.equal(getStory({...work,sourceChannelId:'another',creatorStory:story}),null);
+});
+test('profile links retain only approved profile paths and drop query parameters',()=>{
+ assert.equal(socialUrl('https://www.instagram.com/mychannel/?ref=tracking'),'https://www.instagram.com/mychannel/');
+ for(const bad of ['http://x.com/profile','https://x.com.invalid/t','javascript:location.reload()','https://user@www.facebook.com/link','https://www.youtube.com/redirect?url=x'])assert.equal(socialUrl(bad),'');
+});
+const start=weekStart(dayOf(now));
+const records=Array.from({length:5},(_,i)=>({uid:'user-'+i,workId:work.id,day:start,watchSeconds:60}));
+test('Korean last complete week, view and answer thresholds, deduplication, no estimates from truncated input',()=>{
+ assert.equal(dayLabel(start),'2026-11-30');
+ assert.equal(weekStart(dayOf(Date.parse('2026-12-13T15:00:00Z'))),start+7);
+ const week=Array.from({length:7},(_,i)=>records.map(x=>({...x,day:start+i}))).flat();
+ const answers=records.map(x=>({...x,answer:'mood'}));
+ const aggregate=(views,polls,partial=false)=>weeklyReports([work],views,polls,start,partial).get(channel);
+ const report=aggregate([...week,...records.map(x=>({...x,day:start-7}))],[...answers,answers[0],{...answers[1],uid:'unknown'}]);
+ const row=report.rows[0];
+ assert.deepEqual(row.current,{count:5,seconds:2100,days:Array(7).fill(300)});
+ assert.equal(row.previous.count,5);assert.equal(row.poll.mood,5);
+ assert.ok(!JSON.stringify(report).includes('user-'));
+ assert.deepEqual(aggregate(records.slice(1),answers).rows,[]);
+ assert.equal(aggregate(records,answers.slice(1)).rows[0].poll,null);
+ assert.deepEqual(aggregate(week,answers,true).rows,[]);
+ assert.deepEqual(aggregate(records,answers).rows[0].current.days,[]);
+ assert.equal(weeklyReports([{...work,hidden:true}],week,answers,start).size,0);
+});
+test('weekly worker writes only verified channels, skips repeats and aborts if catalog changes',async()=>{
+ const state=new Map([['flixPublic/catalog',{revision:10,json:JSON.stringify([work,{...work,id:'second',sourceChannelId:'UC'+'c'.repeat(22)}])}]]);
+ let reads=0;
+ const db={doc:key=>({key,get:async()=>({ref:{key},data:()=>state.get(key)})}),
+  collection:name=>({where(){return this},limit(){return this},async get(){reads++;const list=name==='flixCreatorRoles'?[{channelId:channel}]:name==='flixViewerWorkDays'?records:[];return {size:list.length,docs:list.map(item=>({data:()=>item}))}}}),
+  runTransaction:async run=>run({get:async ref=>({data:()=>state.get(ref.key)}),set:(ref,data)=>state.set(ref.key,data)})};
+ await publishReports(db,now);await publishReports(db,now);
+ assert.equal(reads,3);assert.equal(state.get('flixStudioReports/'+channel).rows.length,1);
+ assert.equal([...state.keys()].filter(k=>k.startsWith('flixStudioReports/')).length,1);
+ state.delete('flixAutomation/studioWeek');
+ db.runTransaction=async run=>run({get:async()=>({data:()=>({revision:11})}),set:()=>assert.fail('must not publish stale report')});
+ await publishReports(db,now);
+});
+test('SEO uses confirmed compilations, unique synopsis and an external first action',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'studio-seo-'));
+ try{
+  fs.writeFileSync(path.join(dir,'index.html'),'<head></head><body><footer></footer></body>');
+  const seed=JSON.parse(fs.readFileSync('public/flix/catalog.json'))[0];
+  const w={...seed,...work,description:'내일의 기억이 담긴 편지',episodes:[
+   {number:1,title:'1화 (전편)',videoId:'aaaaaaaaaaa',duration:120,externalOnly:true},
+   {number:2,title:'1화 (후편)',videoId:'bbbbbbbbbbb',duration:180}]};
+  for(const key of ['seriesTitle','season','finalEpisode','compilations','sourceSynopsis'])delete w[key];
+  const urls=generateSeo(dir,[w]);
+  assert.ok(!urls.includes('/binge/'));
+  const read=suffix=>fs.readFileSync(path.join(dir,'works',w.id,suffix,'index.html'),'utf8');
+  const content=read('').split('<body')[1].split('</body>')[0];
+  assert.equal(content.split(w.description).length,2);
+  const ep=read('episode/1');
+  assert.match(ep,/YouTube에서 보기 · 1화/);assert.doesNotMatch(ep,/소소킹에서 1화 시청하기/);
+  assert.match(read('episode/2'),/소소킹에서 2화 시청하기/);
+  w.creatorStory=reviewedStory(w,{...ticket,hook:'<태그>',answer1:'<script>bad</script>'},{pick:'award',reason:'기억에 남는 서사'});
+  generateSeo(dir,[w]);assert.match(read(''),/소소킹 선정 우수작/);assert.doesNotMatch(read(''),/<script>bad|비공개 메모/);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+test('migration requires exact studio changes and unchanged legacy rules',()=>{
+ const rules=fs.readFileSync('firestore.rules','utf8'),service=fs.readFileSync('scripts/flix-studio-services.rules','utf8');
+ const old=rules.replace(service,'').replace('&& validStudioExtras(d) && studioText(d.bio,1500)','&& studioText(d.bio,1500)')
+ .replace("'channel','video','extra','updatedAt'","'channel','video','updatedAt'").replace("'channel','video','extra','catalogName'","'channel','video','catalogName'");
+ assert.equal(checkRules(rules,old),'apply');
+ assert.throws(()=>checkRules(rules,old+'\n// foreign change'));
+ assert.throws(()=>checkRules(rules.replace('myInbox()','changedInbox()'),old));
+});

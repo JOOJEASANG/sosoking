@@ -1,3 +1,4 @@
+import {publishReports} from './flix-studio-reports.mjs';
 import {runDaily,dailyPlan} from './flix-operator-daily.mjs';
 import {channelRenamePlan,channelNamePatches} from './flix-channel-name-sync.mjs';
 import {processConsentWithdrawals} from './flix-consent-withdrawal-worker.mjs';
@@ -132,6 +133,7 @@ if(process.env.FLIX_PUSH_ENABLED==='true'){try{const snap=await catalogRef.get()
 try{
  if(process.env.GITHUB_EVENT_NAME==='schedule'&&latestScan&&dailyPlan(Date.now(),{day:latestScan.operationsDay}).due){
   const now=Date.now();
+  try{await publishReports(db,now)}catch(e){console.error('Creator weekly report failed',e.code||'unknown');operationFailed=true}
   if(await runDaily(db,authorizedOwner,now))await scanStateRef.set({operationsDay:dailyPlan(now).day},{merge:true});
  }
 }catch(e){operationFailed=true;console.error('Daily operations failed',e.code||'unknown')}
