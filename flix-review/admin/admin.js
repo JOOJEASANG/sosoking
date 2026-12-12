@@ -1,5 +1,5 @@
 import {quickReviewPlan} from './quick-review.js';
-import {cleanCuration,groupCandidates,batchEligible,candidateEpisodes,sourceEpisode,followupMatch,episodeScanCoverage,mergeEpisodeScan,isNumberedEpisodeCandidate,aliasTitles,playlistId,reorganizeWorks,sameCreator,workSeriesKeys,originalIds,compilationItems,addCompilation,compilationIdentity,quickEpisodePlan,quickCompilationPlan,quickEpisodeIds,manualVideoBlock,manualVideoWarnings,manualSeriesWarning,episodeReplacementId,episodeReplacement,genreTags,genreValue,genreOptions,hasGenre,renameGenre,insertMiddleVideo,verifiedPlaybackMode,displayedEpisodeNumber,episodeGapNumbers,creatorEpisodeNumbers,creatorNumberedEpisodes,suggestedWorkType,UNCLASSIFIED,classificationGenreOptions,selectedGenreValue,resetWorkClassification,rememberedClassificationOptions,clearRememberedClassificationOptions,classificationAdder,installWorkTypePicker,workTypeValue,workTypeOptions} from './curation-core.js';
+import {episodeUpdateEligible,cleanCuration,groupCandidates,batchEligible,candidateEpisodes,sourceEpisode,followupMatch,episodeScanCoverage,mergeEpisodeScan,isNumberedEpisodeCandidate,aliasTitles,playlistId,reorganizeWorks,sameCreator,workSeriesKeys,originalIds,compilationItems,addCompilation,compilationIdentity,quickEpisodePlan,quickCompilationPlan,quickEpisodeIds,manualVideoBlock,manualVideoWarnings,manualSeriesWarning,episodeReplacementId,episodeReplacement,genreTags,genreValue,genreOptions,hasGenre,renameGenre,insertMiddleVideo,verifiedPlaybackMode,displayedEpisodeNumber,episodeGapNumbers,creatorEpisodeNumbers,creatorNumberedEpisodes,suggestedWorkType,UNCLASSIFIED,classificationGenreOptions,selectedGenreValue,resetWorkClassification,rememberedClassificationOptions,clearRememberedClassificationOptions,classificationAdder,installWorkTypePicker,workTypeValue,workTypeOptions} from './curation-core.js';
 import {validateCatalog,appendApproved,durationSeconds} from './validation.js';
 const $=id=>document.getElementById(id),form=$('editor');const online=document.documentElement.dataset.adminMode==='online';let onlineLookup=null,directPublish=null,quickPublish=null,quickBusy=false,workDelete=null,moderationBusy=false;const chosenGroups=new Set(),excludedGroups=new Set();let catalog=[],candidates=[],health=[],episodeUpdates=[],episodeUpdateInfo={},manualScans=new Map(),scanBusy=false,selected=null,candidatePage=0;let curation=cleanCuration({}),curationWrite=null;let editorBaseline='',publishedBaseline='[]',editorExtras=null,quickEpisodeBusy=false;const replacementEvidence=new Map();
 for(const input of form.querySelectorAll('[required]')){const mark=document.createElement('span');mark.textContent=' *';mark.className='required-mark';mark.setAttribute('aria-hidden','true');input.before(mark)}
@@ -108,7 +108,7 @@ if(online){
  document.addEventListener('toggle',e=>{if(e.target.id==='workGenrePanel')scheduleWorkListFit()},true);
 }
 const isUnclassified=w=>w.type===UNCLASSIFIED||w.genre===UNCLASSIFIED;
-const matchesWorkSearch=(w,q)=>{const mode=$('workStatusFilter').value;return (!mode||mode==='hidden'&&w.hidden||mode==='unclassified'&&isUnclassified(w)||mode==='serial'&&!w.hidden&&w.status==='연재 중'||mode==='complete'&&!w.hidden&&w.status==='완결')&&(!$('unclassifiedOnly').checked||isUnclassified(w))&&(!q||[w.title,w.displayTitle,w.creator].join(' ').toLowerCase().includes(q))};
+const matchesWorkSearch=(w,q)=>{const mode=$('workStatusFilter').value;return (!mode||mode==='hidden'&&w.hidden||mode==='unclassified'&&isUnclassified(w)||mode==='serial'&&!w.hidden&&w.status==='연재 중'||mode==='complete'&&!w.hidden&&w.status==='완결')&&(!$('unclassifiedOnly').checked||isUnclassified(w))&&(workMatches(w,q))};
 function renderWorkList(q){
  const list=$('workMasterList');if(!list)return;
  fitWorkList(list);
@@ -126,7 +126,7 @@ function renderWorkList(q){
  if(focused)[...list.children].find(x=>x.dataset.workId===selected)?.focus({preventScroll:true});
  const w=catalog.find(x=>x.id===selected),title=$('workDetailTitle');if(title)title.textContent=w?(w.displayTitle||w.title):'새 작품 / 작품 선택';
 }
-function renderWorkOptions(){const s=$('works'),q=$('workSearch').value.trim().toLowerCase();s.replaceChildren(new Option('작품 선택',''));for(const w of catalog)if(w.id===selected||matchesWorkSearch(w,q))s.append(new Option(w.title+(w.hidden?' (숨김)':''),w.id));s.value=selected||'';const matches=catalog.filter(w=>matchesWorkSearch(w,q)).length;$('workSearchStatus').textContent=q||$('unclassifiedOnly').checked||$('workStatusFilter').value?'검색 결과 '+matches+'개'+(selected&&!catalog.some(w=>w.id===selected&&[w.title,w.displayTitle,w.creator].join(' ').toLowerCase().includes(q))?' · 편집 중인 작품은 선택 목록에 유지됩니다.':''):'등록 작품 '+catalog.length+'개';$('removeWork').disabled=!selected||(online&&(!workDelete||moderationBusy));renderWorkList(q);renderDeleteList();renderCompilationTargets();renderCatalogReview()}
+function renderWorkOptions(){const s=$('works'),q=$('workSearch').value.trim().toLowerCase();s.replaceChildren(new Option('작품 선택',''));for(const w of catalog)if(w.id===selected||matchesWorkSearch(w,q))s.append(new Option(w.title+(w.hidden?' (숨김)':''),w.id));s.value=selected||'';const matches=catalog.filter(w=>matchesWorkSearch(w,q)).length;$('workSearchStatus').textContent=q||$('unclassifiedOnly').checked||$('workStatusFilter').value?'검색 결과 '+matches+'개'+(selected&&!catalog.some(w=>w.id===selected&&workMatches(w,q))?' · 편집 중인 작품은 선택 목록에 유지됩니다.':''):'등록 작품 '+catalog.length+'개';$('removeWork').disabled=!selected||(online&&(!workDelete||moderationBusy));renderWorkList(q);renderDeleteList();renderCompilationTargets();renderCatalogReview()}
 const msg=s=>$('message').textContent=s;const el=(tag,t)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;return n};const button=(t,f)=>{const b=el('button',t);b.type='button';b.onclick=f;return b};
 const adminIcons={trash:'M3 6h18 M8 6V3h8v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7',up:'M12 19V5 M6 11l6-6 6 6',down:'M12 5v14 M6 13l6 6 6-6',plus:'M12 5v14 M5 12h14',expand:'m6 10 6-6 6 6 M6 14l6 6 6-6',collapse:'m6 4 6 6 6-6 M6 20l6-6 6 6',refresh:'M20 7v5h-5 M20 12a8 8 0 1 0-2 5',play:'M8 5v14l12-7z',close:'M6 6l12 12 M18 6 6 18',external:'M13 4h7v7 M20 4l-9 9 M20 13v7H4V4h7',edit:'M4 20h4L20 8l-4-4L4 16z M14 6l4 4',check:'M5 12l5 5L20 7',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7 M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',eyeOff:'M3 3l18 18 M2 12s3-6 8-7 M14 5c5 1 8 7 8 7s-4 7-10 7c-5 0-10-7-10-7',unlink:'M8 16l-2 2a4 4 0 0 1-6-6l4-4 M16 8l2-2a4 4 0 0 1 6 6l-4 4 M9 9l6 6',sort:'M5 5v14 M2 8l3-3 3 3 M2 16l3 3 3-3 M11 6h10 M11 12h7 M11 18h4'};
 function iconize(b,key,label){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','18');svg.setAttribute('height','18');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',adminIcons[key]);svg.append(path);b.replaceChildren(svg);b.classList.add('admin-icon-action');b.setAttribute('aria-label',label);b.title=label;return b}
@@ -185,7 +185,7 @@ function updateEpisodeSummaries(){const gapInfo=$('episodeGapInfo');if(gapInfo){
 
 function renderCompilationTargets(){const target=$('compilationTarget');if(!target)return;const old=target.value;target.replaceChildren(new Option('연결할 기존 작품 선택',''));for(const w of catalog.filter(w=>!w.hidden&&w.type!=='영화'))target.append(new Option(w.title+' · '+w.creator,w.id));target.value=old&&Array.from(target.options).some(x=>x.value===old)?old:(selected||'');}
 function renderCompilationEditor(w){const root=$('workCompilations');root.replaceChildren();for(const c of compilationItems(w)){const row=el('div');row.className='compilation-edit-row';row.append(el('span',(c.hidden?'[숨김] ':'')+(c.from?c.from+'~'+c.to+'화 · ':'')+c.title),iconButton(c.hidden?'eye':'eyeOff',c.hidden?'다시 공개':'숨기기',()=>{if(hasEditorChanges())return msg('작품을 먼저 저장하세요.');if(c.hidden&&!confirm('원본 재생 가능 여부 및 연령 제한을 직접 확인했습니까?'))return;catalog=catalog.map(x=>x.id===w.id?{...x,compilations:compilationItems(x).map(y=>y.videoId===c.videoId?{...y,hidden:!y.hidden}:y)}:x);load(w.id);msg('몰아보기 공개 상태 변경 · 공개 반영 필요')}),iconButton('unlink','연결 해제',()=>{if(hasEditorChanges())return msg('작품을 먼저 저장하세요.');if(!confirm('이 몰아보기 연결만 해제할까요? 기존 회차는 유지됩니다.'))return;catalog=catalog.map(x=>x.id===w.id?{...x,compilations:compilationItems(x).filter(y=>y.videoId!==c.videoId)}:x);load(w.id);msg('몰아보기 연결 해제 · 공개 반영 필요')}));root.append(row)}if(!root.children.length)root.append(el('p','연결된 몰아보기 없음'));}
-function load(id){editorExtras=null;const previous=selected;selected=id||null;const w=catalog.find(x=>x.id===id);if(workInfo){if(!w||isUnclassified(w))workInfo.open=true;else if(previous!==selected)workInfo.open=false;}form.reset();editorTypePicker.clear();editorTypePicker.refresh(w?.type||UNCLASSIFIED);$('editorMessage').hidden=true;for(const k of ['id','title','displayTitle','creator','genre','language','type','status','description','seriesTitle','season'])if(w)form.elements[k].value=w[k]??'';$('seriesTitleSuggestions').replaceChildren(...[...new Set(catalog.filter(x=>!w||sameCreator(w,x)).map(x=>x.seriesTitle).filter(Boolean))].sort().map(name=>new Option(name,name)));form.elements.id.readOnly=!!w;$('workHidden').checked=w?.hidden===true;$('adminReviewed').checked=w?.adminReviewed===true;$('finalConfirmed').checked=w?.finalEpisode!==undefined;$('loadWorkCreator').disabled=!w||!online;$('quickEpisodePanel').hidden=!w||!online;$('quickEpisodeLinks').value='';$('externalEpisodeLink').value='';$('externalEpisodeNumber').value='';$('externalEpisodeEnd').value='';$('externalEpisodeForce').checked=false;$('quickCompilationLink').value='';$('quickCompilationStatus').textContent='';$('quickCompilationAdd').disabled=!w||w.hidden||w.type==='영화';$('externalEpisodePosition').replaceChildren(...Array.from({length:(w?.episodes.length||0)+1},(_,i)=>new Option(i===(w?.episodes.length||0)?'마지막 위치':(displayedEpisodeNumber(w.episodes[i]))+'화 앞에 삽입',String(i+1))));$('externalEpisodePosition').value=String((w?.episodes.length||0)+1);if(w&&episodeGapNumbers(w.episodes).length){const first=episodeGapNumbers(w.episodes)[0],position=w.episodes.filter(e=>displayedEpisodeNumber(e)<first).length+1;$('externalEpisodePosition').value=String(position)}$('externalEpisodeStatus').textContent='';$('quickEpisodeStatus').textContent='';$('quickEpisodeContext').textContent=w?(w.displayTitle||w.title)+' · '+w.creator+' · 다음 '+(displayedEpisodeNumber(w.episodes.at(-1))+1)+'회':'';$('quickEpisodeAdd').disabled=quickEpisodeBusy||!w||w.hidden===true||w.finalEpisode!==undefined;if(w?.hidden)$('quickEpisodeStatus').textContent='숨김 작품은 공개 상태를 먼저 확인하세요.';else if(w?.finalEpisode!==undefined)$('quickEpisodeStatus').textContent='최종회차 확정을 해제한 후 추가하세요.';$('automationLocked').checked=w?.automationLocked===true;$('featured').checked=w?.featured===true;$('featuredFixed').checked=w?.featuredFixed===true;$('trackTitle').value=w?.tracking?.matchTitle||w?.title||'';$('seriesAliases').value=(w?.seriesAliases||[]).join('\n');$('seriesPlaylist').value=w?.seriesPlaylist||'';$('episodes').replaceChildren();for(const e of w?.episodes||[])episode(e);renderGenrePicker();editorBaseline=editorSnapshot();renderWorkScan();renderReorganize(w);renderCompilationEditor(w);refresh();updateEditState();updateEpisodeSummaries()}
+function load(id){editorExtras=null;const previous=selected;selected=id||null;const w=catalog.find(x=>x.id===id);if(workInfo){if(!w||isUnclassified(w))workInfo.open=true;else if(previous!==selected)workInfo.open=false;}form.reset();editorTypePicker.clear();editorTypePicker.refresh(w?.type||UNCLASSIFIED);$('editorMessage').hidden=true;for(const k of ['id','title','displayTitle','creator','genre','language','type','status','description','seriesTitle','season'])if(w)form.elements[k].value=w[k]??'';$('seriesTitleSuggestions').replaceChildren(...[...new Set(catalog.filter(x=>!w||sameCreator(w,x)).map(x=>x.seriesTitle).filter(Boolean))].sort().map(name=>new Option(name,name)));form.elements.id.readOnly=!!w;$('workHidden').checked=w?.hidden===true;$('adminReviewed').checked=w?.adminReviewed===true;$('finalConfirmed').checked=w?.finalEpisode!==undefined;$('loadWorkCreator').disabled=!w||!online;$('quickEpisodePanel').hidden=!w||!online;$('quickEpisodeLinks').value='';$('externalEpisodeLink').value='';$('externalEpisodeNumber').value='';$('externalEpisodeEnd').value='';$('externalEpisodeForce').checked=false;$('quickCompilationLink').value='';$('quickCompilationStatus').textContent='';$('quickCompilationAdd').disabled=!w||w.hidden||w.type==='영화';$('externalEpisodePosition').replaceChildren(...Array.from({length:(w?.episodes.length||0)+1},(_,i)=>new Option(i===(w?.episodes.length||0)?'마지막 위치':(displayedEpisodeNumber(w.episodes[i]))+'화 앞에 삽입',String(i+1))));$('externalEpisodePosition').value=String((w?.episodes.length||0)+1);if(w&&episodeGapNumbers(w.episodes).length){const first=episodeGapNumbers(w.episodes)[0],position=w.episodes.filter(e=>displayedEpisodeNumber(e)<first).length+1;$('externalEpisodePosition').value=String(position)}$('externalEpisodeStatus').textContent='';$('quickEpisodeStatus').textContent='';$('quickEpisodeContext').textContent=w?(w.displayTitle||w.title)+' · '+w.creator+' · 다음 '+(displayedEpisodeNumber(w.episodes.at(-1))+1)+'회':'';$('quickEpisodeAdd').disabled=quickEpisodeBusy||!w||w.hidden===true||w.finalEpisode!==undefined;if(w?.hidden)$('quickEpisodeStatus').textContent='숨김 작품은 공개 상태를 먼저 확인하세요.';else if(w?.finalEpisode!==undefined)$('quickEpisodeStatus').textContent='최종회차 확정을 해제한 후 추가하세요.';$('automationLocked').checked=w?.automationLocked===true;$('featured').checked=w?.featured===true;$('featuredFixed').checked=w?.featuredFixed===true;$('trackTitle').value=w?.tracking?.matchTitle||w?.title||'';$('seriesAliases').value=(w?.seriesAliases||[]).join('\n');$('seriesPlaylist').value=w?.seriesPlaylist||'';$('episodes').replaceChildren();for(const e of w?.episodes||[])episode(e);renderGenrePicker();editorBaseline=editorSnapshot();renderWorkScan();renderReorganize(w);renderCompilationEditor(w);refresh();updateEditState();updateEpisodeSummaries();document.dispatchEvent(new Event('operator-selection'))}
 function renderReorganize(w){const root=$('reclassEpisodes'),target=$('reclassTarget');root.replaceChildren();target.replaceChildren(new Option('새 작품으로 분리',''));$('reclassTitle').value='';$('reclassPanel').hidden=!w||w.hidden;if(!w)return;for(const e of w.episodes){const label=el('label'),input=el('input');input.type='checkbox';input.value=String(e.number);label.append(input,document.createTextNode(' '+e.number+'화 · '+e.title));root.append(label)}for(const other of catalog.filter(x=>x.id!==w.id&&!x.hidden&&sameCreator(w,x)))target.append(new Option((other.displayTitle||other.title)+' · '+other.episodes.length+'회',other.id));}
 $('reclassAll').onclick=()=>{$('reclassEpisodes').querySelectorAll('input').forEach(x=>x.checked=true)};
 $('reclassApply').onclick=()=>{try{if(hasEditorChanges())throw Error('현재 편집 내용을 먼저 작품 저장하세요.');const source=catalog.find(w=>w.id===selected);if(!source)throw Error('작품을 먼저 선택하세요.');const numbers=[...$('reclassEpisodes').querySelectorAll('input:checked')].map(x=>Number(x.value)),targetId=$('reclassTarget').value,newTitle=$('reclassTitle').value.trim(),newId='split-'+crypto.randomUUID().toLowerCase();const plan=reorganizeWorks(catalog,{sourceId:source.id,targetId,numbers,newTitle,newId});validateCatalog(plan.items);if(!confirm((plan.sourceRemoved?'선택한 작품 전체를 대상 작품에 통합합니다. 원래 작품 ID는 제거되어 해당 작품의 찜/평점은 이전되지 않습니다. ':'선택 회차를 이동합니다. 이동 회차의 기존 시청 기록은 새 작품으로 자동 이전되지 않을 수 있습니다. ')+(plan.locked?'회차가 불명확한 대상은 자동 관리 잠금 상태로 저장됩니다. ':'')+'홈페이지 공개 반영 전까지는 초안입니다. 진행할까요?'))return;catalog=plan.items;load(plan.targetId);msg('분류 수정 완료 · 원본 영상 유지 · 작품명 별칭과 회차 순서를 확인한 뒤 공개 반영하세요.')}catch(e){msg(e.message)}};
@@ -198,7 +198,7 @@ form.onsubmit=e=>{e.preventDefault();$('editorMessage').hidden=true;try{save()}c
 const deleteSelection=new Set();
 let reviewFlags=new Map();
 export function setCatalogReviewFlags(rows){reviewFlags=new Map((Array.isArray(rows)?rows:[]).map(r=>[r.id,[...new Set((r.rows||[]).map(x=>x.reason))]]));renderCatalogReview()}
-function renderCatalogReview(){const root=$('catalogReviewList');if(!root)return;root.replaceChildren();const flags=new Map(reviewFlags);for(const w of catalog){if(w.hidden)continue;const keys=workSeriesKeys(w);if(catalog.some(x=>x.id!==w.id&&!x.hidden&&sameCreator(w,x)&&[...workSeriesKeys(x)].some(k=>keys.has(k))))flags.set(w.id,[...new Set([...(flags.get(w.id)||[]),'같은 제작자·작품명 중복 의심'])]);}const q=$('workSearch').value.trim().toLowerCase(),filter=$('catalogReviewFilter').value;const matches=catalog.filter(w=>(!q||[w.title,w.displayTitle,w.creator].join(' ').toLowerCase().includes(q))&&(filter==='all'||filter==='hidden'&&w.hidden||filter==='pending'&&!w.hidden&&!w.adminReviewed||filter==='flagged'&&!w.hidden&&flags.has(w.id)||filter==='reviewed'&&!w.hidden&&w.adminReviewed));$('catalogReviewSummary').textContent='전체 '+catalog.length+' · 검토 대기 '+catalog.filter(w=>!w.hidden&&!w.adminReviewed).length+' · 의심 '+catalog.filter(w=>!w.hidden&&flags.has(w.id)).length+' · 숨김 '+catalog.filter(w=>w.hidden).length+' · 표시 '+matches.length;
+function renderCatalogReview(){const root=$('catalogReviewList');if(!root)return;root.replaceChildren();const flags=new Map(reviewFlags);for(const w of catalog){if(w.hidden)continue;const keys=workSeriesKeys(w);if(catalog.some(x=>x.id!==w.id&&!x.hidden&&sameCreator(w,x)&&[...workSeriesKeys(x)].some(k=>keys.has(k))))flags.set(w.id,[...new Set([...(flags.get(w.id)||[]),'같은 제작자·작품명 중복 의심'])]);}const q=$('workSearch').value.trim().toLowerCase(),filter=$('catalogReviewFilter').value;const matches=catalog.filter(w=>(workMatches(w,q))&&(filter==='all'||filter==='hidden'&&w.hidden||filter==='pending'&&!w.hidden&&!w.adminReviewed||filter==='flagged'&&!w.hidden&&flags.has(w.id)||filter==='reviewed'&&!w.hidden&&w.adminReviewed));$('catalogReviewSummary').textContent='전체 '+catalog.length+' · 검토 대기 '+catalog.filter(w=>!w.hidden&&!w.adminReviewed).length+' · 의심 '+catalog.filter(w=>!w.hidden&&flags.has(w.id)).length+' · 숨김 '+catalog.filter(w=>w.hidden).length+' · 표시 '+matches.length;
  for(const w of matches.slice(0,100)){const row=el('article');row.className='catalog-review-row';const info=el('div');info.append(el('strong',w.displayTitle||w.title),el('p',[w.creator,w.episodes.length+'회',w.finalEpisode?'최종 '+w.finalEpisode+'회 확정':w.status,w.hidden?'숨김':w.adminReviewed?'검토 완료':'검토 대기',...(flags.get(w.id)||[])].join(' · ')));const edit=iconButton('edit','회차 편집',()=>{if(selectWorkForEditing(w.id)){if(workTools)workTools.open=false;if(online)document.dispatchEvent(new CustomEvent('studio-panel',{detail:'works'}));$('editor').scrollIntoView({block:'start'})}});const mark=iconButton(w.adminReviewed?'close':'check',w.adminReviewed?'검토 취소':'검토 완료',()=>changeReview(w.id,{adminReviewed:!w.adminReviewed}));const hide=iconButton(w.hidden?'eye':'eyeOff',w.hidden?'다시 공개':'숨기기',()=>{if(confirm((w.hidden?'다시 공개':'홈페이지에서 숨김')+' 처리할까요? 원본과 작품 데이터는 보존됩니다.'))changeReview(w.id,{hidden:!w.hidden})});row.append(info,edit,mark,hide);root.append(row)}
  if(!matches.length)root.append(el('p','조건에 맞는 작품이 없습니다.'));if(matches.length>100)root.append(el('p','최대 100개 표시 · 작품 검색으로 범위를 좁히세요.'));
 }
@@ -211,7 +211,7 @@ function renderDeleteList(){
  const root=$('deleteWorkList'),q=$('workSearch').value.trim().toLowerCase();
  for(const id of [...deleteSelection])if(!catalog.some(w=>w.id===id))deleteSelection.delete(id);
  root.replaceChildren();
- const filtered=catalog.filter(w=>!q||[w.title,w.displayTitle,w.creator].join(' ').toLowerCase().includes(q));
+ const filtered=catalog.filter(w=>matchesWorkSearch(w,q));
  for(const w of filtered){const row=el('label'),check=el('input');check.type='checkbox';check.checked=deleteSelection.has(w.id);check.disabled=moderationBusy;check.onchange=()=>{check.checked?deleteSelection.add(w.id):deleteSelection.delete(w.id);syncDeleteSelection()};row.append(check,document.createTextNode(w.title+' · '+w.creator+' · '+w.episodes.length+'회'+(w.hidden?' (숨김)':'')));root.append(row)}
  if(!filtered.length)root.append(el('p','검색 결과 없음'));
  syncDeleteSelection();
@@ -225,7 +225,7 @@ async function deleteSelectedWorks(ids){
  if(hasEditorChanges()||hasCatalogChanges()){msg('미저장 또는 미공개 변경사항을 먼저 저장·공개하거나 정리하세요.');return}
  const works=catalog.filter(w=>ids.includes(w.id));
  if(works.length!==ids.length)return;
- if(!confirm(works.length+'개 작품을 홈페이지에서 삭제하고 원본 영상을 자동 수집 제외 목록에 추가할까요? 유튜브 원본은 삭제되지 않습니다.'))return;
+ if(!confirm(works.length+'개 작품을 홈페이지에서 삭제하고 원본 영상을 자동 수집 제외 목록에 추가할까요? 유튜브 원본은 삭제되지 않습니다.\n'+works.map(w=>w.title).join('\n')))return;
  if(works.length===catalog.length&&!confirm('등록된 작품 전체를 삭제합니다. 정말 삭제할까요?'))return;
  try{localStorage.setItem('sosoking.flix.admin.preDeleteBackup',JSON.stringify({at:new Date().toISOString(),items:catalog}));}catch{if(!confirm('이 브라우저에 삭제 전 백업을 저장하지 못했습니다. 백업 없이 삭제를 계속할까요?'))return;}
  moderationBusy=true;lockQuickPublication(true,'작품을 삭제하고 재등록을 차단하는 중입니다.');renderWorkOptions();
@@ -356,7 +356,7 @@ if(!online)fetch('/catalog.json').then(r=>{if(!r.ok)throw Error('현재 카탈�
 export function connectOnlineLookup(fn){onlineLookup=fn;renderWorkScan()}
 export function connectDirectPublish(fn){directPublish=fn}
 export function publicationEvidence(){return structuredClone([...new Map([...(lookupData?.verified?lookupData.items:[]).map(c=>[c.videoId,c]),...replacementEvidence]).values()])}
-export function setOnlineCatalog(items){manualScans.clear();lastPublishedPosition=null;replacementEvidence.clear();validateCatalog(items);catalog=structuredClone(items);publishedBaseline=JSON.stringify(catalog);$('workSearch').value='';$('workStatusFilter').value='';candidates=[];health=[];lookupData=null;registeredLookupIds.clear();creatorLookup=false;creatorReset();renderCreatorBoard(true);$('creatorVideoManager').hidden=true;$('standardLookupResults').hidden=true;$('standardRegistration').hidden=true;$('creatorHandle').value='';$('creatorNextActions').hidden=true;$('advancedLookup').open=!online;$('links').value='';$('lookupStatus').textContent='';$('linkResults').replaceChildren();$('reviewed').checked=false;$('downloadSources').hidden=true;load(null)}
+export function setOnlineCatalog(items){manualScans.clear();lastPublishedPosition=null;replacementEvidence.clear();validateCatalog(items);catalog=structuredClone(items);publishedBaseline=JSON.stringify(catalog);$('workSearch').value='';$('workStatusFilter').value='';$('unclassifiedOnly').checked=false;candidates=[];health=[];lookupData=null;registeredLookupIds.clear();creatorLookup=false;creatorReset();renderCreatorBoard(true);$('creatorVideoManager').hidden=true;$('standardLookupResults').hidden=true;$('standardRegistration').hidden=true;$('creatorHandle').value='';$('creatorNextActions').hidden=true;$('advancedLookup').open=!online;$('links').value='';$('lookupStatus').textContent='';$('linkResults').replaceChildren();$('reviewed').checked=false;$('downloadSources').hidden=true;load(null)}
 export function getOnlineCatalog(){return structuredClone(validateCatalog(catalog))}
 
 export function setOnlineLookupResult(x){if(x.channelPage&&lookupData?.nextPageToken===x.channelPage&&x.channels?.[0]===lookupData.channels?.[0]){lookupData={...x,channelUrl:lookupData.channelUrl||x.channelUrl,skippedRegistered:(lookupData.skippedRegistered||0)+(x.skippedRegistered||0),items:[...new Map([...lookupData.items,...x.items].map(c=>[c.videoId,c])).values()],rejected:[...lookupData.rejected,...x.rejected]};renderCreatorBoard();$('lookupStatus').textContent='누적 조회 '+lookupData.items.length+'개 · 이전 영상 추가 완료'+lookupNote(lookupData);return;}if(x.channelPage)return;lookupData=x;$('reviewed').checked=false;renderLinks();$('lookupStatus').textContent='조회 '+x.items.length+'개 · 제한 '+x.rejected.length+'개'+(x.verified?' · API 확인 완료':' · 수동 검토 필요') +lookupNote(x)}
@@ -449,6 +449,7 @@ function renderEpisodeUpdates(){
   }
   root.append(panel);
  }
+ if(online)renderTracking(rows,gaps,state);
  const ops=$('opsAdmin');
  if(ops){
   let usage=$('channelUsage');
@@ -529,3 +530,120 @@ $('externalEpisodeAdd').onclick=async()=>{
   catalog=next;load(w.id);status.textContent='삽입 완료 · 공개 저장 중…';const ok=await directPublish({stayOnWork:true});status.textContent=ok===false?'공개 취소 · 삽입 초안은 유지됩니다.':'회차 삽입 및 공개 완료';msg(status.textContent);
  }catch(e){status.textContent=e.message||'회차 추가 실패'}finally{quickEpisodeBusy=false;b.disabled=false}
 };
+
+// Operations use the existing editor, validation and publish flow.
+function workMatches(w,q){
+ if(!q)return true;
+ const key=q.match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|embed|live)\/)([a-z0-9_-]{11})/)?.[1]||q;
+ return [w.id,w.title,w.displayTitle,w.creator,w.sourceChannelId,...originalIds(w)].join(' ').toLowerCase().includes(key);
+}
+function openOperatorWork(id){
+ if(!selectWorkForEditing(id))return false;
+ document.dispatchEvent(new CustomEvent('studio-panel',{detail:'works'}));
+ return true;
+}
+export function operatorDraft(next,id){
+ if(hasEditorChanges()||hasCatalogChanges())throw Error('기존 변경을 먼저 공개하거나 취소하세요.');
+ validateCatalog(next);
+ if(new TextEncoder().encode(JSON.stringify(next)).length>700000)throw Error('목록 저장 한도를 초과합니다.');
+ catalog=structuredClone(next);load(id);refresh();
+ document.dispatchEvent(new CustomEvent('studio-panel',{detail:'works'}));
+ msg('초안에 반영했습니다. 확인 후 공개하거나 편집을 취소하세요.');
+}
+export async function restoreOperatorWork(w,valid){
+ const before=JSON.stringify(catalog);
+ if(catalog.some(x=>x.id===w.id))throw Error('현재 등록된 작품입니다. 기존 작품을 덮어쓸 수 없습니다.');
+ const ids=[...new Set(originalIds(w))];
+ if(ids.some(id=>curation.excluded.includes(id)||curation.held.includes(id)))throw Error('제외·보류된 원본이 있습니다. 권리 확인 후 수집·제외 관리에서 검토하세요.');
+ const evidence=[];
+ for(let i=0;i<ids.length;i+=20){
+  if(!valid()||!onlineLookup)throw Error('다시 로그인하세요.');
+  const result=await onlineLookup(ids.slice(i,i+20).join(' '),{force:true,directOnly:true});
+  if(!result?.verified)throw Error('원본 재검증 실패');
+  evidence.push(...result.items);
+ }
+ if(!valid()||before!==JSON.stringify(catalog)||ids.some(id=>!evidence.some(e=>e.videoId===id&&e.verifiedPublic&&!e.adultLabel&&e.channelId===w.sourceChannelId)))throw Error('목록 또는 원본 상태가 바뀌었습니다.');
+ operatorDraft([...catalog,{...w,featuredFixed:false}],w.id);
+ for(const e of evidence)replacementEvidence.set(e.videoId,e);
+}
+function trackingReason(w){
+ if(w.hidden)return '숨김';
+ if(w.finalEpisode!==undefined)return '마지막 회차 확정';
+ if(w.status!=='연재 중')return '완결';
+ if(!/^UC[A-Za-z0-9_-]{22}$/.test(w.sourceChannelId||''))return '제작자 채널 누락';
+ return episodeUpdateEligible(w)?'':'분할 영상 또는 원본 중복';
+}
+function renderTracking(rows,gaps,state){
+ const root=$('episodeUpdatesList');
+ let panel=$('trackingBoard');
+ if(!panel){
+  panel=el('details');panel.id='trackingBoard';panel.className='studio-note';
+  panel.innerHTML='<summary>작품별 회차 추적</summary><input type="search" placeholder="작품 · 제작자 · 영상 주소" aria-label="추적 작품 검색"><select aria-label="추적 상태"><option value="">전체</option><option>후보 있음</option><option>검색 실패</option><option>자동 검색 제외</option><option>30일 이상 새 회차 없음</option></select><p></p><div></div>';
+  root.before(panel);
+ }
+ const search=panel.querySelector('input'),filter=panel.querySelector('select'),list=panel.lastElementChild;
+ const queue=[...new Set(catalog.filter(episodeUpdateEligible).map(w=>w.sourceChannelId))].sort((a,b)=>(state.audit?.[a]?.at||0)-(state.audit?.[b]?.at||0)||a.localeCompare(b));
+ const counts=new Map();
+ for(const c of rows)counts.set(c.workId,(counts.get(c.workId)||0)+1);
+ let failures=0;
+ const records=catalog.map(w=>{
+  const reason=trackingReason(w),audit=state.audit?.[w.sourceChannelId],manual=manualScans.get(w.id);
+  const last=manual&&(!audit||manual.at>audit.at)?manual:audit;
+  const failed=!reason&&last?.status==='error',count=counts.get(w.id)||0;
+  if(failed)failures++;
+  const latest=w.episodes.map(e=>Date.parse(e.publishedAt)).filter(Number.isFinite);
+  const stale=!reason&&latest.length===w.episodes.length&&Date.now()-Math.max(...latest)>30*86400000;
+  return {w,reason,last,failed,count,stale};
+ });
+ function paint(){
+  const q=search.value.trim().toLowerCase();list.replaceChildren();
+  const visible=records.filter(r=>workMatches(r.w,q)&&[true,r.count,r.failed,r.reason,r.stale][filter.selectedIndex]);
+  panel.querySelector('p').textContent=visible.length+'작품 · 순서는 최근 자동 검색이 오래된 채널 기준이며 매일 최대 10채널을 확인합니다.';
+  for(const {w,reason,last,failed,count,stale} of visible){
+   const line=el('article'),label=w.displayTitle||w.title;
+   const pos=queue.indexOf(w.sourceChannelId)+1;
+   line.append(el('strong',label+' · 등록 '+w.episodes.length+'편'),el('p',[
+    reason?'자동 검색 제외 · '+reason:failed?'검색 실패':last?.status==='pending'?'검색 중':'추적 대상',
+    reason?'':'예상 순서 '+pos+'번',last?.at&&!reason?'최근 검색 '+new Date(last.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'',
+    stale?'30일 이상 공개 회차 없음':'',count?'후보 '+count+'개':''
+   ].filter(Boolean).join(' · ')));
+   line.append(button('작품 수정',()=>openOperatorWork(w.id)));
+   if(!reason)line.append(button(failed?'다시 검색':'지금 검색',()=>{
+    if(hasCatalogChanges()||hasEditorChanges())return msg('변경사항을 먼저 정리하세요.');
+    if(openOperatorWork(w.id)){$('scanWorkUpdates').click();$('workScanPanel').scrollIntoView({block:'center'})}
+   }));
+   list.append(line);
+  }
+ }
+ search.oninput=filter.onchange=paint;
+ panel.ontoggle=()=>{if(panel.open)paint()};
+ if(panel.open)paint();
+ document.dispatchEvent(new CustomEvent('operator-counts',{detail:{updates:rows.length,gaps:gaps.length,failed:failures}}));
+}
+if(online){
+ const tools=el('div');tools.className='batch-tools';
+ tools.innerHTML='<strong>선택 작품 빠른 수정</strong><input aria-label="일괄 작품 유형" placeholder="작품 유형 유지" maxlength="30"><input aria-label="일괄 장르" placeholder="장르 유지" maxlength="50"><select aria-label="일괄 상태"><option value="">상태 유지</option><option>연재 중</option><option>완결</option></select>';
+ const [type,genre,state]=tools.querySelectorAll('input,select');
+ tools.append(button('선택 작품에 적용',()=>{
+  try{
+   const works=catalog.filter(w=>deleteSelection.has(w.id));
+   if(!works.length)throw Error('수정할 작품을 선택하세요.');
+   const patch={};
+   if(type.value.trim())patch.type=workTypeValue(type.value);
+   if(genre.value.trim())patch.genre=genreValue(genre.value);
+   if(state.value)patch.status=state.value;
+   if(!Object.keys(patch).length)throw Error('변경할 값을 입력하세요.');
+   if(state.value==='연재 중'&&works.some(w=>w.finalEpisode!==undefined))throw Error('마지막 회차 확정은 작품별로 해제하세요.');
+   if(!confirm(works.length+'개 작품 · '+Object.values(patch).join(' / ')+' 적용 후 초안으로 저장할까요?\n'+works.map(w=>w.title).join('\n')))return;
+   operatorDraft(catalog.map(w=>deleteSelection.has(w.id)?{...w,...patch}:w),works[0].id);
+   type.value=genre.value=state.value='';deleteSelection.clear();renderDeleteList();
+  }catch(e){msg(e.message)}
+ }));
+ $('deleteWorkCount').after(tools);
+ const quick=button('빠른 수정 · 일괄 관리',()=>{
+  $('workToolsPanel').open=true;$('bulkDeleteWorks').open=true;
+  $('bulkDeleteWorks').scrollIntoView({block:'start'});
+ });
+ quick.id='operatorBatch';$('workSearchStatus').after(quick);
+ $('workSearch').placeholder='작품 · 제작자 · 유튜브 주소';
+}

@@ -17,6 +17,20 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    const link=document.createElement('article');link.className='link-row';link.innerHTML='<input type="checkbox"><img alt=""><div><strong></strong></div>';link.querySelector('strong').textContent='B'.repeat(180);document.querySelector('#linkResults').append(link);
    const row=document.createElement('div');row.className='stat-row';row.innerHTML='<span></span><div class="stat-bar"></div><strong>123456789012345</strong>';row.querySelector('span').textContent='긴작품명'.repeat(50);document.querySelector('#statRank').append(row);
  });
+ // Exercise the deployed operations UI without connecting to a production account.
+ const opsSource=fs.readFileSync('flix-review/admin/operations.js','utf8').replace(/^import .* from 'firebase\/firestore';/m,`
+  const collection=()=>null,doc=()=>null,query=()=>null,where=()=>null,limit=()=>null,
+   getCountFromServer=async()=>({data:()=>({count:2})}),
+   getDocsFromServer=async()=>({docs:[],size:0}),getDocFromServer=async()=>({data:()=>window.noteFixture}),
+   serverTimestamp=()=>0,setDoc=async(_,v)=>{window.noteFixture=v},deleteDoc=async()=>{};
+ `);
+ await page.route('**/admin/operations-fixture.js',r=>r.fulfill({contentType:'application/javascript',body:opsSource}));
+ await page.evaluate(async()=>{
+  const {mountOperations}=await import('/admin/operations-fixture.js');
+  window.unmountOps=mountOperations({},'test',()=>true,()=>42);
+ });
+ await page.locator('#dailyBoard').waitFor();
+ assert.match(await page.locator('#dailyBoard').textContent(),/공개 해제 신고2/);
  for(const width of [320,360,390,412,768,820,900,1024,1180,1440]){
    await page.setViewportSize({width,height:844});
    for(const panel of ['overview','works','links','updates','moderation','review','stats','intake','ops','backup']){
@@ -386,6 +400,32 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  const episodeRow=page.locator('#episodes > article').first();await episodeRow.locator('.episode-edit-summary').click();
  for(const width of [320,390,760,1024,1280,1920]){await page.setViewportSize({width,height:900});const geometry=await episodeRow.evaluate(row=>{const a=row.querySelector('.episode-row-actions'),s=row.querySelector('.episode-edit-summary'),check=row.querySelector('.episode-keep-label input'),rect=e=>e.getBoundingClientRect(),ar=rect(a),sr=rect(s),cr=rect(check),buttons=[...a.querySelectorAll('button')].map(b=>({w:rect(b).width,h:rect(b).height,svg:!!b.querySelector('svg')}));return {buttons,header:ar.top>=sr.top-3&&ar.bottom<=sr.bottom+6,check:{w:cr.width,h:cr.height},row:rect(row).width,body:row.querySelector('.episode-edit-fields').scrollWidth,overflow:document.documentElement.scrollWidth>innerWidth+1}});assert.ok(geometry.header,'actions must stay in episode header '+JSON.stringify(geometry));assert.ok(geometry.buttons.every(b=>b.svg&&b.w<=44&&b.h<=44&&b.h>=(width<=760?44:30)),'no stretched deletion buttons '+JSON.stringify(geometry));assert.ok(geometry.check.w<=20&&geometry.check.h<=20,'native checkbox must not stretch');assert.ok(!geometry.overflow,'episode editor overflow at '+width);}
  await episodeRow.locator('.episode-edit-summary').click();assert.ok(await episodeRow.getByRole('button',{name:'회차 삭제',exact:true}).isVisible());
+ await page.setViewportSize({width:1280,height:900});
+ await page.evaluate(async()=>{
+  const admin=await import('/admin/admin.js');
+  const items=await(await fetch('/catalog.json')).json();
+  admin.setOnlineCatalog(items);admin.selectWorkForEditing(items[0].id);
+  admin.connectWorkDelete(async()=>{throw Error('unexpected deletion')});
+ });
+ await page.locator('#studioNav [data-panel=works]').click();
+ const id=await page.evaluate(async()=>(await import('/admin/admin.js')).getOnlineCatalog()[0].episodes[0].videoId);
+ await page.locator('#workSearch').fill('https://youtu.be/'+id+'?t=3');
+ assert.ok(await page.locator('#workMasterList .work-master-item').count()>0);
+ assert.doesNotMatch(await page.locator('#workSearchStatus').textContent(),/검색 결과 0개/);
+ await page.locator('#operatorNote summary').click({timeout:4000});
+ await page.locator('#operatorNote textarea').fill('다시 확인');
+ await page.locator('#operatorNote button').click();
+ assert.equal(await page.evaluate(()=>window.noteFixture.text),'다시 확인');
+ await page.evaluate(()=>{for(const id of ['workToolsPanel','bulkDeleteWorks'])document.getElementById(id).open=true});
+ await page.locator('#deleteWorkList input').first().check();
+ await page.locator('.batch-tools input').first().fill('단편');
+ page.once('dialog',d=>d.accept());
+ await page.locator('.batch-tools button').click();
+ assert.ok(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.hasCatalogChanges()&&a.getOnlineCatalog()[0].type==='단편'&&a.getPublishedCatalog()[0].type!=='단편'}));
+ await page.locator('#studioNav [data-panel=updates]').click();
+ await page.locator('#trackingBoard summary').click();
+ await page.locator('#trackingBoard article').first().waitFor({timeout:5000});
+ await page.evaluate(()=>window.unmountOps());
  assert.equal(errors.length,0,errors.join('; '));
- console.log('Admin workspace responsive layout passed for all seven panels at eight viewport widths');
+ console.log('Admin workspace responsive layout passed for ten panels at ten viewport widths');
  }finally{await browser?.close();server.close()}

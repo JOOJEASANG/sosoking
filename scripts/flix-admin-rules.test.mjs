@@ -77,3 +77,33 @@ test('creator alert push subscription is admin-only and self-owned; worker state
 test('verified owner can refuse before first agreement, but cannot bypass pending suspension',async()=>{const admin=env.authenticatedContext('owner').firestore(),maker=env.authenticatedContext('first-refusal',{email_verified:true,firebase:{sign_in_provider:'google.com'}}).firestore(),channel='UC'+'z'.repeat(22),ref=db=>doc(db,'flixCreatorConsent',channel),data={channelId:channel,uid:'first-refusal',name:'Refusal',state:'withdrawn',termsVersion:1,agreedAt:null,updatedAt:serverTimestamp(),processedAt:null};await assertSucceeds(setDoc(doc(admin,'flixCreatorRoles','first-refusal'),{channelId:channel,name:'Refusal',enabled:true,updatedAt:serverTimestamp()}));await assertSucceeds(setDoc(doc(admin,'flixCreatorChannels',channel),{name:'Refusal',url:'https://www.youtube.com/channel/'+channel,ownerUid:'first-refusal',updatedAt:serverTimestamp()}));await assertFails(setDoc(ref(admin),data));await assertSucceeds(setDoc(ref(maker),data));await assertFails(setDoc(ref(maker),{...data,state:'agreed',agreedAt:serverTimestamp()}));await assertSucceeds(setDoc(ref(admin),{processedAt:serverTimestamp()},{merge:true}));await assertSucceeds(setDoc(ref(maker),{...data,state:'agreed',agreedAt:serverTimestamp()}));});
 
 test('channel rights target is private, exclusive, and only accepted for rights notices',async()=>{const uid='channel-rights',viewer=env.authenticatedContext(uid,{firebase:{sign_in_provider:'anonymous'}}).firestore(),owner=env.authenticatedContext('owner').firestore(),other=env.authenticatedContext('other-channel-rights',{firebase:{sign_in_provider:'anonymous'}}).firestore(),day=Math.floor((Date.now()+32400000)/86400000),ref=db=>doc(db,'flixSubmissions',uid+'_'+day+'_rights'),data={uid,day,kind:'report_rights',channelId:'UC'+'a'.repeat(22),status:'pending',createdAt:serverTimestamp()};await assertFails(setDoc(ref(viewer),{...data,videoId:'abcdefghijk'}));await assertFails(setDoc(ref(viewer),{...data,channelId:'invalid'}));await assertFails(setDoc(doc(viewer,'flixSubmissions',uid+'_'+day),{...data,kind:'suggestion'}));await assertSucceeds(setDoc(ref(viewer),data));await assertFails(getDoc(ref(other)));await assertSucceeds(getDoc(ref(owner)));await assertFails(setDoc(ref(owner),{channelId:'UC'+'b'.repeat(22),status:'reviewed',reviewedAt:serverTimestamp()},{merge:true}));await assertSucceeds(setDoc(ref(owner),{status:'reviewed',reviewedAt:serverTimestamp()},{merge:true}));});
+
+test('operator notes are private and rollback journal matches the atomic pre-image',async()=>{
+ const db=env.authenticatedContext('owner').firestore(),other=env.authenticatedContext('ordinary').firestore();
+ const path='flixOperatorNotes/demo',note={text:'확인',deferred:true,updatedAt:serverTimestamp()};
+ await assertSucceeds(setDoc(doc(db,path),note));
+ await assertFails(getDoc(doc(other,path)));
+ await assertFails(setDoc(doc(db,path),{...note,text:'a'.repeat(501)}));
+ await assertFails(setDoc(doc(other,path),note));
+ const ref=doc(db,'flixPublic/catalog'),before=(await getDoc(ref)).data(),revision=before.revision+1;
+ const row={kind:'edit',createdAt:serverTimestamp(),revision,json:before.json,owner:'owner'};
+ const journal=doc(db,'flixOperations/v'+revision);
+ await assertFails(setDoc(journal,row));
+ const publish=json=>{const batch=writeBatch(db);batch.set(ref,{revision,json:'[]',updatedAt:serverTimestamp()});batch.set(journal,{...row,json});return batch.commit()};
+ await assertFails(publish('wrong'));
+ await assertSucceeds(publish(row.json));
+ await assertFails(getDoc(doc(other,journal.path)));
+ await assertFails(deleteDoc(journal));
+ await assertSucceeds(getDocs(collection(db,'flixOperations')));
+});
+test('daily opt-in belongs to the administrator and notes queries are bounded',async()=>{
+ const db=env.authenticatedContext('owner').firestore(),other=env.authenticatedContext('ordinary').firestore();
+ const path='flixDailyOptIn/owner';
+ await assertSucceeds(setDoc(doc(db,path),{enabled:true}));
+ await assertFails(setDoc(doc(db,'flixDailyOptIn/ordinary'),{enabled:true}));
+ await assertFails(getDoc(doc(other,path)));
+ await assertFails(setDoc(doc(other,'flixDailyOptIn/ordinary'),{enabled:true}));
+ await assertFails(getDocs(collection(db,'flixOperatorNotes')));
+ await assertSucceeds(getDocs(query(collection(db,'flixOperatorNotes'),where('deferred','==',true),limit(50))));
+ await assertSucceeds(deleteDoc(doc(db,path)));
+});

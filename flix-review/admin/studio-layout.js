@@ -62,7 +62,7 @@ function initWorkWorkspace(content){
  const picker=works.querySelector('.work-picker'),actions=works.querySelector('.work-action-row'),state=$('editState');
  const list=document.createElement('div');list.id='workMasterList';list.setAttribute('aria-label','등록 작품 목록');list.className='work-master-list';
  const heading=document.createElement('h3');heading.id='workDetailTitle';heading.textContent='새 작품 / 작품 선택';
- master.append(picker,$('workSearchStatus'),actions,list);
+ master.append(picker,$('workSearchStatus'),$('operatorBatch'),actions,list);
  const cancel=makeButton('cancelWorkEdit','편집 취소');cancel.disabled=true;cancel.onclick=()=>document.dispatchEvent(new CustomEvent('studio-cancel-edit'));const editHead=document.createElement('div');editHead.className='work-edit-head';editHead.append(heading,cancel);detail.append(editHead,state,$('quickEpisodePanel'),editor,$('workToolsPanel'));
  works.querySelector('h2').after(grid);grid.append(master,detail);$('workToolsPanel').querySelector('.work-tools-body').prepend(genre);
  $('workSearch').dispatchEvent(new Event('input'));

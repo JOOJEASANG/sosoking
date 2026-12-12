@@ -1,0 +1,26 @@
+  // Private catalog versions. Daily snapshots and expiry are managed by the worker.
+  match /flixOperations/{id} {
+   allow get, list: if flixAdmin();
+   allow create: if flixAdmin() && id == 'v' + string(request.resource.data.revision)
+    && request.resource.data.keys().hasOnly(['json','revision','createdAt','kind','owner'])
+    && request.resource.data.owner == request.auth.uid
+    && request.resource.data.kind in ['edit','delete','rights']
+    && request.resource.data.createdAt == request.time
+    && request.resource.data.revision is int
+    && request.resource.data.revision == get(/databases/$(database)/documents/flixPublic/catalog).data.revision + 1
+    && request.resource.data.json == get(/databases/$(database)/documents/flixPublic/catalog).data.json
+    && getAfter(/databases/$(database)/documents/flixPublic/catalog).data.revision == request.resource.data.revision;
+  }
+  match /flixDailyOptIn/{uid} {
+   allow get,delete: if flixAdmin() && request.auth.uid == uid;
+   allow create,update: if flixAdmin() && request.auth.uid == uid
+    && request.resource.data.keys().hasOnly(['enabled']) && request.resource.data.enabled is bool;
+  }
+  match /flixOperatorNotes/{id} {
+   allow get, delete: if flixAdmin();
+   allow list: if flixAdmin() && request.query.limit <= 50;
+   allow create, update: if flixAdmin() && id.matches('[a-z0-9-]{1,80}')
+    && request.resource.data.keys().hasOnly(['text','deferred','updatedAt'])
+    && request.resource.data.text is string && request.resource.data.text.size() <= 500
+    && request.resource.data.deferred is bool && request.resource.data.updatedAt == request.time;
+  }

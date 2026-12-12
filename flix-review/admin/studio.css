@@ -535,3 +535,23 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
 #episodeUpdatesList .batch-prepare {border-color:#87c9b6;background:#193a35;color:#d9fff3;border-radius:9px}
 #episodeUpdatesList .episode-update-group,#manualLog {padding:14px;margin-block:12px;border-radius:12px;background:#1c202c;overflow-wrap:anywhere}
 #episodeUpdatesList p,#manualLog p,#channelUsage {font-size:14px;line-height:1.6;color:#d0d7e4}
+
+/* Daily operations */
+#studioSummary .daily-board {order:-10;grid-column:1/-1;width:100%;box-sizing:border-box;border-radius:14px;padding:16px;background:#171d29;border:1px solid #374359}
+.daily-board h2 {font-size:20px;margin:0 0 14px}
+.daily-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:9px;margin-bottom:10px}
+#dailyBoard .daily-grid button {display:flex;align-items:center;text-align:left;justify-content:space-between;gap:8px;min-height:62px;background:#222c40;border:1px solid #435370;border-radius:10px;padding:12px;font-size:15px;color:#eef3ff}
+#dailyBoard .daily-grid button[hidden],#dailyBoard [hidden],#operatorNote[hidden] {display:none!important}
+#dailyBoard .daily-grid button[data-urgent=true] {background:#3c222d;border-color:#9e5069}
+#dailyBoard strong {font-size:19px;font-variant-numeric:tabular-nums}
+#dailyBoard small {color:#c1ccdf;margin-right:10px}
+:is(#dailyBoard,#trackingBoard,#operatorArchive,#operatorNote,.batch-tools) :is(button,summary,select,input:not([type=checkbox])) {min-height:44px;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere}
+#trackingBoard>div {max-height:55vh;overflow:auto;overscroll-behavior:contain}
+#trackingBoard article {border-top:1px solid #394459;padding-block:12px;overflow-wrap:anywhere}
+#trackingBoard article p,#operatorArchive p {color:#d2d9ea;line-height:1.5}
+.batch-tools {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));align-items:center;gap:6px;margin-block:14px}
+.batch-tools>* {min-width:0}
+#operatorNote textarea {width:100%;min-height:80px;box-sizing:border-box}
+#operatorArchive details {border-top:1px solid #475069;padding:8px 0}
+#operatorArchive summary,#trackingBoard summary {cursor:pointer;line-height:1.6}
+@media(max-width:550px){#dailyBoard .daily-grid{grid-template-columns:1fr 1fr}#dailyBoard .daily-grid button{flex-wrap:wrap;font-size:14px;padding:10px}}
