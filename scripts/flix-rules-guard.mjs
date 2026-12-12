@@ -10,6 +10,13 @@ import {requestDeleteRulesUpgrade} from './flix-request-delete-rules-upgrade.mjs
 import {launchRulesUpgrade} from './flix-launch-rules-upgrade.mjs';import fs from 'node:fs';import {pathToFileURL} from 'node:url';
 const normalize=s=>s.replace(/\r\n/g,'\n').trimEnd();
 export function checkRules(proposed,live){const p=normalize(proposed),l=normalize(live);if(p===l)return 'unchanged';
+ const metrics=fs.readFileSync(new URL('./flix-youtube-refresh.rules',import.meta.url),'utf8');
+ if(metrics&&p.includes(metrics)){
+  const prior=p.replace(metrics,'');
+  if(createHash('sha256').update(prior).digest('hex')!=='be8c81fd3ead8a2efd4ce6a1c2d56073f718d38ab433ace59a6a34e850ab9445'||
+     createHash('sha256').update(p).digest('hex')!=='32ed7fe9b6340dc2ea76704ea69612907fc21d82fbf43c477663e6546d47e6d5')throw Error('YouTube refresh rules differ from known migration');
+  checkRules(prior,l);return 'apply';
+ }
  const services=fs.readFileSync(new URL('./flix-studio-services.rules',import.meta.url),'utf8');
  if(p.includes(services)){
   const before=p.replace(services,'').replace('&& validStudioExtras(d) && studioText(d.bio,1500)','&& studioText(d.bio,1500)')

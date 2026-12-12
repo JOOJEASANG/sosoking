@@ -1,3 +1,4 @@
+import {build} from 'esbuild';
 import {assertAdminMobileNav} from './flix-admin-mobile-nav-test.mjs';
 import {chromium} from 'playwright';import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost');const p=path.join('dist-public',u.pathname==='/'?'index.html':u.pathname.endsWith('/')?u.pathname+'index.html':u.pathname);try{res.setHeader('Content-Type',p.endsWith('.js')?'text/javascript':p.endsWith('.json')?'application/json':p.endsWith('.css')?'text/css':p.endsWith('.webp')?'image/webp':'text/html');res.end(fs.readFileSync(p))}catch{res.statusCode=404;res.end()}});await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;try{browser=await chromium.launch();const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port+'/admin/');await page.locator('#authMessage').filter({hasText:'Firebase 연결 준비'}).waitFor();assert.ok(await page.locator('#workspace').isHidden());for(const id of ['creatorVideoManager','creatorVideoList','creatorEpisodeDrop','creatorApply','contentReview','seriesAliases','seriesPlaylist','reclassPanel','reclassApply','autoHistoryLoad','autoHistoryStatus','autoHistoryList','automationLocked','careOverview','careIssues','careEvents','workHidden','manualLookup','trackReport','healthReport','viewerDashboard','statLive','statWatching','statsRefresh','studioNav','studioTitle','candidateRefresh','candidateKind','candidateSort','featured','featuredFixed','intakeAdmin','intakeReload','opsAdmin','searchBudget','healthList','healthRefresh','workSearch','editState','studioDraft','cloudStatus'])assert.equal(await page.locator('#'+id).count(),1);assert.ok(await page.locator('#loginButton').isDisabled());assert.equal(errors.length,0,errors.join('; '));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.ok(await page.locator('#authPanel').evaluate(el=>el.getBoundingClientRect().width<=innerWidth));for(const field of await page.locator('#authPanel input:not([type=hidden])').all())assert.ok(await field.evaluate(el=>{const s=getComputedStyle(el),r=el.getBoundingClientRect();return parseFloat(s.borderTopLeftRadius)>=8&&s.boxSizing==='border-box'&&s.colorScheme==='dark'&&r.right<=innerWidth+1&&r.left>=-1}),'admin login field');console.log('Online admin fails closed without configuration; mobile login UI passed');
@@ -30,6 +31,51 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   window.unmountOps=mountOperations({},'test',()=>true,()=>42);
  });
  await page.locator('#dailyBoard').waitFor();
+ assert.equal(await page.locator('#youtubeMetrics').count(),0);
+ const panelBundle=await build({entryPoints:['flix-review/admin/youtube-panel.js'],bundle:true,platform:'browser',format:'esm',write:false});
+ await page.route('**/admin/youtube-panel-fixture.js',r=>r.fulfill({contentType:'application/javascript',body:panelBundle.outputFiles[0].text}));
+ await page.evaluate(async()=>{
+  const {mountYoutubePanel}=await import('/admin/youtube-panel-fixture.js');
+  const id='aaaaaaaaaaa',comp='ccccccccccc',other='bbbbbbbbbbb';
+  const works=[{title:'여름의 기억',episodes:[{videoId:id,number:1},{videoId:other,number:2}],
+    compilations:[{videoId:comp,title:'여름의 기억 몰아보기'}]}];
+  window.mountMetrics=expired=>{
+   window.refreshCalls=[];
+   window.removeMetrics=mountYoutubePanel({
+    root:document.querySelector('#studioSummary'),active:()=>true,getWorks:()=>works,
+    watch:receive=>{receive({at:Date.now()-(expired?7:1)*3600000,rows:[[id,100,null]]});return ()=>{}},
+    refresh:async(automatic,report)=>{
+     window.refreshCalls.push(automatic);report(3,3);
+     return {json:JSON.stringify({at:Date.now(),rows:[[id,102,1],[other,12,0],[comp,14,1]]}),retryAt:Date.now()+600000};
+    }
+   });
+  };
+  window.mountMetrics(false);
+ });
+ const metrics=page.locator('#youtubeMetrics');
+ await metrics.waitFor({state:'visible',timeout:5000});
+ assert.match(await metrics.innerText(),/1 \/ 3개/);
+ await metrics.locator('summary').click();
+ await metrics.locator('li a').first().waitFor();
+ assert.equal(await metrics.locator('li a').count(),3);
+ assert.match(await metrics.locator('ul').innerText(),/여름의 기억 · 2화/);
+ assert.match(await metrics.locator('ul').innerText(),/몰아보기/);
+ assert.match(await metrics.locator('ul').innerText(),/좋아요 정보 없음/);
+ assert.deepEqual(await page.evaluate(()=>window.refreshCalls),[]);
+ for(const width of [320,390,768,1280]){
+  await page.setViewportSize({width,height:850});
+  assert.ok(await metrics.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth+1),'metric panel overflow '+width);
+ }
+ await metrics.getByRole('button',{name:'지금 갱신'}).click();
+ await metrics.getByText('3 / 3개').waitFor();
+ assert.deepEqual(await page.evaluate(()=>window.refreshCalls),[false]);
+ assert.ok(await metrics.locator('details').isHidden());
+ assert.ok(await metrics.locator('div>button').last().isDisabled());
+ await page.evaluate(()=>{window.removeMetrics();window.mountMetrics(true)});
+ await metrics.getByText('3 / 3개').waitFor();
+ assert.deepEqual(await page.evaluate(()=>window.refreshCalls),[true]);
+ await page.evaluate(()=>window.removeMetrics());
+ assert.equal(await metrics.count(),0);
  assert.match(await page.locator('#dailyBoard').textContent(),/공개 해제 신고2/);
  for(const width of [320,360,390,412,768,820,900,1024,1180,1440]){
    await page.setViewportSize({width,height:844});
