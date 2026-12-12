@@ -46,3 +46,10 @@
 #cinema:fullscreen #cinemaScreen,#cinema.cinema-fallback #cinemaScreen{position:relative;display:block;flex:1 1 0;min-height:0;min-width:0;width:100%;overflow:hidden}
 #cinema:fullscreen #playerWrap,#cinema.cinema-fallback #playerWrap{position:absolute;inset:0;display:block;width:auto;height:auto;max-height:none;min-height:0;max-width:none;min-width:0;margin:0;padding:0;border:0;aspect-ratio:auto}
 #cinema:fullscreen #playerWrap>iframe,#cinema.cinema-fallback #playerWrap>iframe,#cinema:fullscreen #player,#cinema.cinema-fallback #player{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;border:0;margin:0}
+
+#watchStory,.viewer-poll{padding:16px 18px;border:1px solid #3b4b60;border-radius:14px;margin-block:12px;background:#192130;color:#f3f6ff;overflow-wrap:anywhere;line-height:1.66}
+#watchStory strong{color:#9ce7d5;font-size:15px}
+#watchStory p,.viewer-poll p{margin:3px 0 10px;white-space:pre-line;color:#e3eaf3;font-size:15px}
+#watchStory a,.creator-directory-panel>a{color:#a5e5da;text-decoration:underline;text-underline-offset:3px}
+#watchStory summary,.viewer-poll summary{cursor:pointer;font-weight:700;padding-block:6px}
+.viewer-poll button{background:#233047;border:1px solid #536885;color:white;min-height:44px;margin:4px;border-radius:10px;white-space:normal}

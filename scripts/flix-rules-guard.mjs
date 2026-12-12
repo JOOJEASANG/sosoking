@@ -9,7 +9,17 @@ import {feedbackTemplateRulesUpgrade} from './flix-feedback-template-rules-upgra
 import {requestDeleteRulesUpgrade} from './flix-request-delete-rules-upgrade.mjs';
 import {launchRulesUpgrade} from './flix-launch-rules-upgrade.mjs';import fs from 'node:fs';import {pathToFileURL} from 'node:url';
 const normalize=s=>s.replace(/\r\n/g,'\n').trimEnd();
-export function checkRules(proposed,live){const p=normalize(proposed),l=normalize(live);if(p===l)return 'unchanged';const ops=fs.readFileSync(new URL('./flix-operations.rules',import.meta.url),'utf8');
+export function checkRules(proposed,live){const p=normalize(proposed),l=normalize(live);if(p===l)return 'unchanged';
+ const services=fs.readFileSync(new URL('./flix-studio-services.rules',import.meta.url),'utf8');
+ if(p.includes(services)){
+  const before=p.replace(services,'').replace('&& validStudioExtras(d) && studioText(d.bio,1500)','&& studioText(d.bio,1500)')
+    .replace("'channel','video','extra','updatedAt'", "'channel','video','updatedAt'")
+    .replace("'channel','video','extra','catalogName'", "'channel','video','catalogName'");
+  if(createHash('sha256').update(before).digest('hex')!=='c058461c166a97bd92ed0cdb45989113f3e4b9fb30167e83be237693f5f7ecf7'||
+     createHash('sha256').update(p).digest('hex')!=='be8c81fd3ead8a2efd4ce6a1c2d56073f718d38ab433ace59a6a34e850ab9445')throw Error('Studio rules differ from known migration');
+  checkRules(before,l);return 'apply';
+ }
+const ops=fs.readFileSync(new URL('./flix-operations.rules',import.meta.url),'utf8');
 const previousOps=p.replace(ops,'');
 if(previousOps!==p&&createHash('sha256').update(previousOps).digest('hex')==='e0a223af9b50826370d9ec529dc81e739c90b6805f401b7cef6a1e4476c7ca2b'){
  if(l===previousOps)return 'apply';

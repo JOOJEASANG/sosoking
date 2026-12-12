@@ -24,3 +24,16 @@ test('viewer batches five minutes, flushes a hidden tab and stops on consent wit
  allowed=false;await advance(300);assert.equal(writes,7);
  await api.stopViewerStats();assert.equal(intervals.size,0);
 });
+test('survey saves only for an opted in anonymous session and stops after withdrawal',async()=>{
+ const auth={authStateReady:async()=>{},currentUser:{isAnonymous:true,uid:'viewer',metadata:{creationTime:new Date().toISOString()}}};
+ const calls=[],args={...core,initializeApp:()=>({}),getApps:()=>[],firebaseApp:async()=>({options:{}}),getAuth:()=>auth,setPersistence:async()=>{},browserLocalPersistence:{},getFirestore:()=>({}),doc:(_,name,id)=>name+'/'+id,serverTimestamp:()=>1,signOut:async()=>{},runTransaction:async()=>{},document:Object.assign(new EventTarget(),{visibilityState:'visible'}),window:new EventTarget(),setDoc:async(...args)=>calls.push(args)};
+ const src=(await fs.readFile(new URL('./flix-viewer-stats.mjs',import.meta.url),'utf8')).replace(/import\s+[^;]+;/g,'').replace(/export /g,'');
+ const api=Function(...Object.keys(args),src+'\nreturn {startViewerStats,stopViewerStats,sendReaction};')(...Object.values(args));
+ let allowed=true;
+ await api.startViewerStats(()=>({playing:true,workId:'song'}),()=>allowed);
+ try{
+  await api.sendReaction('song','character');assert.equal(calls.length,1);assert.equal(calls[0][0],'flixViewerReactions/viewer_song');
+  allowed=false;await assert.rejects(api.sendReaction('song','mood'));assert.equal(calls.length,1);
+ }finally{await api.stopViewerStats()}
+ await assert.rejects(api.sendReaction('song','story'));
+});

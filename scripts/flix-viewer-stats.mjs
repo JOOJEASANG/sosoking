@@ -1,6 +1,6 @@
 import {initializeApp,getApps} from 'firebase/app';
 import {getAuth,signInAnonymously,setPersistence,browserLocalPersistence,signOut} from 'firebase/auth';
-import {getFirestore,doc,runTransaction,serverTimestamp} from 'firebase/firestore';
+import {getFirestore,doc,runTransaction,serverTimestamp,setDoc} from 'firebase/firestore';
 import {firebaseApp} from './flix-firebase-client.mjs';
 import {dayOf,samplePlayback,STATS_FLUSH_MS,statsPayload} from './flix-stats-core.mjs';
 
@@ -17,6 +17,10 @@ export async function startViewerStats(state,allowed){
   const user=auth.currentUser?.isAnonymous?auth.currentUser:(await signInAnonymously(auth)).user;
   if(control.cancelled||!allowed())return;
   const db=getFirestore(app),uid=user.uid,firstDay=dayOf(Date.parse(user.metadata.creationTime)||Date.now());
+  control.respond=async(workId,answer)=>{
+   if(control.cancelled||!allowed()||auth.currentUser?.uid!==uid)throw Error('통계 참여 상태를 확인하세요.');
+   await setDoc(doc(db,'flixViewerReactions',uid+'_'+workId),{uid,workId,answer,day:dayOf(),updatedAt:serverTimestamp()});
+  };
   let bucket=blank(),day=dayOf(),last=performance.now(),busy=false,lastAttempt=0;
   function tick(){
    const now=performance.now(),newDay=dayOf();
@@ -62,4 +66,9 @@ export async function stopViewerStats(){
  if(control.visibilityHandler)document.removeEventListener('visibilitychange',control.visibilityHandler);
  if(control.pageHide)window.removeEventListener('pagehide',control.pageHide);
  try{if(control.auth)await signOut(control.auth);}catch{}
+}
+
+export async function sendReaction(workId,answer){
+ if(!instance?.respond)throw Error('통계 연결을 확인한 후 다시 시도해 주세요.');
+ await instance.respond(workId,answer);
 }

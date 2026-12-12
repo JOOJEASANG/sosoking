@@ -592,21 +592,32 @@ function renderTracking(rows,gaps,state){
   const failed=!reason&&last?.status==='error',count=counts.get(w.id)||0;
   if(failed)failures++;
   const latest=w.episodes.map(e=>Date.parse(e.publishedAt)).filter(Number.isFinite);
-  const stale=!reason&&latest.length===w.episodes.length&&Date.now()-Math.max(...latest)>30*86400000;
-  return {w,reason,last,failed,count,stale};
+  const stale=!w.hidden&&w.status==='연재 중'&&latest.length>0&&latest.length===w.episodes.length&&
+   Math.floor((Date.now()+32400000)/86400000)-Math.floor(Math.max(...latest)/86400000)>=30;
+  return {w,reason,last,failed,count,stale,latest:latest.length?Math.max(...latest):0};
  });
  function paint(){
   const q=search.value.trim().toLowerCase();list.replaceChildren();
   const visible=records.filter(r=>workMatches(r.w,q)&&[true,r.count,r.failed,r.reason,r.stale][filter.selectedIndex]);
   panel.querySelector('p').textContent=visible.length+'작품 · 순서는 최근 자동 검색이 오래된 채널 기준이며 매일 최대 10채널을 확인합니다.';
-  for(const {w,reason,last,failed,count,stale} of visible){
+  const delayed=records.filter(r=>r.stale).length;
+  panel.querySelector('summary').textContent='작품별 회차 추적 · 연재 확인 '+delayed+'편';
+  if(filter.selectedIndex===4){
+   visible.sort((a,b)=>a.latest-b.latest);
+   panel.querySelector('p').textContent=visible.length+'편 · 원본의 최신 공개일 기준입니다. 휴재·완결 여부와 누락된 회차를 채널에서 확인해 주세요.';
+  }
+  for(const {w,reason,last,failed,count,stale,latest} of visible){
    const line=el('article'),label=w.displayTitle||w.title;
    const pos=queue.indexOf(w.sourceChannelId)+1;
    line.append(el('strong',label+' · 등록 '+w.episodes.length+'편'),el('p',[
     reason?'자동 검색 제외 · '+reason:failed?'검색 실패':last?.status==='pending'?'검색 중':'추적 대상',
     reason?'':'예상 순서 '+pos+'번',last?.at&&!reason?'최근 검색 '+new Date(last.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'',
-    stale?'30일 이상 공개 회차 없음':'',count?'후보 '+count+'개':''
+    stale?'연재 확인 · 최근 공개 '+new Date(latest).toISOString().slice(0,10):'',count?'후보 '+count+'개':''
    ].filter(Boolean).join(' · ')));
+   if(stale&&/^UC[\w-]{22}$/.test(w.sourceChannelId)){
+    const channel=el('a','원본 채널 확인');channel.href='https://www.youtube.com/channel/'+w.sourceChannelId+'/videos';
+    channel.target='_blank';channel.rel='noopener noreferrer';line.append(channel);
+   }
    line.append(button('작품 수정',()=>openOperatorWork(w.id)));
    if(!reason)line.append(button(failed?'다시 검색':'지금 검색',()=>{
     if(hasCatalogChanges()||hasEditorChanges())return msg('변경사항을 먼저 정리하세요.');
@@ -617,6 +628,7 @@ function renderTracking(rows,gaps,state){
  }
  search.oninput=filter.onchange=paint;
  panel.ontoggle=()=>{if(panel.open)paint()};
+ panel.querySelector('summary').textContent='작품별 회차 추적 · 연재 확인 '+records.filter(r=>r.stale).length+'편';
  if(panel.open)paint();
  document.dispatchEvent(new CustomEvent('operator-counts',{detail:{updates:rows.length,gaps:gaps.length,failed:failures}}));
 }

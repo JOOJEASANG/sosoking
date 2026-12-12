@@ -18,6 +18,8 @@ if(play&&/^[1-9]\d{0,4}$/.test(ep||'')){
 }
 
 // Search the already rendered, crawlable catalog without database reads.
+import {showStory} from './creator-display.js';
+import {detailIntroduction,confirmedSynopsis} from './work-information.js';
 import {hasGenre} from './curation-core.js';
 import {isCurrentDetail,isCurrentEpisode} from './publication-view.js';
 const search=document.getElementById('discoverySearch');if(search){const cards=[...document.querySelectorAll('[data-discovery-card]')],count=document.getElementById('discoveryCount'),empty=document.getElementById('discoveryEmpty');const apply=()=>{const q=search.value.trim().normalize('NFKC').toLocaleLowerCase('ko');let n=0;for(const card of cards){card.hidden=card.dataset.unpublished==='true'||!card.textContent.normalize('NFKC').toLocaleLowerCase('ko').includes(q);if(!card.hidden)n++}count.textContent=n+'개';empty.hidden=n!==0||!q};search.addEventListener('input',apply);}
@@ -41,6 +43,13 @@ function applyLiveGenres(items){
   const card=node.querySelector('[data-live-genre]'),detail=node.querySelector('[data-live-detail-genre]');
   if(card)card.textContent='AI '+w.type+' · '+w.genre;if(node.matches('[data-discovery-card]')){const meta=node.querySelector('[data-live-work-meta]');if(meta)meta.textContent=w.creator+' · '+w.episodes.length+'개 영상';}
   if(detail)detail.textContent=w.genre;
+  const hook=node.querySelector('[data-live-hook]');
+  if(hook){
+   const text=detailIntroduction(w),synopsis=confirmedSynopsis(w);
+   hook.textContent=synopsis?.text===text?synopsis.label+' · '+text:text;
+   const story=node.closest('#seoWorkContent')?.querySelector('[data-live-story]');
+   if(story)showStory(story,w);
+  }
  }
  search?.dispatchEvent(new Event('input'));
 }
