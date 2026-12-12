@@ -1,3 +1,6 @@
+import {mountYoutubePanel} from './youtube-panel.js';
+import {refreshCounts} from '../../scripts/flix-admin-youtube-refresh.mjs';
+let stopYoutube;
 import {searchBudget} from '../../scripts/flix-operations-core.mjs';
 import {mountOperations,journal} from './operations.js';
 let stopOperations;
@@ -70,7 +73,7 @@ function logPublication(uid,revision,baseline,items){
  for(const w of old.values())changes.push('삭제 '+(w.displayTitle||w.title));
  showPublicationLog(uid,new Date().toLocaleString('ko-KR')+' · 버전 '+revision+' · '+(changes.join(', ')||'순서 변경'));
 }
-let refreshUnlockTimer;function disable(){stopOperations?.();stopOperations=null;$('manualLog')?.remove();stopAdminAlerts?.();stopAdminAlerts=null;historyEpoch++;if($('autoHistoryList'))$('autoHistoryList').replaceChildren();if($('autoHistoryStatus'))$('autoHistoryStatus').textContent='조회 대기';if($('autoHistoryLoad'))$('autoHistoryLoad').disabled=false;resetLookup();latestHealth=[];latestHealthAt=0;if($('healthList'))$('healthList').replaceChildren();if($('healthReport'))$('healthReport').textContent='재생 상태 기록 확인 중';if($('intakeList'))$('intakeList').replaceChildren();if($('intakeStatus'))$('intakeStatus').textContent='조회 대기';clearTimeout(refreshUnlockTimer);if($('candidateRefresh'))$('candidateRefresh').disabled=true;document.body.classList.remove('studio-authenticated');stopStats?.();stopStats=null;for(const stop of unsubscribers)stop();unsubscribers=[];authorizedUid=null;revision=0;$('workspace').hidden=true;$('publish').disabled=true;connectOnlineLookup(null);connectDirectPublish(null);connectQuickPublish(null);connectWorkDelete(null);connectCuration(null);setCuration({});setOnlineCatalog([]);setEpisodeUpdates([])}
+let refreshUnlockTimer;function disable(){stopYoutube?.();stopYoutube=null;stopOperations?.();stopOperations=null;$('manualLog')?.remove();stopAdminAlerts?.();stopAdminAlerts=null;historyEpoch++;if($('autoHistoryList'))$('autoHistoryList').replaceChildren();if($('autoHistoryStatus'))$('autoHistoryStatus').textContent='조회 대기';if($('autoHistoryLoad'))$('autoHistoryLoad').disabled=false;resetLookup();latestHealth=[];latestHealthAt=0;if($('healthList'))$('healthList').replaceChildren();if($('healthReport'))$('healthReport').textContent='재생 상태 기록 확인 중';if($('intakeList'))$('intakeList').replaceChildren();if($('intakeStatus'))$('intakeStatus').textContent='조회 대기';clearTimeout(refreshUnlockTimer);if($('candidateRefresh'))$('candidateRefresh').disabled=true;document.body.classList.remove('studio-authenticated');stopStats?.();stopStats=null;for(const stop of unsubscribers)stop();unsubscribers=[];authorizedUid=null;revision=0;$('workspace').hidden=true;$('publish').disabled=true;connectOnlineLookup(null);connectDirectPublish(null);connectQuickPublish(null);connectWorkDelete(null);connectCuration(null);setCuration({});setOnlineCatalog([]);setEpisodeUpdates([])}
 const sameUser=(uid,token)=>auth?.currentUser?.uid===uid&&epoch===token;
 async function loadCloud(uid,token){const snap=await getDocFromServer(doc(db,'flixPublic','catalog'));let items,rev=0;if(snap.exists()){const d=snap.data();if(!Number.isInteger(d.revision)||d.revision<1)throw Error('공개 데이터 버전 오류');items=JSON.parse(d.json);rev=d.revision}else throw Error('운영 카탈로그가 없습니다. 기존 샘플로 대체하지 않습니다.');if(!sameUser(uid,token))return;resetLookup();setOnlineCatalog(items);revision=rev;authorizedUid=uid;showPublicationLog(uid);
 connectOnlineLookup(async (text,{force=false,directOnly=false}={})=>{
@@ -95,7 +98,21 @@ connectOnlineLookup(async (text,{force=false,directOnly=false}={})=>{
   // A server snapshot may have already delivered a terminal result.
   return null;
  }catch(e){lookupMode='direct';lookupRequestId=null;if(e.code==='permission-denied')throw Error('조회 요청 제한 또는 관리자 권한 오류입니다. 기존 요청이 있는지 확인하고 다시 시도하세요.');throw e;}
-});connectDirectPublish(options=>publishCatalog(true,options));$('workspace').hidden=false;document.body.classList.add('studio-authenticated');$('publish').disabled=false;const requestedWork=new URLSearchParams(location.search).get('work');if(requestedWork&&selectWorkForEditing(requestedWork))showStudio('works');else showStudio(['intake','works','overview','links','updates','genres','moderation','review','stats','ops','backup'].includes(new URLSearchParams(location.search).get('panel'))?new URLSearchParams(location.search).get('panel'):'overview');stopOperations?.();stopOperations=mountOperations(db,uid,()=>sameUser(uid,token)&&authorizedUid===uid,()=>revision);setEpisodeUpdates([]);connectAutomation(uid,token);stopAdminAlerts?.();stopAdminAlerts=mountAdminAlerts($('studioSummary'),{db,auth,allowed:()=>sameUser(uid,token)&&authorizedUid===uid,onCounts:counts=>{
+});connectDirectPublish(options=>publishCatalog(true,options));$('workspace').hidden=false;document.body.classList.add('studio-authenticated');$('publish').disabled=false;const requestedWork=new URLSearchParams(location.search).get('work');if(requestedWork&&selectWorkForEditing(requestedWork))showStudio('works');else showStudio(['intake','works','overview','links','updates','genres','moderation','review','stats','ops','backup'].includes(new URLSearchParams(location.search).get('panel'))?new URLSearchParams(location.search).get('panel'):'overview');stopOperations?.();stopOperations=mountOperations(db,uid,()=>sameUser(uid,token)&&authorizedUid===uid,()=>revision);
+const active=()=>sameUser(uid,token)&&authorizedUid===uid;
+stopYoutube?.();
+stopYoutube=mountYoutubePanel({
+ root:$('studioSummary'),active,getWorks:getPublishedCatalog,
+ watch:(receive,error)=>onSnapshot(doc(db,'flixPublic','recommendations'),{includeMetadataChanges:true},snap=>{
+  if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)receive(snap.data()?.youtubeStats);
+ },error),
+ refresh:(automatic,progress)=>{
+  const base=revision;
+  return refreshCounts({db,uid,automatic,progress,works:getPublishedCatalog(),revision:base,
+   active:()=>active()&&revision===base,config:browserLookupConfig});
+ }
+});
+setEpisodeUpdates([]);connectAutomation(uid,token);stopAdminAlerts?.();stopAdminAlerts=mountAdminAlerts($('studioSummary'),{db,auth,allowed:()=>sameUser(uid,token)&&authorizedUid===uid,onCounts:counts=>{
  const total=totalAlertCount(counts);
  setAdminAlertBadge($('studioCreatorsNav'),total);
  if(counts)document.dispatchEvent(new CustomEvent('operator-counts',{detail:{creators:Object.values(counts).some(n=>n===null)?null:total}}));

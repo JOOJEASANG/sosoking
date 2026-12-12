@@ -182,3 +182,84 @@ test('one anonymous reaction per browser and work, raw ballots stay private',asy
  await assertSucceeds(setDoc(ref(browser),data));await assertFails(setDoc(ref(browser),data));
  await assertFails(getDoc(ref(studioUser('inbox'))));await assertFails(getDoc(ref(browser)));
 });
+
+import {refreshCounts} from './flix-admin-youtube-refresh.mjs';
+const countRef=db=>doc(db,'flixPublic','recommendations');
+const countLock=db=>doc(db,'flixAutomation','youtubeRefresh');
+const countWorks=[{id:'fixture',title:'테스트',episodes:Array.from({length:405},(_,i)=>({videoId:String(i).padStart(11,'a')}))}];
+async function setupCounts(){
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await deleteDoc(countLock(db));
+  await setDoc(doc(db,'flixPublic','catalog'),{revision:40,json:JSON.stringify(countWorks)});
+  await setDoc(countRef(db),{ranked:['untouched'],youtubeStats:'old',version:'editorial-watch-v2'});
+ });
+}
+const mockVideos=async url=>({ok:true,json:async()=>({items:new URL(url).searchParams.get('id').split(',').map(id=>({
+ id,status:{privacyStatus:'public',embeddable:true},statistics:{viewCount:'1000',likeCount:'0'},
+ contentDetails:{duration:'PT1M'},snippet:{title:'통계 원본',channelTitle:'예시',channelId:'UC'+'z'.repeat(22),description:'',publishedAt:'2026-12-03T10:00:00Z'}
+}))})});
+const countContext=(db,fetcher)=>({db,uid:'owner',works:countWorks,revision:40,active:()=>true,config:async()=>({publicApiKey:'test-only'}),fetcher});
+test('admin count refresh uses 9 batches for 405 originals, deduplicates concurrent requests and leaves rankings alone',async()=>{
+ await setupCounts();
+ const first=adminDb(),second=adminDb(),ordinary=env.authenticatedContext('ordinary').firestore();
+ let calls=0;
+ const fetcher=async url=>{calls++;return mockVideos(url)};
+ await assert.rejects(refreshCounts({...countContext(ordinary,fetcher),uid:'ordinary'}));
+ assert.equal(calls,0);
+ const responses=await Promise.all([refreshCounts(countContext(first,fetcher)),refreshCounts(countContext(second,fetcher))]);
+ assert.equal(responses.filter(x=>x.skipped).length,1);
+ assert.equal(calls,9);
+ const rec=(await getDoc(countRef(first))).data();
+ assert.deepEqual(rec.ranked,['untouched']);assert.equal(rec.version,'editorial-watch-v2');
+ const result=JSON.parse(rec.youtubeStats);
+ assert.equal(result.rows.length,405);assert.deepEqual(result.rows[0].slice(1),[1000,0]);
+ assert.equal((await getDoc(countLock(first))).data().state,'done');
+ assert.equal((await refreshCounts({...countContext(first,fetcher),automatic:true})).skipped,true);
+ assert.equal(calls,9);
+});
+test('count publication requires a new admin reservation and a matching catalog, malformed and ranking writes stay denied',async()=>{
+ await setupCounts();
+ const db=adminDb(),guest=env.unauthenticatedContext().firestore(),member=env.authenticatedContext('member').firestore();
+ const request={owner:'owner',state:'started',id:'count-reservation-0',startedAt:serverTimestamp(),revision:40};
+ const json=JSON.stringify({at:Date.now(),rows:[['aaaaaaaaaaa',10,null]]});
+ await assertFails(getDoc(countLock(guest)));
+ await assertFails(getDoc(countLock(member)));
+ await assertFails(setDoc(countLock(member),{...request,owner:'member'}));
+ await assertFails(setDoc(countRef(db),{youtubeStats:json},{merge:true}));
+ await assertFails(setDoc(countLock(db),{...request,revision:39}));
+ await assertSucceeds(setDoc(countLock(db),request));
+ await assertFails(setDoc(countLock(db),request));
+ function save(fields){
+  const batch=writeBatch(db);
+  batch.update(countLock(db),{state:'done'});batch.update(countRef(db),fields);return batch.commit();
+ }
+ await assertFails(save({ranked:['forged'],youtubeStats:json}));
+ await assertFails(save({youtubeStats:'{"rows": "bad data"}'}));
+ await assertFails(save({youtubeStats:'x'.repeat(180001)}));
+ await assertFails(setDoc(countRef(guest),{youtubeStats:json},{merge:true}));
+ await assertFails(setDoc(countRef(member),{youtubeStats:json},{merge:true}));
+ await assertSucceeds(save({youtubeStats:json}));
+ await assertFails(setDoc(countRef(db),{youtubeStats:json+' '},{merge:true}));
+});
+test('a batch failure, newer server counts or a changed catalog cancels publication and does not publish partial rows',async()=>{
+ for(const scenario of ['quota','server','revision']){
+  await setupCounts();
+  const db=adminDb();
+  let n=0;
+  const fetcher=async url=>{
+   if(++n===2){
+    if(scenario==='quota')return {ok:false,status:403};
+    await env.withSecurityRulesDisabled(async ctx=>{
+     if(scenario==='server')await setDoc(countRef(ctx.firestore()),{youtubeStats:'newer'},{merge:true});
+     else await setDoc(doc(ctx.firestore(),'flixPublic','catalog'),{revision:41},{merge:true});
+    });
+   }
+   return mockVideos(url);
+  };
+  await assert.rejects(refreshCounts(countContext(db,fetcher)));
+  assert.equal((await getDoc(countRef(db))).data().youtubeStats,scenario==='server'?'newer':'old');
+  assert.equal((await getDoc(countLock(db))).data().state,'failed');
+  if(scenario==='quota')assert.equal(n,2);
+ }
+});

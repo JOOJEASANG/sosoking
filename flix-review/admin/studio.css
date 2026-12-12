@@ -555,3 +555,34 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
 #operatorArchive details {border-top:1px solid #475069;padding:8px 0}
 #operatorArchive summary,#trackingBoard summary {cursor:pointer;line-height:1.6}
 @media(max-width:550px){#dailyBoard .daily-grid{grid-template-columns:1fr 1fr}#dailyBoard .daily-grid button{flex-wrap:wrap;font-size:14px;padding:10px}}
+
+/* Original video counts share the operations overview with today's tasks. */
+#studioSummary #youtubeMetrics{order:-9;grid-column:1/-1;min-width:0;width:100%;box-sizing:border-box;padding:16px;background:#171d29;border:1px solid #374359;border-radius:14px;color:#eef3ff;font-size:15px;line-height:1.5}
+#youtubeMetrics :is(h2,p,dl,dd,ul){margin:0;padding:0}
+#youtubeMetrics h2{font-size:19px}
+#youtubeMetrics>div,#youtubeMetrics li{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#youtubeMetrics>div>span{background:#1d3b37;color:#a4f3d8;border-radius:20px;font-size:14px;padding:4px 12px;font-weight:650}
+#youtubeMetrics span[data-warn=true]{background:#462f20;color:#ffdb9d}
+#youtubeMetrics dl{display:grid;grid-template-columns:1.4fr 1fr .7fr;gap:10px; margin-block:12px}
+#youtubeMetrics dl>div{background:#212c40;border-radius:10px;padding:12px;min-width:0}
+#youtubeMetrics dt,#youtubeMetrics p,#youtubeMetrics li span{font-size:14px;color:#c6d4ec}
+#youtubeMetrics dd{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#youtubeMetrics button,#youtubeMetrics summary,#youtubeMetrics li a{min-height:44px;cursor:pointer;overflow-wrap:anywhere}
+#youtubeMetrics summary{line-height:1.55;padding-block:10px;box-sizing:border-box;font-weight:650}
+#youtubeMetrics li{border-top:1px solid #354762}
+#youtubeMetrics li a{color:#b2deff;display:flex;align-items:center;flex:1;min-width:0}
+#youtubeMetrics ul{max-height:340px;overflow:auto;overscroll-behavior:contain}
+#youtubeMetrics details{margin-bottom:10px}
+#youtubeMetrics>div p{white-space:pre-line;word-break:keep-all}
+#youtubeMetrics p[role=status]:not(:empty){margin-top:10px;color:#e2ecff}
+#youtubeMetrics>div>button{background:#165249;color:#e2fff5;border:1px solid #68bfb0;border-radius:9px;font-weight:700;min-width:118px}
+#youtubeMetrics button:disabled{opacity:.82;cursor:default}
+#youtubeMetrics [hidden]{display:none!important}
+@media(max-width:670px){
+ #studioSummary #youtubeMetrics{padding:12px}
+ #youtubeMetrics dl{grid-template-columns:1.35fr 1fr;gap:6px}
+ #youtubeMetrics dl>div{padding:10px}
+ #youtubeMetrics dl>div:first-child{grid-column:1/-1}
+ #youtubeMetrics dd{font-size:16px}
+ #youtubeMetrics button{width:100%}
+}

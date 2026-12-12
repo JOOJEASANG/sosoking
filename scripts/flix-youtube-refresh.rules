@@ -1,0 +1,34 @@
+  // A verified admin can only refresh the public count snapshot, never the rankings.
+  match /flixAutomation/youtubeRefresh {
+   allow get: if flixAdmin();
+   function reserveCounts() {
+    let d = request.resource.data;
+    return d.keys().hasOnly(['id','owner','revision','startedAt','state'])
+      && d.id.matches('^[a-zA-Z0-9-]{16,80}$') && d.owner == request.auth.uid
+      && d.revision == get(/databases/$(database)/documents/flixPublic/catalog).data.revision
+      && d.state == 'started' && d.startedAt == request.time;
+   }
+   function finishCounts() {
+    return resource.data.owner == request.auth.uid && resource.data.state == 'started'
+      && request.time < resource.data.startedAt + duration.value(10,'m')
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state'])
+      && request.resource.data.state in ['done','failed'];
+   }
+   allow create: if flixAdmin() && reserveCounts();
+   allow update: if flixAdmin() && (finishCounts() ||
+    (request.time >= resource.data.startedAt + duration.value(10,'m') && reserveCounts()));
+  }
+  match /flixPublic/recommendations {
+   function validCountRefresh() {
+    let lock = /databases/$(database)/documents/flixAutomation/youtubeRefresh;
+    let claim = get(lock).data;
+    let row = '\\["[a-zA-Z0-9_-]{11}",(null|[0-9]{1,16}),(null|[0-9]{1,16})\\]';
+    let value = request.resource.data.youtubeStats;
+    return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['youtubeStats'])
+      && claim.owner == request.auth.uid && claim.state == 'started' && getAfter(lock).data.state == 'done'
+      && claim.revision == getAfter(/databases/$(database)/documents/flixPublic/catalog).data.revision
+      && value is string && value.size() <= 180000
+      && value.matches('^[{]"at":[0-9]{13},"rows":\\[' + row + '(,' + row + ')*\\][}]$');
+   }
+   allow update: if flixAdmin() && validCountRefresh();
+  }
