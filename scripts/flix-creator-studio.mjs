@@ -2,6 +2,7 @@ import {getFirestore,doc,collection,query,where,orderBy,documentId,limit,startAf
 import {getAuth,signInWithPopup,GoogleAuthProvider} from 'firebase/auth';
 import {memberApp} from './flix-admin-session.mjs';
 import {mountPartnership} from './flix-studio-requests.mjs';
+import {appendInterview} from '../public/flix/creator-display.js';
 import {getStory,picks,socialUrl} from '../public/flix/creator-stories.js';
 import {firebaseApp} from './flix-firebase-client.mjs';
 import {creatorChannel} from './flix-approval-plan.mjs';
@@ -40,6 +41,16 @@ const metrics=works.length?await readRecommendations().catch(()=>null):null,metr
  if(w.id===extra.lead)card.append(el('small','대표작'));
  if(story?.pick)card.append(el('small',picks[story.pick]));
  card.append(el('strong',w.displayTitle||w.title),el('small',[w.type,w.genre,w.status,w.episodes.length+'회'].filter(Boolean).join(' · ')));if(thumb){const stats=el('small',youtubeCountDisplay(metricIndex,thumb).replace('YouTube ','YouTube 대표 영상 · '));stats.className='muted';card.append(stats)}if(story?.hook)card.append(el('p',story.hook));grid.append(card)}if(!works.length)grid.append(empty(catalogAvailable?'현재 공개된 작품이 없습니다.':'작품 목록을 불러오지 못했습니다.'));
+ let interviews;
+ for(const work of works){
+  const story=getStory(work);
+  if(!story?.answer1&&!story?.answer2)continue;
+  if(!interviews){
+   interviews=publicSection(root,'studio-interviews','제작자 인터뷰');
+   nav.append(link('인터뷰','#studio-interviews'));
+  }
+  appendInterview(interviews,story,work.displayTitle||work.title);
+ }
 const about=publicSection(root,'studio-about','제작자 소개');about.append(el('p',d.bio||'등록된 소개가 없습니다.'));
  if(extra.milestones)about.append(el('h3','활동과 수상 이력'),el('p',extra.milestones));}
 async function start(){if(mode==='admin'){location.replace('/admin/creators/?tab=profiles');return}if(mode==='edit'){location.replace('/creator-studio/approval/?tab=profile');return}db=getFirestore(await firebaseApp());if(id){await showDetail(id);return}

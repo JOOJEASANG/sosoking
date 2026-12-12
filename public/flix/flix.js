@@ -114,7 +114,16 @@ if(h&&!h.done&&dur){const line=node('span',undefined,'progress-track'),fill=node
 function section(title,items,mode='rail',more=null){if(items.length&&!items[0].w)items=grouped(items);else if(title==='이어서 보기'){const ids=new Set(grouped(items.map(x=>x.w)).map(x=>x.id));items=items.filter(x=>ids.has(x.w.id))}if(!items.length)return;const s=node('section',undefined,'section'),head=node('div',undefined,'section-head');head.append(node('h2',title));if(more){const b=btn('전체 보기',more);b.className='text-button';head.append(b)}s.append(head);const g=node('div',undefined,mode==='rail'?'rail':'grid');items.forEach(x=>g.append(x.w?card(x.w,x.i):card(x)));s.append(g);$('listing').append(s)}
 const viewStates=new Map(),filterIds=['search','statusFilter','timeFilter','episodeFilter','runtimeFilter','yearFilter','sortFilter'];
 const viewKey=(t,c='')=>t==='creator'?'creator:'+c:t;
-function go(t,options={}){if(current){closeWatch(true);window.history.replaceState(null,'')}viewStates.set(viewKey(tab,creatorFilter),{type,genre,query:creatorQuery,filters:filterIds.map(id=>$(id).value),scroll:window.scrollY});const nextCreator=options.creator||'',preset=options.reset===true||Object.hasOwn(options,'type')||Object.hasOwn(options,'status'),old=preset?null:viewStates.get(viewKey(t,nextCreator));creatorFilter=nextCreator;creatorQuery=old?.query||'';tab=t;type=options.type??old?.type??'';genre=old?.genre||'';filterIds.forEach((id,i)=>$(id).value=old?.filters[i]||'');if(Object.hasOwn(options,'status'))$('statusFilter').value=options.status;render();updateViewerPage(viewerTabPath(tab),({my:'마이페이지',search:'작품 검색',browse:'작품 둘러보기',latest:'신규 회차'})[tab]||'소소킹',null);window.scrollTo(0,old?.scroll||0);if(t==='search')$('search').focus({preventScroll:true});else ($('pageTitle').hidden?$('mainContent'):$('pageTitle')).focus({preventScroll:true})}
+function listState(){
+ return {sosoList:true,tab,creator:creatorFilter,type,genre,query:creatorQuery,filters:filterIds.map(id=>$(id).value),scroll:window.scrollY};
+}
+function go(t,options={}){
+ const remember=!!current||window.history.state?.sosoList;
+ if(current)closeWatch(true);
+ viewStates.set(viewKey(tab,creatorFilter),listState());
+ const nextCreator=options.creator||'',preset=options.reset===true||Object.hasOwn(options,'type')||Object.hasOwn(options,'status'),old=preset?null:options.restore||viewStates.get(viewKey(t,nextCreator));creatorFilter=nextCreator;creatorQuery=old?.query||'';tab=t;type=options.type??old?.type??'';genre=old?.genre||'';filterIds.forEach((id,i)=>$(id).value=old?.filters[i]||'');if(Object.hasOwn(options,'status'))$('statusFilter').value=options.status;render();updateViewerPage(viewerTabPath(tab),({my:'마이페이지',search:'작품 검색',browse:'작품 둘러보기',latest:'신규 회차'})[tab]||'소소킹',null);window.scrollTo(0,old?.scroll||0);
+ if(remember)window.history.replaceState(listState(),'');
+ if(t==='search')$('search').focus({preventScroll:true});else ($('pageTitle').hidden?$('mainContent'):$('pageTitle')).focus({preventScroll:true})}
 function recommendedWorks(){const byId=new Map(catalog.map(w=>[w.id,w])),ids=[...catalog.filter(w=>w.featuredFixed).map(w=>w.id),...catalog.filter(w=>w.featured).map(w=>w.id),...(recommendations?.ranked||[]),...catalog.map(w=>w.id)];return grouped([...new Set(ids)].map(id=>byId.get(id)).filter(Boolean)).slice(0,5)}
 function hero(w){const root=$('hero');root.replaceChildren();const art=node('div',undefined,'hero-art');art.append(imageFor(w.episodes[0],true));root.append(art);const body=node('div',undefined,'hero-copy');body.append(node('span',w.featuredFixed||w.featured?'오늘의 추천 · 운영자 선정':'소소킹 추천','eyebrow'),node('h1',groupTitle(w)),node('p',w.genre+' · '+w.language+' · '+groupStatus(w)+' · '+(groupMembers(w).length>1?groupMembers(w).length+'개 시즌 · ':'')+groupMembers(w).reduce((n,x)=>n+x.episodes.length,0)+'회','hero-meta'),node('p',workDescription(w),'hero-description'));const actions=node('div',undefined,'hero-actions'),play=btn('▶ '+(seriesProgress(w)?'이어보기':'바로 시청'),()=>openSeries(w));play.setAttribute('aria-label',w.title+' 바로 시청');play.className='primary';const save=btn(groupFavorite(w)?'✓ 찜 완료':'+ 찜하기',()=>{toggleFavorite(w);render()});actions.append(play,save);body.append(actions);const list=recommendedWorks();if(list.length>1&&!catalog.some(x=>x.featuredFixed)){const controls=node('div',undefined,'hero-controls');list.forEach((x,i)=>{const b=btn(String(i+1),()=>{heroIndex=i;hero(x)});b.setAttribute('aria-label',x.title+' 추천 보기');b.setAttribute('aria-pressed',String(x.id===w.id));controls.append(b)});const pause=btn(heroPaused?'자동 넘김 재개':'자동 넘김 멈춤',()=>{heroPaused=!heroPaused;write('heroPaused',heroPaused);pause.textContent=heroPaused?'자동 넘김 재개':'자동 넘김 멈춤';pause.setAttribute('aria-pressed',String(heroPaused))});pause.className='hero-pause';pause.setAttribute('aria-pressed',String(heroPaused));controls.append(pause);body.append(controls)}root.append(body)}
 // Creator search runs entirely against the loaded catalogue.
@@ -181,7 +190,7 @@ function getApi(){if(window.YT?.Player)return Promise.resolve(window.YT);if(!api
 let restoringWatch=false;
 function openWork(w,selected=null,compilation=null){
  if(!current&&!restoringWatch){
-  window.history.replaceState({sosoList:true,tab,creator:creatorFilter,type,genre,query:creatorQuery,filters:filterIds.map(id=>$(id).value),scroll:window.scrollY},'',location.href);
+  window.history.replaceState(listState(),'');
   window.history.pushState({sosoPlayer:true},'',location.href);
  }
 trackViewer('work_open',w.id);if(current)closeWatch(true);scroll=window.scrollY;const origin=document.activeElement;watchOrigin={id:origin?.id,work:origin?.dataset.work,episode:origin?.dataset.episode,hero:$('hero').contains(origin)};current=w;currentCompilation=null;const last=progress(w);index=selected??last?.i??w.episodes.findIndex(e=>!history[epKey(w,e)]?.done);if(index<0)index=0;$('listing').hidden=true;document.querySelector('.intro').hidden=true;$('watch').hidden=false;$('myTools').hidden=true;$('personalPanel').hidden=true;$('calendarPanel').hidden=true;$('submitPanel').hidden=true;document.body.classList.add('watching');window.scrollTo(0,0);landscapeDismissed=false;syncLandscape();loadEpisode(index,compilation);$('watchTitle').focus({preventScroll:true})}
@@ -219,9 +228,7 @@ function jumpTo(id){
 window.addEventListener('popstate',({state})=>{
  if(!state?.sosoPlayer){
   if(state?.sosoList&&(!current||tab!==state.tab||creatorFilter!==state.creator)){
-   if(current)closeWatch(true);
-   if(state.tab!==tab||state.creator!==creatorFilter)viewStates.set(viewKey(state.tab,state.creator),state);
-   go(state.tab,{creator:state.creator});
+   go(state.tab,{creator:state.creator,restore:state});
    return;
   }
   if(current){

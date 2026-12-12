@@ -20,6 +20,19 @@ try{
   for(const id of ['creatorSearch','creatorSort'])assert.ok(await page.locator('#'+id).evaluate(el=>{const s=getComputedStyle(el),r=el.getBoundingClientRect();return parseFloat(s.borderTopLeftRadius)>=8&&s.boxSizing==='border-box'&&s.colorScheme==='dark'&&r.right<=innerWidth+1&&r.left>=-1}),'creator directory control '+id+' at '+width);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'directory overflow '+width);
   for(const a of await page.locator('header nav a').all())assert.ok((await a.boundingBox()).height>=44);
+  await page.evaluate(async()=>{
+   const {appendInterview}=await import('/creator-display.js');
+   const root=document.querySelector('#detail');
+   root.hidden=false;
+   const section=document.createElement('section');
+   section.id='studio-interviews';root.append(section);
+   appendInterview(section,{},'답변 없는 작품');
+   appendInterview(section,{answer2:'마지막 열차를 눈여겨보세요.',body:'비공개'},'밤의 우편국');
+  });
+  assert.equal(await page.locator('#studio-interviews summary').count(),1);
+  await page.getByText('밤의 우편국',{exact:true}).click();
+  assert.equal(await page.locator('#studio-interviews p').innerText(),'마지막 열차를 눈여겨보세요.');
+  assert.doesNotMatch(await page.locator('#studio-interviews').textContent(),/비공개|답변 없는 작품/);
   await page.goto(base+'/creator-studio/approval/');await page.locator('#creatorWorkspaceNav').waitFor({state:'visible'});assert.equal(await page.locator('html').getAttribute('data-workspace'),'creator');assert.equal(await page.locator('header nav a').count(),1);assert.ok(await page.locator('#body').isVisible());assert.equal(await page.locator('#creatorWorkspaceNav a').count(),4);assert.ok(await page.locator('link[href*="link-buttons.css"]').count());assert.ok(await page.locator('#creatorWorkspaceNav a').first().evaluate(a=>parseFloat(getComputedStyle(a).borderTopWidth)>=1&&getComputedStyle(a).borderRadius==='4px'));assert.match(await page.locator('#body').textContent(),/예시 AI 스튜디오/);assert.equal(await page.locator('#workspaceCreatorName').textContent(),'예시 AI 스튜디오');assert.ok(await page.locator('#workspaceCreatorBrand').isVisible());assert.ok(await page.locator('#workspaceSiteBrand').isHidden());assert.equal(await page.locator('#publicBottomNav').count(),0);assert.equal(await page.locator('#creatorWorkspaceNav').evaluate(el=>getComputedStyle(el).position),width<=900?'fixed':'sticky');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'guest preview overflow '+width);
   await page.goto(base+'/admin/creators/');await page.locator('#heading').waitFor();assert.equal(await page.locator('html').getAttribute('data-workspace'),'admin');assert.ok(await page.locator('#workspaceSiteBrand').isVisible());assert.ok(await page.locator('#workspaceCreatorBrand').isHidden());assert.ok(await page.locator('#body').isHidden());assert.ok(await page.locator('#adminMobileNav').isHidden());
   await page.evaluate(()=>{const root=document.querySelector('#body');root.hidden=false;root.innerHTML='<div class="studio-actions creator-admin-actions"><button type="button">목록 새로고침</button><a href="/admin/creators/?preview=creator">제작자 공간 미리보기</a><details><summary>추가 관리 · 채널 등록 및 기존 안내문</summary></details></div><nav class="approval-tabs"><button aria-pressed="true">인증 신청</button><button>작품 소개 동의</button><button>소개 신청</button><button>등록 채널</button></nav><section class="approval-list"><article><span class="state-label" data-state="approved">제작자 동의 완료</span><h2>작품 제목</h2><p></p><button data-tone="primary">승인</button><button class="request-delete">신청 삭제</button></article></section>';root.querySelector('p').textContent='UC'+'a'.repeat(120)});
@@ -50,6 +63,7 @@ try{
   await page.locator('#creatorWorkspaceNav a[href*="tab='+tab+'"],#creatorWorkspaceNav a[href*="preview=creator"]:not([href*="tab="])').filter({hasText:{stats:'통계',profile:'내 소개',feedback:'요청사항',works:'내 작품'}[tab]}).click();
   await page.locator(selector).first().waitFor({state:'visible'});
   assert.match(page.url(),new RegExp('channel='+scoped));assert.equal(await page.locator('#workspaceCreatorName').textContent(),'예시 AI 스튜디오');assert.match(await page.locator('#workspaceCreatorBrand').getAttribute('href'),/preview=creator/);
+  assert.ok(await page.getByRole('link',{name:/예시 AI 스튜디오/}).isVisible());
   assert.match(await page.locator('#status').textContent(),/예시 데이터/);
   assert.ok(await page.locator('#body form button:not([disabled])').count()===0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'guest tab overflow '+tab);

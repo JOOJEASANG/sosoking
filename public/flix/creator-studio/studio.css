@@ -238,3 +238,7 @@ html[data-workspace=creator] .creator-rights-access a span{font-size:14px;color:
  html[data-workspace=creator] .creator-rights-access{grid-template-columns:1fr}
  html[data-workspace=creator] .creator-rights-access a{flex-direction:row;min-height:44px}
 }
+#studio-interviews details{padding:0 14px;margin:10px 0;border:1px solid var(--border);border-radius:12px;overflow-wrap:anywhere}
+#studio-interviews summary{padding:13px 0;cursor:pointer;color:#9ce7d5;font-weight:700}
+#studio-interviews h3{font-size:16px;margin:8px 0 4px}
+#studio-interviews p{margin:4px 0 16px}
