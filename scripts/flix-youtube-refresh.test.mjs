@@ -41,7 +41,7 @@ test('stats-only lookup batches public IDs, never searches, keeps YouTube-only v
  await assert.rejects(collectCounts(works,'test-only',{fetcher:async()=>({ok:true,json:async()=>({items:[]})})}),/유지/);
 });
 test('only the exact youtube count rules can migrate from the deployed baseline',()=>{
- const next=fs.readFileSync('firestore.rules','utf8'),snippet=fs.readFileSync('scripts/flix-youtube-refresh.rules','utf8');
+ const next=fs.readFileSync('firestore.rules','utf8').replace(fs.readFileSync('scripts/flix-genre-settings.rules','utf8'),''),snippet=fs.readFileSync('scripts/flix-youtube-refresh.rules','utf8');
  const old=next.replace(snippet,'');
  assert.notEqual(next,old);assert.equal(checkRules(next,old),'apply');
  assert.throws(()=>checkRules(next,old+'\n// unexpected'));
