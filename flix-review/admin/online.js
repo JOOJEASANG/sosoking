@@ -1,3 +1,4 @@
+import {planGenreChange,validateGenreSettings} from '../../public/flix/classification.js';
 import {mountYoutubePanel} from './youtube-panel.js';
 import {refreshCounts} from '../../scripts/flix-admin-youtube-refresh.mjs';
 let stopYoutube;
@@ -26,7 +27,7 @@ import {healthSummary} from '../../scripts/flix-operations-core.mjs';
 import {validateCatalog} from '../../scripts/flix-catalog-validation.mjs';
 import {cleanCuration} from '../../public/flix/curation-core.js';
 import {removedVideoIds,excludeOriginals,deleteWorksPlan,rightsIntakePolicy,suspendReportedVideo,assertNoNewExcludedPublication} from '../../scripts/flix-moderation.mjs';
-import {connectWorkDelete,getPublishedCatalog,hasEditorChanges,hasCatalogChanges,markCatalogPublished,selectWorkForEditing,connectQuickPublish,acceptQuickCatalog,connectCuration,setCuration,connectOnlineLookup,connectDirectPublish,publicationEvidence,refreshCreatorLookupBoard,setOnlineCatalog,getOnlineCatalog,setOnlineLookupResult,setRegisteredLookupIds,setOnlineCandidates,setEpisodeUpdates,setOnlineHealth,setCatalogReviewFlags} from './admin.js';
+import {connectGenreManagement,updateGenreManagement,connectWorkDelete,getPublishedCatalog,hasEditorChanges,hasCatalogChanges,markCatalogPublished,selectWorkForEditing,connectQuickPublish,acceptQuickCatalog,connectCuration,setCuration,connectOnlineLookup,connectDirectPublish,publicationEvidence,refreshCreatorLookupBoard,setOnlineCatalog,getOnlineCatalog,setOnlineLookupResult,setRegisteredLookupIds,setOnlineCandidates,setEpisodeUpdates,setOnlineHealth,setCatalogReviewFlags} from './admin.js';
 const $=id=>document.getElementById(id);let auth,db,siteBase,revision=0,authorizedUid=null,epoch=0,publishing=false,unsubscribers=[];
 const status=s=>$('cloudStatus').textContent=s;const authStatus=s=>$('authMessage').textContent=s;
 let stopStats=null,latestHealth=[],latestHealthAt=0;
@@ -73,7 +74,7 @@ function logPublication(uid,revision,baseline,items){
  for(const w of old.values())changes.push('삭제 '+(w.displayTitle||w.title));
  showPublicationLog(uid,new Date().toLocaleString('ko-KR')+' · 버전 '+revision+' · '+(changes.join(', ')||'순서 변경'));
 }
-let refreshUnlockTimer;function disable(){stopYoutube?.();stopYoutube=null;stopOperations?.();stopOperations=null;$('manualLog')?.remove();stopAdminAlerts?.();stopAdminAlerts=null;historyEpoch++;if($('autoHistoryList'))$('autoHistoryList').replaceChildren();if($('autoHistoryStatus'))$('autoHistoryStatus').textContent='조회 대기';if($('autoHistoryLoad'))$('autoHistoryLoad').disabled=false;resetLookup();latestHealth=[];latestHealthAt=0;if($('healthList'))$('healthList').replaceChildren();if($('healthReport'))$('healthReport').textContent='재생 상태 기록 확인 중';if($('intakeList'))$('intakeList').replaceChildren();if($('intakeStatus'))$('intakeStatus').textContent='조회 대기';clearTimeout(refreshUnlockTimer);if($('candidateRefresh'))$('candidateRefresh').disabled=true;document.body.classList.remove('studio-authenticated');stopStats?.();stopStats=null;for(const stop of unsubscribers)stop();unsubscribers=[];authorizedUid=null;revision=0;$('workspace').hidden=true;$('publish').disabled=true;connectOnlineLookup(null);connectDirectPublish(null);connectQuickPublish(null);connectWorkDelete(null);connectCuration(null);setCuration({});setOnlineCatalog([]);setEpisodeUpdates([])}
+let refreshUnlockTimer;function disable(){stopYoutube?.();stopYoutube=null;stopOperations?.();stopOperations=null;$('manualLog')?.remove();stopAdminAlerts?.();stopAdminAlerts=null;historyEpoch++;if($('autoHistoryList'))$('autoHistoryList').replaceChildren();if($('autoHistoryStatus'))$('autoHistoryStatus').textContent='조회 대기';if($('autoHistoryLoad'))$('autoHistoryLoad').disabled=false;resetLookup();latestHealth=[];latestHealthAt=0;if($('healthList'))$('healthList').replaceChildren();if($('healthReport'))$('healthReport').textContent='재생 상태 기록 확인 중';if($('intakeList'))$('intakeList').replaceChildren();if($('intakeStatus'))$('intakeStatus').textContent='조회 대기';clearTimeout(refreshUnlockTimer);if($('candidateRefresh'))$('candidateRefresh').disabled=true;document.body.classList.remove('studio-authenticated');stopStats?.();stopStats=null;for(const stop of unsubscribers)stop();unsubscribers=[];authorizedUid=null;revision=0;$('workspace').hidden=true;$('publish').disabled=true;connectOnlineLookup(null);connectDirectPublish(null);connectQuickPublish(null);connectWorkDelete(null);connectCuration(null);connectGenreManagement(null);setCuration({});setOnlineCatalog([]);setEpisodeUpdates([])}
 const sameUser=(uid,token)=>auth?.currentUser?.uid===uid&&epoch===token;
 async function loadCloud(uid,token){const snap=await getDocFromServer(doc(db,'flixPublic','catalog'));let items,rev=0;if(snap.exists()){const d=snap.data();if(!Number.isInteger(d.revision)||d.revision<1)throw Error('공개 데이터 버전 오류');items=JSON.parse(d.json);rev=d.revision}else throw Error('운영 카탈로그가 없습니다. 기존 샘플로 대체하지 않습니다.');if(!sameUser(uid,token))return;resetLookup();setOnlineCatalog(items);revision=rev;authorizedUid=uid;showPublicationLog(uid);
 connectOnlineLookup(async (text,{force=false,directOnly=false}={})=>{
@@ -112,7 +113,7 @@ stopYoutube=mountYoutubePanel({
    active:()=>active()&&revision===base,config:browserLookupConfig});
  }
 });
-setEpisodeUpdates([]);connectAutomation(uid,token);stopAdminAlerts?.();stopAdminAlerts=mountAdminAlerts($('studioSummary'),{db,auth,allowed:()=>sameUser(uid,token)&&authorizedUid===uid,onCounts:counts=>{
+setEpisodeUpdates([]);connectAutomation(uid,token);await connectSharedGenres(uid,token);stopAdminAlerts?.();stopAdminAlerts=mountAdminAlerts($('studioSummary'),{db,auth,allowed:()=>sameUser(uid,token)&&authorizedUid===uid,onCounts:counts=>{
  const total=totalAlertCount(counts);
  setAdminAlertBadge($('studioCreatorsNav'),total);
  if(counts)document.dispatchEvent(new CustomEvent('operator-counts',{detail:{creators:Object.values(counts).some(n=>n===null)?null:total}}));
@@ -127,6 +128,44 @@ $('reloadCloud').onclick=async()=>{if(!authorizedUid||publishing||((hasEditorCha
 async function publishCatalog(direct=false,{stayOnWork=false}={}){if(!authorizedUid||publishing||auth.currentUser?.uid!==authorizedUid){if(direct)throw Error('관리자 인증 또는 진행 중인 공개 작업을 확인하세요.');return;}const uid=authorizedUid,token=epoch,base=revision;try{if(hasEditorChanges()){showStudio('works');throw Error('편집창의 작품 저장을 먼저 눌러주세요.')}const items=getOnlineCatalog(),baseline=getPublishedCatalog(),evidence=publicationEvidence(),json=JSON.stringify(items);if(!hasCatalogChanges())throw Error('공개할 변경사항이 없습니다.');if(new TextEncoder().encode(json).length>700000)throw Error('목록이 너무 큽니다. 분리 저장이 필요합니다.');const work=items.find(w=>w.id===$('works').value);if(!confirm(direct?'선택한 작품을 홈페이지에 공개할까요? 공식 원본의 권리·재생 가능 여부를 확인하고 공개 중단 요청에 대응해야 합니다.':'저장한 변경사항을 홈페이지에 공개 반영할까요?')){if(direct)showStudio('works');return false;}if(items.length===0&&!confirm('모든 작품을 비우는 작업입니다. 정말 공개할까요?'))return;publishing=true;$('publish').disabled=true;$('creatorRegister').disabled=true;let declined=[];const changedChannels=[...new Set(adminPublicationWorks(baseline,items,evidence).map(w=>w.sourceChannelId))];if(changedChannels.length>20)throw Error('한 번에 20개 이하의 제작자 채널을 공개하세요.');if(changedChannels.length){const rejected=(await Promise.all(changedChannels.map(channel=>readApprovalRecords(channel,['declined'])))).flat();declined=[...registeredLookupIds([],rejected)]}await runTransaction(db,async tx=>{if(!sameUser(uid,token))throw Error('로그인이 변경되었습니다.');const ref=doc(db,'flixPublic','catalog'),cur=doc(db,'flixAutomation','curation'),[snap,settingsSnap]=await Promise.all([tx.get(ref),tx.get(cur)]);const current=snap.exists()?snap.data().revision:0;if(current!==base)throw Error('다른 곳에서 공개 목록을 변경했습니다. 최신 목록을 다시 불러오세요.');const before=snap.exists()?JSON.parse(snap.data().json):baseline,settings=settingsSnap.data()||{},changed=adminPublicationWorks(before,items,evidence,{...settings,excluded:[...new Set([...(settings.excluded||[]),...declined])]});await assertChannelPublicationAllowed(before,items,async channel=>{const [account,manual]=await Promise.all([tx.get(doc(db,'flixCreatorConsent',channel)),tx.get(doc(db,'flixCreatorOutreach',channel))]);return ['declined','withdrawn'].includes(manual.data()?.state)?{state:'withdrawn'}:account.data()});const channels=[...new Map(changed.map(w=>[w.sourceChannelId,w])).values()];if(channels.length>20)throw Error('한 번에 20개 이하의 제작자 채널을 공개하세요.');const registrations=await Promise.all(channels.map(async w=>{const ch=creatorChannel(approvalDraftUrl(w)||'https://www.youtube.com/channel/'+w.sourceChannelId),ref=doc(db,'flixCreatorChannels',w.sourceChannelId),keys=[...new Set([w.sourceChannelId,ch.key])].map(k=>doc(db,'flixCreatorChannelKeys',k)),[old,...mappings]=await Promise.all([tx.get(ref),...keys.map(k=>tx.get(k))]);if(mappings.some(s=>s.exists()&&s.data().channelId!==w.sourceChannelId))throw Error('다른 채널에 등록된 주소입니다.');return {w,ch,ref,keys,old}}));const removed=removedVideoIds(before,items);if(removed.length)tx.set(cur,{...excludeOriginals(settings,removed),updatedAt:serverTimestamp()});for(const {w,ch,ref,keys,old} of registrations){tx.set(ref,{name:old.data()?.name||w.creator.trim().slice(0,120),url:old.data()?.url||(ch.url.length<=250?ch.url:'https://www.youtube.com/channel/'+w.sourceChannelId),ownerUid:old.data()?.ownerUid||'',updatedAt:serverTimestamp()});for(const k of keys)tx.set(k,{channelId:w.sourceChannelId})}journal(tx,db,snap,uid,'edit');tx.set(ref,{json,revision:base+1,updatedAt:serverTimestamp()});tx.set(doc(db,'flixAutomation','catalogSignal'),{revision:base+1,updatedAt:serverTimestamp()})});if(sameUser(uid,token)){revision=base+1;markCatalogPublished(json);document.dispatchEvent(new Event('operator-published'));logPublication(uid,revision,baseline,items);channelCache.clear();approvalCache=null;cachePublicValue(CATALOG_CACHE,items);try{localStorage.removeItem(RECOMMENDATIONS_CACHE)}catch{}status('홈페이지 공개 완료 · 버전 '+revision);if(direct&&work&&!stayOnWork){refreshCreatorLookupBoard();showStudio('links');$('creatorNextMessage').textContent=(work.displayTitle||work.title)+' · '+work.episodes.length+'회 · 몰아보기 '+(work.compilations?.length||0)+'개';$('creatorApprovalLink').href='/admin/creators/?tab=channels&channel='+encodeURIComponent(work.sourceChannelId);$('creatorNextActions').hidden=false;}return true;}}catch(e){if(sameUser(uid,token)){const message=e.code==='permission-denied'?'공개 저장 권한이 거부되었습니다. 관리자 권한 또는 저장 규칙을 확인하세요. 편집한 작품은 유지됩니다.':e.message;status('공개 반영 실패: '+message);if(direct){showStudio('works');throw Error(message)}}}finally{publishing=false;if(sameUser(uid,token)){$('publish').disabled=false;refreshCreatorLookupBoard();}}}
 $('publish').onclick=()=>{if(publishing)return;if(hasEditorChanges()){showStudio('works');$('editor').requestSubmit();if(hasEditorChanges())return}if(hasCatalogChanges())void publishCatalog();else status('공개할 변경사항이 없습니다.');};
 
+async function connectSharedGenres(uid,token){
+ const genreRef=doc(db,'flixPublic','genreSettings');
+ const initial=await getDocFromServer(genreRef);
+ if(!sameUser(uid,token))return;
+ let genreRevision=initial.data()?.revision||0;
+ const rows=s=>validateGenreSettings(s.exists()?JSON.parse(s.data().json):null);
+ connectGenreManagement(async action=>{
+  if(!sameUser(uid,token)||authorizedUid!==uid||publishing||hasEditorChanges()||hasCatalogChanges())throw Error('먼저 진행 중인 작품 편집을 저장하거나 취소하세요.');
+  publishing=true;$('publish').disabled=true;
+  const base=revision,genreBase=genreRevision;
+  try{
+   const result=await runTransaction(db,async tx=>{
+    if(!sameUser(uid,token))throw Error('로그인 상태가 변경되었습니다.');
+    const ref=doc(db,'flixPublic','catalog'),[snap,config]=await Promise.all([tx.get(ref),tx.get(genreRef)]);
+    if(snap.data()?.revision!==base||(config.data()?.revision||0)!==genreBase)throw Error('다른 기기에서 변경했습니다. 최신 목록을 다시 불러오세요.');
+    const before=validateCatalog(JSON.parse(snap.data().json));
+    const plan=planGenreChange(before,rows(config),action),items=validateCatalog(plan.items),json=JSON.stringify(items);
+    if(new TextEncoder().encode(json).length>700000)throw Error('공개 목록 용량 한도를 초과했습니다.');
+    const settingsJson=JSON.stringify(plan.rows);
+    if(new TextEncoder().encode(settingsJson).length>50000)throw Error('장르 설정 용량 한도를 초과했습니다.');
+    const rev=base+Number(plan.count>0),nextGenreRevision=genreBase+1;
+    if(plan.count){journal(tx,db,snap,uid,'edit');tx.set(ref,{json,revision:rev,updatedAt:serverTimestamp()});tx.set(doc(db,'flixAutomation','catalogSignal'),{revision:rev,updatedAt:serverTimestamp()})}
+    tx.set(genreRef,{json:settingsJson,revision:nextGenreRevision,updatedAt:serverTimestamp()});
+    return {...plan,items,rev,genreRevision:nextGenreRevision};
+   });
+   if(!sameUser(uid,token))throw Error('로그인 상태가 변경되었습니다.');
+   revision=result.rev;genreRevision=result.genreRevision;
+   acceptQuickCatalog(result.items);cachePublicValue(CATALOG_CACHE,result.items);
+   cachePublicValue('sosoking.flix.genre-settings.v1',result.rows);
+   status('장르 관리 저장 완료 · 작품 '+result.count+'개 변경 · 카탈로그 버전 '+revision);
+   return result;
+  }finally{publishing=false;if(sameUser(uid,token))$('publish').disabled=false}
+ },rows(initial));
+ unsubscribers.push(onSnapshot(genreRef,snap=>{
+  if(!sameUser(uid,token)||snap.metadata.fromCache||snap.metadata.hasPendingWrites||publishing)return;
+  genreRevision=snap.data()?.revision||0;updateGenreManagement(rows(snap));
+ },()=>{}));
+}
 function connectAutomation(uid,token){for(const stop of unsubscribers)stop();unsubscribers=[];const curationRef=doc(db,'flixAutomation','curation');
 connectWorkDelete(async ids=>{
  if(!sameUser(uid,token)||authorizedUid!==uid||publishing||hasEditorChanges()||hasCatalogChanges())throw Error('편집 또는 로그인 상태를 확인하세요.');

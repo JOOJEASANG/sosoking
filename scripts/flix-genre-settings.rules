@@ -1,0 +1,16 @@
+  // BEGIN SHARED GENRE SETTINGS
+  match /flixPublic/genreSettings {
+   allow get: if true;
+   allow list, delete: if false;
+   function validGenreSettings() {
+    return request.resource.data.keys().hasOnly(['json','revision','updatedAt'])
+     && request.resource.data.keys().hasAll(['json','revision','updatedAt'])
+     && request.resource.data.json is string
+     && request.resource.data.json.size() <= 50000
+     && request.resource.data.revision is int
+     && request.resource.data.updatedAt == request.time;
+   }
+   allow create: if flixAdmin() && validGenreSettings() && request.resource.data.revision == 1;
+   allow update: if flixAdmin() && validGenreSettings() && request.resource.data.revision == resource.data.revision + 1;
+  }
+  // END SHARED GENRE SETTINGS

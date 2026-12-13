@@ -435,6 +435,19 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  assert.match(await page.locator('#classificationResetStatus').textContent(),/공개 반영 필요/);
  assert.ok(await page.locator('#unclassifiedOnly').isChecked());
  assert.ok(await page.evaluate(async()=>{const a=await import('/admin/admin.js');const next=a.getOnlineCatalog();return JSON.stringify(next)===JSON.stringify(window.classificationBefore.map(w=>({...w,type:'미분류',genre:'미분류'})))&&JSON.stringify(a.getPublishedCatalog())===JSON.stringify(window.classificationBefore)}));
+ // Shared settings fixture: existing works change immediately, without a catalog draft.
+ await page.evaluate(async()=>{
+  const a=await import('/admin/admin.js'),c=await import('/admin/classification.js');
+  a.setOnlineCatalog(window.classificationBefore);let settings=null;
+  a.connectGenreManagement(async action=>{const result=c.planGenreChange(a.getPublishedCatalog(),settings,action);settings=result.rows;a.acceptQuickCatalog(result.items);return result});
+ });
+ await page.evaluate(()=>{for(const id of ['workToolsPanel','workGenrePanel'])document.getElementById(id).open=true});
+ await page.locator('#classSource').selectOption(used);
+ assert.ok(await page.locator('#forgetClass').isEnabled());
+ page.once('dialog',d=>d.accept());await page.locator('#forgetClass').click();
+ await page.locator('#classManageStatus').filter({hasText:'장르 설정 저장 완료'}).waitFor();
+ assert.ok(await page.evaluate(async label=>{const a=await import('/admin/admin.js'),c=await import('/admin/classification.js');const items=a.getPublishedCatalog();return !a.hasCatalogChanges()&&items.every(w=>!c.hasClassification(w,label))&&JSON.stringify(items.map(w=>w.episodes))===JSON.stringify(window.classificationBefore.map(w=>w.episodes))},used));
+ await page.evaluate(async()=>{(await import('/admin/admin.js')).connectGenreManagement(null)});
  // Review-only update list: same work/channel, no publication or lookup until explicit approval.
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');const fixture={id:'yt-direct00001',title:'후속 검증 작품',displayTitle:'후속 검증 작품',creator:'후속 검증 제작자',genre:'기타',language:'한국어',type:'드라마',status:'연재 중',description:'후속 회차 후보 회귀 검사용 작품',addedAt:'2026-12-01',sourceChannelId:'UC'+'d'.repeat(22),adminReviewed:true,automationLocked:true,tracking:{enabled:false,autoPublish:false,matchTitle:'후속 검증 작품'},episodes:[{number:1,title:'후속 검증 작품 1화',videoId:'direct00001',start:0,duration:90}]};a.setOnlineCatalog([fixture]);a.setEpisodeUpdates([{workId:fixture.id,videoId:'newupdate01',title:'후속 검증 작품 2화',episode:2,channelId:fixture.sourceChannelId,externalOnly:true,publishedAt:'2026-12-01',checkedAt:Date.now()}],{eligible:1,state:{used:1}})});
  await page.locator('#studioNav [data-panel=links]').click();assert.match(await page.locator('#episodeUpdatesShortcut').textContent(),/후보 1개/);await page.locator('#episodeUpdatesShortcut').click();assert.match(await page.locator('#episodeUpdatesList').textContent(),/YouTube 전용/);await page.locator('#episodeUpdatesList').getByRole('button',{name:'회차 추가 준비'}).click();assert.equal(await page.locator('#quickEpisodeLinks').inputValue(),'https://www.youtube.com/watch?v=newupdate01');assert.equal(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(x=>x.id==='yt-direct00001').episodes.length}),1);

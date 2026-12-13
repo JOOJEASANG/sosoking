@@ -10,6 +10,12 @@ import {requestDeleteRulesUpgrade} from './flix-request-delete-rules-upgrade.mjs
 import {launchRulesUpgrade} from './flix-launch-rules-upgrade.mjs';import fs from 'node:fs';import {pathToFileURL} from 'node:url';
 const normalize=s=>s.replace(/\r\n/g,'\n').trimEnd();
 export function checkRules(proposed,live){const p=normalize(proposed),l=normalize(live);if(p===l)return 'unchanged';
+ const genres=fs.readFileSync(new URL('./flix-genre-settings.rules',import.meta.url),'utf8');
+ if(genres&&p.includes(genres)){
+  const prior=p.replace(genres,'');
+  if(createHash('sha256').update(prior).digest('hex')!=='32ed7fe9b6340dc2ea76704ea69612907fc21d82fbf43c477663e6546d47e6d5')throw Error('Genre settings rules differ from known baseline');
+  checkRules(prior,l);return 'apply';
+ }
  const metrics=fs.readFileSync(new URL('./flix-youtube-refresh.rules',import.meta.url),'utf8');
  if(metrics&&p.includes(metrics)){
   const prior=p.replace(metrics,'');

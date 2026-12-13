@@ -40,6 +40,39 @@ export function genreFirstOptions(works,{includePresets=false,extra=[]}={}){
  const order=new Map(GENRE_CHOICES.map((t,i)=>[key(t),i]));
  return opts.sort((a,b)=>(order.get(key(a.label))??Infinity)-(order.get(key(b.label))??Infinity)||b.count-a.count||a.label.localeCompare(b.label,'ko'));
 }
+// Shared option policy; immutable work tags remain the matching keys.
+let managedSettings=null;
+export function validateGenreSettings(value){
+ if(value===null)return null;
+ if(!Array.isArray(value)||value.length>250)throw Error('장르 설정은 최대 250개입니다.');
+ const ids=new Set(),names=new Set();
+ return value.map(row=>{
+  if(!row||typeof row.label!=='string'||typeof row.name!=='string'||!['active','disabled','deleted'].includes(row.state))throw Error('잘못된 장르 설정입니다.');
+  const label=classificationName(row.label),name=classificationName(row.name);
+  if(!label||label.length>24||label===UNCLASSIFIED||label==='전체'||label==='뮤직비디오')throw Error('잘못된 장르 이름입니다.');
+  workTypeValue(label);workTypeValue(name);
+  if(name===UNCLASSIFIED||name==='전체'||name==='뮤직비디오'||ids.has(key(label))||(row.state==='active'&&names.has(key(name))))throw Error('중복되거나 사용할 수 없는 장르 이름입니다.');
+  ids.add(key(label));if(row.state==='active')names.add(key(name));
+  return {label,name,state:row.state};
+ });
+}
+export function setGenreSettings(rows){managedSettings=validateGenreSettings(rows)}
+export function genreSettingsRows(works,extra=[],settings=managedSettings){
+ const configured=settings||[],keys=new Set(configured.map(r=>key(r.label)));
+ const defaults=genreFirstOptions(works,{includePresets:true,extra});
+ return [...configured,...defaults.filter(r=>!keys.has(key(r.label))).map(r=>({label:r.label,name:r.label,state:'active'}))];
+}
+export function managedGenreOptions(works,{includePresets=false,extra=[],settings=managedSettings}={}){
+ if(settings===null)return genreFirstOptions(works,{includePresets,extra});
+ const counts=new Map(classificationOptions(works).map(r=>[key(r.label),r.count]));
+ const names=new Set();
+ return genreSettingsRows(works,extra,settings).filter(r=>r.state==='active'&&(includePresets||counts.has(key(r.label)))).filter(r=>{const k=key(r.name);if(names.has(k))return false;names.add(k);return true}).map(r=>({label:r.label,name:r.name,count:counts.get(key(r.label))||0}));
+}
+export function effectivePreferredGenres(values){
+ if(managedSettings===null)return values;
+ const hidden=new Set(managedSettings.filter(r=>r.state!=='active').map(r=>key(r.label)));
+ return values.filter(v=>!hidden.has(key(v)));
+}
 export function classificationOptions(works,extra=[]){
  const entries=new Map();
  function count(label,n){
@@ -95,4 +128,43 @@ export function renameClassification(works,from,to){
   return {...w,...classificationFields(labels,w)};
  });
  return {items,count};
+}
+
+/** Atomic catalogue + option plan. Deleting a tag never deletes a work. */
+export function planGenreChange(works,settings,action){
+ const rows=genreSettingsRows(works,[],settings).map(r=>({...r}));
+ const label=classificationName(action.label),index=rows.findIndex(r=>key(r.label)===key(label));
+ let items=works,count=0;
+ if(action.kind==='add'){
+  const next=newClassification(action.name);
+  const old=rows.find(r=>key(r.label)===key(next));
+  if(old){if(old.state==='active')throw Error('이미 등록된 장르입니다.');old.state='active';old.name=old.label}
+  else rows.push({label:next,name:next,state:'active'});
+ }else{
+  if(index<0)throw Error('관리할 장르를 선택하세요.');
+  const row=rows[index];
+  if(action.kind==='disable')row.state='disabled';
+  else if(action.kind==='restore')row.state='active';
+  else if(action.kind==='up'||action.kind==='down'){
+   const target=index+(action.kind==='up'?-1:1);if(target>=0&&target<rows.length)[rows[index],rows[target]]=[rows[target],rows[index]];
+  }else if(action.kind==='delete'||action.kind==='rename'){
+   const next=action.kind==='rename'?newClassification(action.name):null;
+   if(next&&key(next)===key(row.label))throw Error('다른 이름을 입력하세요.');
+   row.state='deleted';
+   if(next){
+    const existing=rows.find(r=>key(r.label)===key(next));
+    if(existing){existing.state='active';existing.name=existing.label}
+    else rows.splice(index,0,{label:next,name:next,state:'active'});
+   }
+   items=works.map(w=>{
+    const primary=key(w.type)===key(label),tags=genreTags(w.genre),secondary=tags.some(t=>key(t)===key(label));
+    if(!primary&&!secondary)return w;
+    count++;
+    const type=primary?(next||UNCLASSIFIED):w.type;
+    const genre=secondary?(distinctLabels(tags.flatMap(t=>key(t)===key(label)?(next?[next]:[]):[t])).filter(t=>key(t)!==key(type)).join('·')||UNCLASSIFIED):w.genre;
+    return {...w,type,genre};
+   });
+  }else throw Error('지원하지 않는 작업입니다.');
+ }
+ return {rows:validateGenreSettings(rows),items,count};
 }

@@ -84,3 +84,29 @@ test('genre-first options, inclusive viewing filter and three selection limit pr
  assert.equal(genreFirstOptions(items,{includePresets:true})[0].label,GENRE_CHOICES[0]);
  assert.deepEqual(items,before);
 });
+
+test('shared options delete and rename actual tags atomically without deleting videos',async()=>{
+ const {planGenreChange,managedGenreOptions,validateGenreSettings}=await import('../public/flix/classification.js');
+ const works=[a,b,c],original=structuredClone(works);
+ const removed=planGenreChange(works,null,{kind:'delete',label:'판타지'});
+ assert.equal(removed.count,3);
+ assert.ok(removed.items.every(w=>!hasClassification(w,'판타지')));
+ assert.deepEqual(removed.items.map(w=>w.episodes),works.map(w=>w.episodes));
+ assert.deepEqual(removed.items.map(w=>w.id),works.map(w=>w.id));
+ assert.ok(!managedGenreOptions(removed.items,{includePresets:true,settings:removed.rows}).some(x=>x.label==='판타지'));
+ const renamed=planGenreChange(works,null,{kind:'rename',label:'드라마',name:'이야기'});
+ assert.equal(renamed.count,2);assert.ok(renamed.items.every(w=>!hasClassification(w,'드라마')));
+ assert.ok(renamed.items.slice(0,2).every(w=>hasClassification(w,'이야기')));
+ validateCatalog(renamed.items);
+ const hidden=planGenreChange(works,null,{kind:'disable',label:'판타지'});
+ assert.deepEqual(hidden.items,works);assert.equal(hidden.count,0);
+ assert.ok(!managedGenreOptions(works,{includePresets:true,settings:hidden.rows}).some(x=>x.label==='판타지'));
+ const restored=planGenreChange(works,hidden.rows,{kind:'restore',label:'판타지'});
+ assert.ok(managedGenreOptions(works,{includePresets:true,settings:restored.rows}).some(x=>x.label==='판타지'));
+ const added=planGenreChange(works,restored.rows,{kind:'add',name:'추리'});
+ assert.ok(managedGenreOptions(works,{includePresets:true,settings:added.rows}).some(x=>x.label==='추리'));
+ const up=planGenreChange(works,added.rows,{kind:'up',label:'추리'});
+ assert.equal(up.rows.at(-2).label,'추리');
+ assert.throws(()=>validateGenreSettings([{label:'액션',name:'액션',state:'invalid'}]));
+ assert.deepEqual(works,original);
+});
