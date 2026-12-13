@@ -110,3 +110,27 @@ test('shared options delete and rename actual tags atomically without deleting v
  assert.throws(()=>validateGenreSettings([{label:'액션',name:'액션',state:'invalid'}]));
  assert.deepEqual(works,original);
 });
+
+test('two-level defaults and separately managed form options preserve legacy catalogue fields',async()=>{
+ const {workFormType,formOptions,secondaryGenreOptions,secondaryGenreLabels,secondaryFields,planGenreChange,validateGenreSettings}=await import('../public/flix/classification.js');
+ const works=[{...a,status:'완결',episodes:[a.episodes[0]],season:undefined,tracking:undefined},{...b,status:'연재 중'},c];
+ assert.deepEqual(formOptions([]).map(r=>r.label),['단편','시리즈','기타']);
+ assert.equal(workFormType(works[0]),'단편');assert.equal(workFormType(works[1]),'시리즈');
+ assert.equal(workFormType({...works[1],workForm:'장편'}),'장편');
+ assert.ok(secondaryGenreOptions(works,{includePresets:true}).some(r=>r.label==='애니메이션'));
+ assert.ok(!secondaryGenreOptions(works,{includePresets:true}).some(r=>['단편','시리즈','기타','영화'].includes(r.label)));
+ assert.deepEqual(secondaryFields(secondaryGenreLabels(c),c),{type:c.type,genre:c.genre});
+ assert.equal(secondaryFields(['액션'],c).type,c.type);
+ const added=planGenreChange(works,null,{group:'format',kind:'add',name:'장편'});
+ const renamed=planGenreChange(works,added.rows,{group:'format',kind:'rename',label:'시리즈',name:'연속극'});
+ assert.equal(renamed.items[1].workForm,'연속극');
+ assert.equal(renamed.items[1].type,works[1].type);assert.equal(renamed.items[1].genre,works[1].genre);
+ assert.deepEqual(renamed.items.map(w=>w.episodes),works.map(w=>w.episodes));
+ assert.ok(!formOptions(renamed.items,renamed.rows).some(r=>r.label==='시리즈'));
+ const deleted=planGenreChange(renamed.items,renamed.rows,{group:'format',kind:'delete',label:'연속극'});
+ assert.equal(deleted.items[1].workForm,'미분류');
+ const genre=planGenreChange(deleted.items,deleted.rows,{kind:'add',name:'추리'});
+ assert.ok(formOptions(genre.items,genre.rows).some(r=>r.label==='장편'));
+ assert.ok(secondaryGenreOptions(genre.items,{includePresets:true,settings:genre.rows}).some(r=>r.label==='추리'));
+ assert.doesNotThrow(()=>validateGenreSettings([{label:'추리',name:'추리',state:'active'},{label:'추리',name:'추리',state:'active',group:'format'}]));
+});

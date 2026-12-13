@@ -2,7 +2,8 @@ import {UNCLASSIFIED,genreTags,workTypeValue} from './curation-core.js';
 
 // Map exact labels only. Titles, descriptions and the source catalog stay untouched.
 export const MAX_SELECTED_CLASSES=3;
-export const GENRE_CHOICES=Object.freeze(['로맨스','액션','코미디','판타지','SF','스릴러','미스터리','공포','범죄','수사','사극','무협','모험','가족','감동','힐링','일상','청춘','성장','학교','직장','의학','법정','전쟁','재난','스포츠','음악','역사','다큐멘터리']);
+export const GENRE_CHOICES=Object.freeze(['드라마','애니메이션','로맨스','액션','코미디','판타지','SF','스릴러','미스터리','공포','범죄','수사','사극','무협','모험','가족','감동','힐링','일상','청춘','성장','학교','직장','의학','법정','전쟁','재난','스포츠','음악','역사','다큐멘터리']);
+export const FORM_CHOICES=Object.freeze(['단편','시리즈','기타']);
 const aliases=new Map([['코메디','코미디'],['호러','공포'],['sf','SF']]);
 export function classificationName(value){
  const name=String(value??'').normalize('NFKC').trim().replace(/\s+/gu,' ');
@@ -48,17 +49,18 @@ export function validateGenreSettings(value){
  const ids=new Set(),names=new Set();
  return value.map(row=>{
   if(!row||typeof row.label!=='string'||typeof row.name!=='string'||!['active','disabled','deleted'].includes(row.state))throw Error('잘못된 장르 설정입니다.');
-  const label=classificationName(row.label),name=classificationName(row.name);
+  const label=classificationName(row.label),name=classificationName(row.name),group=row.group==='format'?'format':'genre';
+  if(row.group!==undefined&&!['format','genre'].includes(row.group))throw Error('잘못된 분류 단계입니다.');
   if(!label||label.length>24||label===UNCLASSIFIED||label==='전체'||label==='뮤직비디오')throw Error('잘못된 장르 이름입니다.');
   workTypeValue(label);workTypeValue(name);
-  if(name===UNCLASSIFIED||name==='전체'||name==='뮤직비디오'||ids.has(key(label))||(row.state==='active'&&names.has(key(name))))throw Error('중복되거나 사용할 수 없는 장르 이름입니다.');
-  ids.add(key(label));if(row.state==='active')names.add(key(name));
-  return {label,name,state:row.state};
+  if(name===UNCLASSIFIED||name==='전체'||name==='뮤직비디오'||ids.has(group+':'+key(label))||(row.state==='active'&&names.has(group+':'+key(name))))throw Error('중복되거나 사용할 수 없는 장르 이름입니다.');
+  ids.add(group+':'+key(label));if(row.state==='active')names.add(group+':'+key(name));
+  return {label,name,state:row.state,...(group==='format'?{group}: {})};
  });
 }
 export function setGenreSettings(rows){managedSettings=validateGenreSettings(rows)}
 export function genreSettingsRows(works,extra=[],settings=managedSettings){
- const configured=settings||[],keys=new Set(configured.map(r=>key(r.label)));
+ const configured=(settings||[]).filter(r=>r.group!=='format'),keys=new Set(configured.map(r=>key(r.label)));
  const defaults=genreFirstOptions(works,{includePresets:true,extra});
  return [...configured,...defaults.filter(r=>!keys.has(key(r.label))).map(r=>({label:r.label,name:r.label,state:'active'}))];
 }
@@ -70,7 +72,7 @@ export function managedGenreOptions(works,{includePresets=false,extra=[],setting
 }
 export function effectivePreferredGenres(values){
  if(managedSettings===null)return values;
- const hidden=new Set(managedSettings.filter(r=>r.state!=='active').map(r=>key(r.label)));
+ const hidden=new Set(managedSettings.filter(r=>r.group!=='format'&&r.state!=='active').map(r=>key(r.label)));
  return values.filter(v=>!hidden.has(key(v)));
 }
 export function classificationOptions(works,extra=[]){
@@ -132,11 +134,13 @@ export function renameClassification(works,from,to){
 
 /** Atomic catalogue + option plan. Deleting a tag never deletes a work. */
 export function planGenreChange(works,settings,action){
+ if(action.group==='format')return planFormChange(works,settings,action);
  const rows=genreSettingsRows(works,[],settings).map(r=>({...r}));
  const label=classificationName(action.label),index=rows.findIndex(r=>key(r.label)===key(label));
  let items=works,count=0;
  if(action.kind==='add'){
   const next=newClassification(action.name);
+  if(isLegacyForm(next))throw Error('작품 유형은 1차 분류에서 관리하세요.');
   const old=rows.find(r=>key(r.label)===key(next));
   if(old){if(old.state==='active')throw Error('이미 등록된 장르입니다.');old.state='active';old.name=old.label}
   else rows.push({label:next,name:next,state:'active'});
@@ -149,6 +153,7 @@ export function planGenreChange(works,settings,action){
    const target=index+(action.kind==='up'?-1:1);if(target>=0&&target<rows.length)[rows[index],rows[target]]=[rows[target],rows[index]];
   }else if(action.kind==='delete'||action.kind==='rename'){
    const next=action.kind==='rename'?newClassification(action.name):null;
+   if(next&&isLegacyForm(next))throw Error('작품 유형은 1차 분류에서 관리하세요.');
    if(next&&key(next)===key(row.label))throw Error('다른 이름을 입력하세요.');
    row.state='deleted';
    if(next){
@@ -166,5 +171,60 @@ export function planGenreChange(works,settings,action){
    });
   }else throw Error('지원하지 않는 작업입니다.');
  }
- return {rows:validateGenreSettings(rows),items,count};
+ return {rows:validateGenreSettings([...rows,...(settings||[]).filter(r=>r.group==='format')]),items,count};
 }
+
+// First-level form is independent of the legacy type/genre fields used by season linking.
+export function workFormType(w){
+ if(typeof w?.workForm==='string')return w.workForm;
+ if(!w)return '';
+ if(w.type==='기타')return '기타';
+ return w.episodes?.length>1||w.status==='연재 중'||w.tracking?.enabled===true||Number(w.season)>0?'시리즈':'단편';
+}
+export function formSettingsRows(works,settings=managedSettings){
+ const configured=(settings||[]).filter(r=>r.group==='format'),keys=new Set(configured.map(r=>key(r.label)));
+ return [...configured,...distinctLabels([...FORM_CHOICES,...works.map(workFormType)]).filter(t=>!keys.has(key(t))).map(label=>({label,name:label,state:'active',group:'format'}))];
+}
+export function formOptions(works,settings=managedSettings){
+ return formSettingsRows(works,settings).filter(r=>r.state==='active').map(r=>({...r,count:works.filter(w=>key(workFormType(w))===key(r.label)).length}));
+}
+const isLegacyForm=t=>['단편','시리즈','기타','영화'].includes(t);
+export function secondaryGenreLabels(w){return classifications(w).filter(t=>!isLegacyForm(t))}
+export function secondaryGenreOptions(works,options={}){return managedGenreOptions(works,options).filter(r=>!isLegacyForm(r.label))}
+export function secondaryFields(labels,original){
+ if(original&&JSON.stringify(labels)===JSON.stringify(secondaryGenreLabels(original)))return {type:original.type,genre:original.genre};
+ if(original&&isLegacyForm(original.type)){
+  const result=classificationFields(labels);
+  const tags=distinctLabels([result.type,...genreTags(result.genre)]);
+  if(tags.some(t=>genreTags(t).length!==1)||tags.join('·').length>80)throw Error('장르 이름 또는 길이를 확인하세요.');
+  return {type:original.type,genre:tags.join('·')||UNCLASSIFIED};
+ }
+ return classificationFields(labels,original);
+}
+export function planFormChange(works,settings,action){
+ const rows=formSettingsRows(works,settings).map(r=>({...r}));
+ const label=classificationName(action.label),i=rows.findIndex(r=>key(r.label)===key(label));
+ let items=works,count=0;
+ const add=name=>{
+  const t=newClassification(name),existing=rows.find(r=>key(r.label)===key(t));
+  if(existing){existing.state='active';return existing.label}
+  rows.push({label:t,name:t,state:'active',group:'format'});return t;
+ };
+ if(action.kind==='add'){const t=newClassification(action.name);if(rows.some(r=>key(r.label)===key(t)&&r.state==='active'))throw Error('이미 등록된 유형입니다.');add(t)}
+ else{
+  if(i<0)throw Error('관리할 유형을 선택하세요.');
+  const row=rows[i];
+  if(action.kind==='disable')row.state='disabled';
+  else if(action.kind==='restore')row.state='active';
+  else if(action.kind==='up'||action.kind==='down'){const target=i+(action.kind==='up'?-1:1);if(target>=0&&target<rows.length)[rows[i],rows[target]]=[rows[target],rows[i]]}
+  else if(action.kind==='rename'||action.kind==='delete'){
+   const next=action.kind==='rename'?newClassification(action.name):UNCLASSIFIED;
+   if(key(next)===key(label))throw Error('다른 이름을 입력하세요.');
+   row.state='deleted';if(next!==UNCLASSIFIED)add(next);
+   items=works.map(w=>{if(key(workFormType(w))!==key(label))return w;count++;return {...w,workForm:next}});
+  }else throw Error('지원하지 않는 작업입니다.');
+ }
+ return {rows:validateGenreSettings([...(settings||[]).filter(r=>r.group!=='format'),...rows]),items,count};
+}
+
+export function twoLevelText(w){return [workFormType(w),...secondaryGenreLabels(w)].filter(Boolean).join(' · ')||UNCLASSIFIED}
