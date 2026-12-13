@@ -69,7 +69,8 @@ test('existing category URLs include works classified in either field and never 
   const html=fs.readFileSync(path.join(dir,'category/drama/index.html'),'utf8');
   for(const w of [a,b])assert.ok(html.includes('data-work-id="'+w.id+'"'));
   assert.ok(!html.includes('data-work-id="'+c.id+'"'));
-  assert.match(html,/AI 시리즈 · 판타지 · 드라마 · 코미디/);
+  assert.match(html,/data-live-genre>AI 판타지 · 드라마 · 코미디<\/span>/);
+  assert.doesNotMatch(html,/data-live-genre>AI 시리즈 ·/);
   assert.doesNotMatch(html,/드라마 · 드라마|코메디/);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
