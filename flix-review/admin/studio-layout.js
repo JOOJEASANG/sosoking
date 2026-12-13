@@ -66,5 +66,5 @@ function initWorkWorkspace(content){
  const cancel=makeButton('cancelWorkEdit','편집 취소');cancel.disabled=true;cancel.onclick=()=>document.dispatchEvent(new CustomEvent('studio-cancel-edit'));const editHead=document.createElement('div');editHead.className='work-edit-head';editHead.append(heading,cancel);detail.append(editHead,state,$('quickEpisodePanel'),editor,$('workToolsPanel'));
  works.querySelector('h2').after(grid);grid.append(master,detail);$('workToolsPanel').querySelector('.work-tools-body').prepend(genre);
  $('workSearch').dispatchEvent(new Event('input'));
- $('workToolsPanel').querySelector('summary').textContent='고급 관리 · 장르 / 분리 / 이동 / 삭제';
+ $('workToolsPanel').querySelector('summary').textContent='고급 관리 · 분류 / 분리 / 이동 / 삭제';
 }

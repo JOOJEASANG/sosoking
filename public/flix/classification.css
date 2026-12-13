@@ -1,0 +1,44 @@
+/* Keep the most common choices visible. Expanded tags wrap even on narrow phones. */
+#classificationFilters{margin:10px 0 16px;min-width:0}
+#classificationFilters .class-heading{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;min-height:40px}
+#classificationFilters #classTitle{font-size:16px;line-height:1.4;font-weight:700;letter-spacing:-.02em;margin:0;color:#fafafa}
+#classHint{font-size:13px;color:#bdc2d1}
+#classificationFilters #classMore{margin-left:auto;display:inline-flex;align-items:center;gap:8px;min-height:42px;border:0;background:transparent;font-size:14px;font-weight:600;padding:4px;color:#ffd0d8}
+#classMore::after{content:"";width:6px;height:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:translateY(-2px) rotate(45deg)}
+#classMore[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+#classificationFilters #genres,#genrePrefs.chips{display:flex;flex-wrap:wrap;overflow:visible;gap:7px;margin:0;padding:4px 0}
+#classificationFilters [hidden],.class-picker[hidden],.class-picker :empty:not(input){display:none!important}
+#classificationFilters #genres button,#genrePrefs.chips button{min-height:40px;border-radius:20px;font-size:14px;line-height:1.35;max-width:100%;overflow-wrap:anywhere;white-space:normal;padding:7px 15px}
+#classificationFilters #genres button[aria-pressed=true],#genrePrefs.chips button[aria-pressed=true]{background:#f9e4e9;border-color:#f9e4e9;color:#421722}
+#classificationFilters button:focus-visible,.class-picker button:focus-visible{outline:2px solid #ffadb9;outline-offset:2px}
+.class-picker{container-type:inline-size;grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;min-width:0;box-sizing:border-box;padding:12px 0;color:#f0f2f8}
+.class-header,.class-selected,.class-suggestions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.class-header{justify-content:space-between}
+.class-header strong{font-size:15px;color:#fafafa}
+.class-count,.class-selected,.class-picker .class-help{font-size:13px;line-height:1.55;color:#bec5d3}
+.class-picker .class-error{font-size:14px;color:#ffb9be}
+.class-fields,.class-new,.class-manage-fields{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0}
+.class-fields{grid-template-columns:minmax(0,1fr)}
+@container (min-width:420px){.class-fields{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
+:is(#workspace,#quickEditor,body) .class-picker :is(select,input,button),:is(#workspace,body) .class-manage-fields :is(select,input,button){margin:0;min-height:42px;min-width:0;max-width:100%;box-sizing:border-box;border-radius:8px;font-size:14px;padding:8px 12px;line-height:1.35}
+:is(#workspace,#quickEditor,body) .class-picker :is(select,input),:is(#workspace,body) .class-manage-fields :is(select,input){width:100%;color:#f3f4fa;background:#11151e;border:1px solid #444b5b}
+:is(#workspace,#quickEditor,body) .class-picker button{color:#e2e6f0;background:#232835;border:1px solid #414959;width:auto;height:auto;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+:is(#workspace,#quickEditor,body) .class-selected button{color:#ffe2e8;background:#44242f;border-color:#a8586b;font-weight:650}
+:is(#workspace,#quickEditor,body) .class-new button{background:#853048;border-color:#b35470;color:white;white-space:nowrap}
+:is(#workspace,#quickEditor,body) .class-suggestions button{font-size:13px;min-height:36px;padding:6px 10px}
+.class-suggestions::before{content:"자주 쓰는 분류";font-size:12px;color:#bdc2d1;margin-right:3px}
+.class-manage-fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:10px}
+#workspace .class-manage-fields button:disabled{opacity:1;color:#adb3c0;background:#20232c;border:1px solid #343a48;cursor:not-allowed}
+@media(max-width:640px){.class-manage-fields{grid-template-columns:minmax(0,1fr)}}
+.class-manage-fields label{min-width:0;margin:0}
+.class-reset{margin-top:18px;padding-top:12px;border-top:1px solid #404655}
+#workspace #resetClassifications{color:#ffc4cd;background:transparent;border:1px solid #915265}
+@media (max-width:640px){
+ #classificationFilters .class-heading{gap:4px 7px}
+ #classificationFilters #classTitle{font-size:15px}
+ #classificationFilters #classHint{font-size:12px}
+ #classificationFilters #classMore{font-size:13px;min-height:44px}
+ #classificationFilters #genres button,#genrePrefs.chips button{min-height:44px;padding:8px 13px}
+ :is(#workspace,#quickEditor,body) .class-picker :is(input,button,select),:is(#workspace,body) .class-manage-fields :is(input,button,select){min-height:44px}
+ :is(#workspace,#quickEditor,body) .class-picker :is(input,select),:is(#workspace,body) .class-manage-fields :is(input,select){font-size:16px}
+}

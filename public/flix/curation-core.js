@@ -336,7 +336,7 @@ export function creatorNumberedEpisodes(rows,target){
  return episodes;
 }
 
-// Primary content type, subject genre, and episode format are separate axes.
+// Preserve legacy catalog fields for existing clients, workers and season identifiers.
 export const UNCLASSIFIED='미분류';
 export const WORK_TYPE_CATEGORIES=Object.freeze([["drama","AI 드라마","드라마"],["film","AI 영화","영화"],["animation","AI 애니메이션","애니메이션"],["documentary","AI 다큐멘터리","다큐멘터리"],["education","AI 교양·정보","교양·정보"],["variety","AI 예능","예능"],["web-drama","AI 웹드라마","웹드라마"],["web-film","AI 웹영화","웹영화"],["sitcom","AI 시트콤","시트콤"],["sketch-comedy","AI 스케치 코미디","스케치 코미디"],["animated-short","AI 애니메이션 단편","애니메이션 단편"],["motion-comic","AI 모션코믹","모션코믹"],["audio-drama","AI 오디오 드라마","오디오 드라마"],["mockumentary","AI 모큐멘터리","모큐멘터리"],["experimental-film","AI 실험 영화","실험 영화"],["visual-poem","AI 영상 시","영상 시"],["storytelling","AI 스토리텔링","스토리텔링"],["interview","AI 인터뷰","인터뷰"],["essay","AI 영상 에세이","영상 에세이"],["educational-animation","AI 교육 애니메이션","교육 애니메이션"],["other","기타 AI 영상","기타"]].map(row=>Object.freeze(row)));
 export const WORK_TYPES=Object.freeze(WORK_TYPE_CATEGORIES.map(row=>row[2]));
@@ -374,33 +374,11 @@ export function rememberClassificationOption(kind,value){
  return label;
 }
 export function clearRememberedClassificationOptions(){for(const kind of ['type','genre']){rememberedCache[kind]=[];try{localStorage.removeItem(classificationKeys[kind])}catch{}}}
-export function classificationAdder(kind,onAdd){
- const row=document.createElement('div');row.className=kind==='type'?'work-type-add':'genre-option-add';
- const input=document.createElement('input');input.type='text';input.maxLength=24;input.placeholder=kind==='type'?'새 유형 입력':'새 장르 입력';input.setAttribute('aria-label',input.placeholder);
- const button=document.createElement('button');button.type='button';button.textContent='추가';
- function add(){try{const raw=input.value.trim();if(!raw)return;const label=rememberClassificationOption(kind,raw);input.value='';onAdd(label);input.setCustomValidity('');}catch(e){input.setCustomValidity(e.message);input.reportValidity();input.setCustomValidity('')}}
- button.onclick=add;input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add()}});row.append(input,button);return {row,input};
-}
-export function installWorkTypePicker(select,getWorks,{allowEmpty=false,placement}={}){
- const adder=classificationAdder('type',label=>{refresh(label);select.dispatchEvent(new Event('change',{bubbles:true}))});
- (placement||select.closest('label')).after(adder.row);
- function refresh(value=select.value){
-  const types=workTypeOptions(getWorks(),rememberedClassificationOptions('type')).filter(t=>t!==UNCLASSIFIED);
-  if(value&&value!==UNCLASSIFIED&&!types.includes(value))types.push(workTypeValue(value));
-  select.replaceChildren(...(allowEmpty?[new Option('유형 선택',''),new Option(UNCLASSIFIED,UNCLASSIFIED)]:[new Option(UNCLASSIFIED,UNCLASSIFIED)]),...types.map(t=>new Option(t,t)));
-  select.value=value|| (allowEmpty?'':UNCLASSIFIED);
+export function forgetClassificationOption(matches){
+ for(const kind of ['type','genre']){
+  rememberedCache[kind]=rememberedClassificationOptions(kind).filter(label=>!matches(label));
+  try{localStorage.setItem(classificationKeys[kind],JSON.stringify(rememberedCache[kind]))}catch{}
  }
- refresh();return {refresh,clear(){adder.input.value='';}};
 }
 export function classificationGenreOptions(works=[],remembered=[]){return genreOptions(works,remembered).filter(g=>g!==UNCLASSIFIED);}
 export function selectedGenreValue(value,choice){const current=genreTags(value).filter(g=>g!==UNCLASSIFIED&&g!=='기타');return genreValue([...current,choice].join('·'));}
-export function installGenrePicker(input,getWorks){
- const container=document.createElement('div'),select=document.createElement('select'),chips=document.createElement('div');
- container.className='fixed-genre-picker';select.setAttribute('aria-label','장르 선택');chips.className='fixed-genre-chips';
- input.readOnly=true;input.closest('label').after(container);container.append(select,chips);
- function choose(g){input.value=selectedGenreValue(input.value,g);input.dispatchEvent(new Event('input',{bubbles:true}));refresh();}
- const adder=classificationAdder('genre',choose);container.append(adder.row);
- function refresh(){const values=genreTags(input.value);select.replaceChildren(new Option('장르 선택 (복수 가능)',''),...classificationGenreOptions(getWorks(),rememberedClassificationOptions('genre')).filter(g=>!hasGenre(input.value,g)).map(g=>new Option(g,g)));chips.replaceChildren(...values.filter(g=>g!==UNCLASSIFIED).map(g=>{const b=document.createElement('button');b.type='button';b.textContent=g+' ×';b.setAttribute('aria-label',g+' 제거');b.onclick=()=>{input.value=values.filter(x=>x!==g).join('·')||UNCLASSIFIED;input.dispatchEvent(new Event('input',{bubbles:true}));refresh()};return b}));}
- select.onchange=()=>{if(!select.value)return;try{choose(select.value)}catch(e){select.value='';select.setCustomValidity(e.message);select.reportValidity();select.setCustomValidity('')}};
- refresh();return {refresh};
-}

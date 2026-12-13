@@ -1,3 +1,4 @@
+import {classificationText} from '../classification.js';
 import {getStory,storyText,storyFields,questions,picks,reactions} from '../creator-stories.js';
 export function node(tag,text,cls){
  const el=document.createElement(tag);
@@ -48,13 +49,13 @@ function poster(canvas,work,data,preview){
   if(chars.length<Array.from(String(text||'').replace(/\s+/g,' ')).length){chars.pop();chars.push('…')}
   g.fillText(chars.join(''),66,y,width);
  }
- line('SOSOKING    /    '+(preview?'미리보기':picks[approved?.pick]||work.genre||'작품 소개'),85,30,'#ffbcab',820,700);
+ line('SOSOKING    /    '+(preview?'미리보기':picks[approved?.pick]||classificationText(work)||'작품 소개'),85,30,'#ffbcab',820,700);
  line(work.displayTitle||work.title,207,66,'#fff6ec',850,800);
  const chars=Array.from(data.hook.replace(/\s+/g,' '));
  for(let i=0;i<3&&chars.length;i++)line(chars.splice(0,20).join(''),292+56*i,38,'#f2f6ff',835,500);
  line(data.news||data.entry||work.status,522,32,'#9ae7d6',1030);
  g.fillStyle='#ffffff55';g.fillRect(66,562,1068,2);
- line(work.creator+'   ·   '+work.genre+'   ·   '+work.episodes.length+'회',622,30,'white',730);
+ line(work.creator+'   ·   '+classificationText(work)+'   ·   '+work.episodes.length+'회',622,30,'white',730);
  g.textAlign='right';g.fillStyle='#f5c9bb';g.fillText('sosoking.co.kr',1134,622);g.textAlign='left';
 }
 export function mountPromotion(parent,work,{preview=false,submit}){

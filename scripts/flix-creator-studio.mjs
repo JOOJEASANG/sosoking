@@ -1,3 +1,4 @@
+import {classificationText} from '../public/flix/classification.js';
 import {getFirestore,doc,collection,query,where,orderBy,documentId,limit,startAfter,getDocsFromServer,getDocFromServer} from 'firebase/firestore';
 import {getAuth,signInWithPopup,GoogleAuthProvider} from 'firebase/auth';
 import {memberApp} from './flix-admin-session.mjs';
@@ -40,7 +41,7 @@ async function showDetail(id){if(!validId(id)){status('올바르지 않은 제�
 const metrics=works.length?await readRecommendations().catch(()=>null):null,metricIndex=youtubeStatsIndex(metrics?.youtubeStats);const workSection=publicSection(root,'studio-works','공개 작품'),grid=el('div');grid.className='works';workSection.append(grid);for(const w of works){const card=link('','/?work='+encodeURIComponent(w.id));card.className='work-card';const thumb=creatorThumbnail([w]);if(thumb){const img=image(thumb,'');img.className='work-thumb';card.append(img)}const story=getStory(w);
  if(w.id===extra.lead)card.append(el('small','대표작'));
  if(story?.pick)card.append(el('small',picks[story.pick]));
- card.append(el('strong',w.displayTitle||w.title),el('small',[w.type,w.genre,w.status,w.episodes.length+'회'].filter(Boolean).join(' · ')));if(thumb){const stats=el('small',youtubeCountDisplay(metricIndex,thumb).replace('YouTube ','YouTube 대표 영상 · '));stats.className='muted';card.append(stats)}if(story?.hook)card.append(el('p',story.hook));grid.append(card)}if(!works.length)grid.append(empty(catalogAvailable?'현재 공개된 작품이 없습니다.':'작품 목록을 불러오지 못했습니다.'));
+ card.append(el('strong',w.displayTitle||w.title),el('small',[classificationText(w),w.status,w.episodes.length+'회'].filter(Boolean).join(' · ')));if(thumb){const stats=el('small',youtubeCountDisplay(metricIndex,thumb).replace('YouTube ','YouTube 대표 영상 · '));stats.className='muted';card.append(stats)}if(story?.hook)card.append(el('p',story.hook));grid.append(card)}if(!works.length)grid.append(empty(catalogAvailable?'현재 공개된 작품이 없습니다.':'작품 목록을 불러오지 못했습니다.'));
  let interviews;
  for(const work of works){
   const story=getStory(work);
