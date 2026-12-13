@@ -1,0 +1,64 @@
+import {rememberedClassificationOptions,rememberClassificationOption,forgetClassificationOption} from './curation-core.js';
+import {classificationFields,classificationName,classificationOptions,classifications,distinctLabels,newClassification} from './classification.js';
+
+export const savedLabels=()=>distinctLabels([...rememberedClassificationOptions('type'),...rememberedClassificationOptions('genre')]);
+const same=(a,b)=>classificationName(a).toLocaleLowerCase('ko')===classificationName(b).toLocaleLowerCase('ko');
+export const forgetLabel=label=>forgetClassificationOption(t=>same(t,label));
+export function installClassificationPicker(root,getWorks,{bulk=false}={}){
+ root.classList.add('class-picker');
+ root.innerHTML=`
+  <div class="class-header"><strong>작품 분류</strong><span class="class-count"></span></div>
+  <div class="class-selected" aria-label="선택한 분류"></div>
+  <div class="class-fields">
+    <select aria-label="기존 분류 선택"></select>
+    <div class="class-new"><input type="text" maxlength="24" aria-label="새 분류 이름" placeholder="새 분류 이름"><button type="button">추가</button></div>
+  </div>
+  <div class="class-suggestions" aria-label="자주 쓰는 분류"></div>
+  <small class="class-help"></small><small class="class-error" role="status"></small>`;
+ const find=s=>root.querySelector(s);
+ const select=find('select'),input=find('input'),chosen=find('.class-selected'),popular=find('.class-suggestions'),error=find('.class-error');
+ find('.class-help').textContent=bulk?'선택한 분류만 일괄 적용합니다.':'여러 개를 선택할 수 있습니다. 같은 시리즈는 첫 분류를 맞춰 주세요.';
+ let labels=[],original;
+ function chip(t,action,remove=false){
+  const b=document.createElement('button');
+  b.type='button';b.textContent=remove?t+' ×':t;
+  b.dataset.label=t;b.setAttribute('aria-label',t+(remove?' 제거':' 추가'));b.onclick=()=>action(t);
+  return b;
+ }
+ function refresh(){
+  const available=classificationOptions(getWorks(),savedLabels()).filter(({label})=>!labels.some(t=>same(t,label)));
+  select.replaceChildren(new Option('기존 분류 선택',''),...available.map(({label})=>new Option(label,label)));
+  chosen.replaceChildren(...labels.map(t=>chip(t,remove,true)));
+  if(!labels.length)chosen.textContent=bulk?'선택한 분류 없음':'미분류';
+  find('.class-count').textContent=labels.length+'개 선택';
+  popular.replaceChildren(...available.filter(x=>x.count>0).slice(0,5).map(({label})=>chip(label,add)));
+ }
+ function change(next){
+  labels=next;error.textContent='';refresh();
+  root.dispatchEvent(new Event('input',{bubbles:true}));
+ }
+ function add(value,custom=false){
+  try{
+   const name=custom?newClassification(value):value;
+   const existing=classificationOptions(getWorks(),savedLabels()).find(x=>same(x.label,name));
+   const t=existing?.label||name;
+   if(labels.some(x=>same(x,t)))throw Error('이미 선택한 분류입니다.');
+   if(t==='기타'&&labels.length)throw Error('다른 분류를 선택하지 않았을 때만 기타를 선택할 수 있습니다.');
+   const next=[...labels,t];
+   classificationFields(next,original);
+   if(custom&&!existing)rememberClassificationOption('type',t);
+   if(custom)input.value='';
+   change(next);
+  }catch(e){error.textContent=e.message;select.value=''}
+ }
+ function remove(t){change(labels.filter(x=>x!==t));select.focus({preventScroll:true})}
+ select.onchange=()=>{if(select.value)add(select.value)};
+ find('.class-new button').onclick=()=>add(input.value,true);
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();add(input.value,true)}};
+
+ function set(w){
+  original=w;labels=classifications(w);input.value='';error.textContent='';refresh();
+ }
+ set();
+ return {set,refresh,values:()=>[...labels],fields:()=>classificationFields(labels,original)};
+}

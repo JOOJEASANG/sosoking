@@ -85,8 +85,13 @@ try{
  await page.waitForFunction(()=>document.querySelector('#quickEditor').open&&!document.querySelector('#quickEditorSave').disabled);
  const original=await page.locator('#originalVideoTitle').textContent();
  await page.locator('#quickEditor [name=displayTitle]').fill('짧은 작품 제목');
- const quickType=page.locator('#quickEditor .work-type-add');await quickType.locator('input').fill('직접 입력 유형');await quickType.locator('button').click();assert.equal(await page.locator('#quickEditor [name=type]').inputValue(),'직접 입력 유형');
- const quickGenre=page.locator('#quickEditor .genre-option-add');await quickGenre.locator('input').fill('직접 입력 장르');await quickGenre.locator('button').click();assert.match(await page.locator('#quickEditor [name=genre]').inputValue(),/직접 입력 장르/);
+ const picker=page.locator('#quickClassification');
+ while(await picker.locator('.class-selected button').count())await picker.locator('.class-selected button').first().click();
+ for(const value of ['직접 입력 유형','직접 입력 장르']){
+  await picker.locator('input').fill(value);
+  await picker.locator('.class-new button').click();
+ }
+ assert.deepEqual(await picker.locator('.class-selected button').evaluateAll(list=>list.map(b=>b.dataset.label)),['직접 입력 유형','직접 입력 장르']);
  await page.locator('#quickEpisodes [name=epDisplay]').first().fill('첫 번째 회차');
  page.once('dialog',d=>d.accept());
  await page.locator('#quickEditorSave').click();

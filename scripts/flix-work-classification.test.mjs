@@ -19,12 +19,13 @@ test('all primary content types validate, separate genre and work format, and pr
  assert.equal(suggestedWorkType({title:'이름만 있는 영상'}),'');
  assert.equal(workFormat({...make(),status:'연재 중'}),'시리즈');
 });
-test('admin full editor, creator selection and quick editor do not inject presets',()=>{
+test('full editor, new work and quick editor expose one classification picker without hardcoded options',()=>{
  const admin=fs.readFileSync('flix-review/admin/index.html','utf8'),home=fs.readFileSync('public/flix/index.html','utf8');
- for(const [source,selector] of [[admin,'<select name="type">'],[admin,'<select id="creatorWorkType">'],[home,'<select name="type">']]){
-  const options=source.split(selector)[1].split('</select>')[0];for(const type of WORK_TYPES)assert.ok(!options.includes('<option>'+type+'</option>'),type);assert.ok(!options.includes('<option>뮤직비디오</option>'));
+ for(const [source,id] of [[admin,'editorClassification'],[admin,'creatorClassification'],[home,'quickClassification']]){
+  assert.ok(source.includes('<div id="'+id+'"></div>'));
+  assert.doesNotMatch(source,/<select name="type">|<input name="genre"|<select id="creatorWorkType">/);
  }
- assert.ok(home.includes('id="types"'));assert.ok(home.includes('id="genres"'));assert.ok(!home.includes('id="formats"'));
+ assert.ok(home.includes('id="genres"'));assert.doesNotMatch(home,/id="types"|id="formats"/);
 });
 test('every type has its own crawlable category and detail URL',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'flix-type-'));

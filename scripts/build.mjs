@@ -42,6 +42,7 @@ const polishedAdmin=adminHtml.replace('<details id="advancedLookup" open>','<det
 fs.writeFileSync(path.join(adminDir,'index.html'),polishedAdmin);
 fs.copyFileSync('flix-review/admin/studio.css',path.join(adminDir,'studio.css'));
 fs.copyFileSync('flix-review/admin/admin.js',path.join(adminDir,'admin.js'));fs.copyFileSync('public/flix/curation-core.js',path.join(adminDir,'curation-core.js'));fs.copyFileSync('public/flix/quick-review.js',path.join(adminDir,'quick-review.js'));
+for(const file of ['classification.js','classification-picker.js'])fs.copyFileSync(path.join(src,file),path.join(adminDir,file));
 // Serve exactly the validator used by public reads and automated publication.
 fs.copyFileSync('scripts/flix-catalog-validation.mjs',path.join(adminDir,'validation.js'));
 await bundle({entryPoints:['flix-review/admin/online.js'],outfile:path.join(adminDir,'online.js'),bundle:true,format:'esm',platform:'browser',external:['./admin.js'],minify:true});
