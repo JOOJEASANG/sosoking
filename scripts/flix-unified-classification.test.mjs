@@ -69,7 +69,8 @@ test('existing category URLs include works classified in either field and never 
   const html=fs.readFileSync(path.join(dir,'category/drama/index.html'),'utf8');
   for(const w of [a,b])assert.ok(html.includes('data-work-id="'+w.id+'"'));
   assert.ok(!html.includes('data-work-id="'+c.id+'"'));
-  assert.match(html,/AI 시리즈 · 판타지 · 드라마 · 코미디/);
+  assert.match(html,/data-live-genre>AI 판타지 · 드라마 · 코미디<\/span>/);
+  assert.doesNotMatch(html,/data-live-genre>AI 시리즈 ·/);
   assert.doesNotMatch(html,/드라마 · 드라마|코메디/);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
@@ -134,3 +135,5 @@ test('two-level defaults and separately managed form options preserve legacy cat
  assert.ok(secondaryGenreOptions(genre.items,{includePresets:true,settings:genre.rows}).some(r=>r.label==='추리'));
  assert.doesNotThrow(()=>validateGenreSettings([{label:'추리',name:'추리',state:'active'},{label:'추리',name:'추리',state:'active',group:'format'}]));
 });
+
+test('viewer genre labels exclude first-level form without changing metadata',async()=>{const {genreDisplayText}=await import('../public/flix/classification.js');assert.equal(genreDisplayText({type:'시리즈',genre:'액션·판타지',workForm:'시리즈'}),'액션 · 판타지');assert.equal(genreDisplayText({type:'드라마',genre:'액션',workForm:'장편'}),'드라마 · 액션');assert.equal(genreDisplayText({type:'단편',genre:'미분류'}),'미분류')});

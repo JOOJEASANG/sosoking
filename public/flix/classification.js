@@ -228,3 +228,6 @@ export function planFormChange(works,settings,action){
 }
 
 export function twoLevelText(w){return [workFormType(w),...secondaryGenreLabels(w)].filter(Boolean).join(' · ')||UNCLASSIFIED}
+
+// Viewer labels intentionally omit first-level work form and legacy form labels.
+export const genreDisplayText=w=>secondaryGenreLabels(w).join(' · ')||UNCLASSIFIED;

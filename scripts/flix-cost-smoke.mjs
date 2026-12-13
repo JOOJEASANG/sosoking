@@ -132,7 +132,7 @@ await page.setViewportSize({width:900,height:500});
  const genrePage=await viewer();
  const changedGenre=items.map(w=>w.id===first.id?{...w,genre:'판타지·'+first.type+'·사극'}:w);
  await genrePage.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(changedGenre)+'}export async function readRecommendations(){return null}'}));
- const combined=first.type+' · 판타지 · 사극';
+ const combined=[...(!['단편','시리즈','기타','영화','미분류'].includes(first.type)?[first.type]:[]),'판타지','사극'].join(' · ');
  await genrePage.goto(base+'/works/');
  const liveCard=genrePage.locator('[data-work-id="'+first.id+'"] [data-live-genre]');
  await liveCard.filter({hasText:combined}).waitFor();

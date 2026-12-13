@@ -24,17 +24,14 @@ import {chromium} from 'playwright';import http from 'node:http';import fs from 
  await classButton('전체').click();
  assert.equal(await classButton('전체').getAttribute('aria-pressed'),'true');
  assert.ok(await classButton('액션').isEnabled());
- const forms=page.locator('#formFilters');
- for(const name of ['전체','단편','시리즈','기타'])assert.equal(await forms.getByRole('button',{name,exact:true}).count(),1);
- await forms.getByRole('button',{name:'시리즈',exact:true}).click();
- assert.equal(await forms.locator('[aria-pressed=true]').count(),1);
- const series=catalog.filter(w=>!w.hidden&&w.type!=='기타'&&(w.episodes.length>1||w.status==='연재 중'||w.tracking?.enabled===true||Number(w.season)>0));
- const seriesCards=await page.locator('#listing .work').evaluateAll(nodes=>nodes.map(n=>n.dataset.work));
- assert.ok(seriesCards.length>0&&seriesCards.every(id=>series.some(w=>w.id===id)));
+ assert.equal(await page.locator('#formFilters').count(),0);
+ assert.equal(await group.locator('[data-classification="단편"],[data-classification="시리즈"],[data-classification="기타"],[data-classification="영화"]').count(),0);
+ assert.equal(await page.locator('#classTitle').textContent(),'장르');
  await classButton('액션').click();
- const combined=await page.locator('#listing .work').evaluateAll(nodes=>nodes.map(n=>n.dataset.work));
- assert.ok(combined.every(id=>series.some(w=>w.id===id&&[w.type,...w.genre.split('·')].includes('액션'))));
- await forms.getByRole('button',{name:'전체',exact:true}).click();await classButton('전체').click();
+ assert.ok(await page.locator('#listing .work').count()>0);
+ const cardMeta=await page.locator('#listing .work .details>.meta').allTextContents();
+ assert.ok(cardMeta.every(t=>! /(?:^| · )(단편|시리즈|기타|영화)(?: · |$)/.test(t)));
+ await classButton('전체').click();
 
  // Compact tools and the unified filter remain accessible on phone screens.
  const quickGeometry=async(tab,width)=>{await page.setViewportSize({width,height:840});await page.locator('#mainNav [data-tab="'+tab+'"]').click();const items=await page.locator('#quickTools>button:not(#installApp):visible').evaluateAll(nodes=>nodes.map(b=>{const r=b.getBoundingClientRect(),icon=b.querySelector('.quick-icon'),short=b.querySelector('.quick-short');return {top:r.top,left:r.left,right:r.right,width:r.width,height:r.height,icon:getComputedStyle(icon).display,short:getComputedStyle(short).display}}));assert.equal(items.length,4);assert.ok(items.every(b=>Math.abs(b.top-items[0].top)<=1&&b.width>=44&&b.height>=44&&b.icon!=='none'&&b.short!=='none'));assert.ok(items.every((b,i)=>!i||items[i-1].right<=b.left));if(tab==='browse'||tab==='search'){const a=await page.locator('#statusFilter').boundingBox(),b=await page.locator('#timeFilter').boundingBox();assert.ok(a&&b&&Math.abs(a.y-b.y)<=1&&a.x+a.width<=b.x+1&&a.height>=44&&b.height>=44);assert.equal(await page.locator('#statusFilter option[value=""]').textContent(),'연재 상태');assert.equal(await page.locator('#timeFilter option[value=""]').textContent(),'회차 시청 시간');assert.equal(await page.locator('#statusFilter').inputValue(),'');assert.equal(await page.locator('#timeFilter').inputValue(),'')}};
