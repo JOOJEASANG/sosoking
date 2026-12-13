@@ -6,7 +6,7 @@ import {chromium} from 'playwright';import http from 'node:http';import fs from 
  await classButton('액션').click();await classButton('드라마').click();
  const selectedWorks=await page.locator('#listing .work').evaluateAll(nodes=>nodes.map(node=>node.dataset.work));
  const catalog=JSON.parse(fs.readFileSync('dist-public/catalog.json','utf8'));
- const expected=catalog.filter(w=>!w.hidden&&['드라마','액션'].every(t=>[w.type,...w.genre.split('·')].includes(t)));
+ const expected=catalog.filter(w=>!w.hidden&&['드라마','액션'].some(t=>[w.type,...w.genre.split('·')].includes(t)));
  assert.ok(expected.length>0);
  assert.deepEqual(new Set(selectedWorks),new Set(expected.map(w=>w.id)));
  assert.doesNotMatch(await page.locator('#listing').innerText(),/드라마 · 드라마|액션 · 드라마 · 드라마/);
@@ -15,8 +15,16 @@ import {chromium} from 'playwright';import http from 'node:http';import fs from 
  await page.locator('#mainNav [data-tab=browse]').click();
  await page.locator('#mainNav [data-tab=home]').click();
  assert.equal(await group.locator('[aria-pressed=true]').count(),2);
+ await page.locator('#classMore').click();
+ const third=group.locator('button[data-classification]:not([data-classification=""]):not([aria-pressed=true])').first();
+ await third.click();
+ assert.equal(await group.locator('button[aria-pressed=true]').count(),3);
+ assert.ok(await group.locator('button[data-classification]:not([data-classification=""]):not([aria-pressed=true])').first().isDisabled());
+ assert.match(await page.locator('#classHint').innerText(),/3 \/ 3개 선택/);
  await classButton('전체').click();
  assert.equal(await classButton('전체').getAttribute('aria-pressed'),'true');
+ assert.ok(await classButton('액션').isEnabled());
+
  // Compact tools and the unified filter remain accessible on phone screens.
  const quickGeometry=async(tab,width)=>{await page.setViewportSize({width,height:840});await page.locator('#mainNav [data-tab="'+tab+'"]').click();const items=await page.locator('#quickTools>button:not(#installApp):visible').evaluateAll(nodes=>nodes.map(b=>{const r=b.getBoundingClientRect(),icon=b.querySelector('.quick-icon'),short=b.querySelector('.quick-short');return {top:r.top,left:r.left,right:r.right,width:r.width,height:r.height,icon:getComputedStyle(icon).display,short:getComputedStyle(short).display}}));assert.equal(items.length,4);assert.ok(items.every(b=>Math.abs(b.top-items[0].top)<=1&&b.width>=44&&b.height>=44&&b.icon!=='none'&&b.short!=='none'));assert.ok(items.every((b,i)=>!i||items[i-1].right<=b.left));if(tab==='browse'||tab==='search'){const a=await page.locator('#statusFilter').boundingBox(),b=await page.locator('#timeFilter').boundingBox();assert.ok(a&&b&&Math.abs(a.y-b.y)<=1&&a.x+a.width<=b.x+1&&a.height>=44&&b.height>=44);assert.equal(await page.locator('#statusFilter option[value=""]').textContent(),'연재 상태');assert.equal(await page.locator('#timeFilter option[value=""]').textContent(),'회차 시청 시간');assert.equal(await page.locator('#statusFilter').inputValue(),'');assert.equal(await page.locator('#timeFilter').inputValue(),'')}};
  for(const width of [320,360,412,600])for(const tab of ['home','browse','latest','search'])await quickGeometry(tab,width);
