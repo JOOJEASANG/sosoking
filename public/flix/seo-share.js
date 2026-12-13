@@ -20,7 +20,7 @@ if(play&&/^[1-9]\d{0,4}$/.test(ep||'')){
 // Search the already rendered, crawlable catalog without database reads.
 import {showStory} from './creator-display.js';
 import {detailIntroduction,confirmedSynopsis} from './work-information.js';
-import {classificationText,classificationName,hasClassification} from './classification.js';
+import {genreDisplayText,classificationName,hasClassification} from './classification.js';
 import {isCurrentDetail,isCurrentEpisode} from './publication-view.js';
 const search=document.getElementById('discoverySearch');if(search){const cards=[...document.querySelectorAll('[data-discovery-card]')],count=document.getElementById('discoveryCount'),empty=document.getElementById('discoveryEmpty');const apply=()=>{const q=classificationName(search.value).toLocaleLowerCase('ko');let n=0;for(const card of cards){card.hidden=card.dataset.unpublished==='true'||!card.textContent.normalize('NFKC').toLocaleLowerCase('ko').includes(q);if(!card.hidden)n++}count.textContent=n+'개';empty.hidden=n!==0||!q};search.addEventListener('input',apply);}
 
@@ -41,8 +41,8 @@ function applyLiveGenres(items){
   if(node.matches('[data-discovery-card]')&&!node.dataset.recentSignature){const image=node.querySelector('img');if(image&&w.episodes?.[0]?.videoId)image.src='https://i.ytimg.com/vi/'+w.episodes[0].videoId+'/hqdefault.jpg';}
   delete node.dataset.unpublished;
   const card=node.querySelector('[data-live-genre]'),detail=node.querySelector('[data-live-detail-genre]');
-  if(card)card.textContent='AI '+classificationText(w);if(node.matches('[data-discovery-card]')){const meta=node.querySelector('[data-live-work-meta]');if(meta)meta.textContent=w.creator+' · '+w.episodes.length+'개 영상';}
-  if(detail)detail.textContent=classificationText(w);
+  if(card)card.textContent='AI '+genreDisplayText(w);if(node.matches('[data-discovery-card]')){const meta=node.querySelector('[data-live-work-meta]');if(meta)meta.textContent=w.creator+' · '+w.episodes.length+'개 영상';}
+  if(detail)detail.textContent=genreDisplayText(w);
   const hook=node.querySelector('[data-live-hook]');
   if(hook){
    const text=detailIntroduction(w),synopsis=confirmedSynopsis(w);

@@ -1,5 +1,5 @@
 import {getStory} from './creator-stories.js';
-import {classifications,classificationText} from './classification.js';
+import {secondaryGenreLabels,genreDisplayText} from './classification.js';
 import {displayedEpisodeNumber} from './curation-core.js';
 const plain=s=>String(s||'').replace(/\s+/g,' ').trim();
 const title=w=>plain(w?.displayTitle)||plain(w?.title);
@@ -12,14 +12,14 @@ export function workFacts(w){
  const dates=rows.map(e=>e.publishedAt).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')).sort();
  return {count:rows.length,total,durationKnown:times.filter(n=>n!==null).length,first:dates[0]||'',last:dates.at(-1)||'',dated:dates.length};
 }
-export function workTags(w){return [...new Set([...classifications(w),w.language,w.season?'시즌 '+w.season:'',w.status].map(plain).filter(Boolean))].slice(0,14)}
+export function workTags(w){return [...new Set([...secondaryGenreLabels(w),w.language,w.season?'시즌 '+w.season:'',w.status].map(plain).filter(Boolean))].slice(0,14)}
 export function workOverview(w){
- const f=workFacts(w),base='《'+title(w)+'》 · '+plain(w.creator)+'의 AI 영상 · '+classificationText(w);
+ const f=workFacts(w),base='《'+title(w)+'》 · '+plain(w.creator)+'의 AI 영상 · '+genreDisplayText(w);
  return [base, f.count?'등록 영상 '+f.count+'개':'',w.status,f.total?'전체 '+runtimeLabel(f.total):'',plain(w.language)].filter(Boolean).join(' · ');
 }
 export function workDescription(w){return getStory(w)?.hook||confirmedSynopsis(w)?.text||workOverview(w)}
 export function episodeOverview(w,e){
- return [title(w)+' '+displayedEpisodeNumber(e)+'화 · '+plain(w.creator)+'의 AI 영상 · '+classificationText(w)+'.', '등록 원본: '+plain(e.title)+'.',runtimeLabel(seconds(e))?'재생시간 '+runtimeLabel(seconds(e))+'.':'',e.publishedAt?'원본 공개일 '+e.publishedAt+'.':'',w.language?'언어: '+plain(w.language)+'.':''].filter(Boolean).join(' ');
+ return [title(w)+' '+displayedEpisodeNumber(e)+'화 · '+plain(w.creator)+'의 AI 영상 · '+genreDisplayText(w)+'.', '등록 원본: '+plain(e.title)+'.',runtimeLabel(seconds(e))?'재생시간 '+runtimeLabel(seconds(e))+'.':'',e.publishedAt?'원본 공개일 '+e.publishedAt+'.':'',w.language?'언어: '+plain(w.language)+'.':''].filter(Boolean).join(' ');
 }
 
 export function detailIntroduction(w){
