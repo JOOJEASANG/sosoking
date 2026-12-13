@@ -1,5 +1,5 @@
 import {rememberedClassificationOptions,rememberClassificationOption,forgetClassificationOption} from './curation-core.js';
-import {classificationFields,classificationName,genreFirstOptions,classifications,distinctLabels,newClassification,MAX_SELECTED_CLASSES} from './classification.js';
+import {classificationFields,classificationName,managedGenreOptions,genreSettingsRows,classifications,distinctLabels,newClassification,MAX_SELECTED_CLASSES} from './classification.js';
 
 export const savedLabels=()=>distinctLabels([...rememberedClassificationOptions('type'),...rememberedClassificationOptions('genre')]);
 const same=(a,b)=>classificationName(a).toLocaleLowerCase('ko')===classificationName(b).toLocaleLowerCase('ko');
@@ -26,12 +26,12 @@ export function installClassificationPicker(root,getWorks,{bulk=false}={}){
   return b;
  }
  function refresh(){
-  const available=genreFirstOptions(getWorks(),{includePresets:true,extra:savedLabels()}).filter(({label})=>!labels.some(t=>same(t,label)));
-  select.replaceChildren(new Option('기존 분류 선택',''),...available.map(({label})=>new Option(label,label)));
+  const available=managedGenreOptions(getWorks(),{includePresets:true,extra:savedLabels()}).filter(({label})=>!labels.some(t=>same(t,label)));
+  select.replaceChildren(new Option('기존 분류 선택',''),...available.map(({label,name})=>new Option(name||label,label)));
   chosen.replaceChildren(...labels.map(t=>chip(t,remove,true)));
   if(!labels.length)chosen.textContent=bulk?'선택한 분류 없음':'미분류';
   find('.class-count').textContent=labels.length+' / '+MAX_SELECTED_CLASSES+'개 선택';
-  popular.replaceChildren(...available.slice(0,8).map(({label})=>chip(label,add)));
+  popular.replaceChildren(...available.slice(0,8).map(({label,name})=>{const b=chip(label,add);if(name){b.textContent=name;b.setAttribute('aria-label',name+' 추가')}return b}));
  }
  function change(next){
   labels=next;error.textContent='';refresh();
@@ -40,8 +40,11 @@ export function installClassificationPicker(root,getWorks,{bulk=false}={}){
  function add(value,custom=false){
   try{
    const name=custom?newClassification(value):value;
-   const existing=genreFirstOptions(getWorks(),{includePresets:true,extra:savedLabels()}).find(x=>same(x.label,name));
+   const existing=managedGenreOptions(getWorks(),{includePresets:true,extra:savedLabels()}).find(x=>same(x.label,name)||same(x.name||x.label,name));
+   const hidden=genreSettingsRows(getWorks(),savedLabels()).find(r=>same(r.label,name)||same(r.name,name));
+   if(hidden&&hidden.state!=='active')throw Error('관리자가 사용 중지한 분류입니다.');
    const t=existing?.label||name;
+   if(!custom&&!existing)throw Error('사용할 수 없는 분류입니다.');
    if(labels.some(x=>same(x,t)))throw Error('이미 선택한 분류입니다.');
    if(labels.length>=MAX_SELECTED_CLASSES)throw Error('최대 3개까지 선택할 수 있습니다. 기존 분류를 먼저 제거하세요.');
    if(t==='기타'&&labels.length)throw Error('다른 분류를 선택하지 않았을 때만 기타를 선택할 수 있습니다.');

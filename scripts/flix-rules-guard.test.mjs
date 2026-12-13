@@ -36,3 +36,5 @@ test('manual consent migration accepts exact previous rules only',()=>{const old
 test('automatic refusal rules only upgrade the exact archived baseline',()=>{const old=fs.readFileSync('docs/archive/firestore-before-auto-withdrawal-20261204.rules','utf8');assert.equal(checkRules(p,old),'apply');assert.throws(()=>checkRules(p,old+'\n// unrelated'),/differ/);assert.throws(()=>checkRules(p.replace('resource.data.processedAt != null','true'),old),/differ/)});
 
 test('channel rights migration preserves unrelated deployed rules',()=>{const old=fs.readFileSync('docs/archive/firestore-before-channel-rights-20261204.rules','utf8');assert.equal(checkRules(p,old),'apply');assert.throws(()=>checkRules(p,old+'\n// unrelated'),/differ/)});
+
+test('shared genre settings is an exact isolated migration',()=>{const section=fs.readFileSync('scripts/flix-genre-settings.rules','utf8'),old=p.replace(section,'');assert.equal(checkRules(p,old),'apply');assert.throws(()=>checkRules(p,old+'\n// unrelated'),/differ/);assert.throws(()=>checkRules(p.replace('request.resource.data.json.size() <= 50000','request.resource.data.json.size() <= 50001'),old),/differ/)});

@@ -1,4 +1,4 @@
-import {classifications,classificationOptions,editClassifications,hasClassification,newClassification,renameClassification} from './classification.js';
+import {classifications,classificationOptions,editClassifications,hasClassification,newClassification,renameClassification,genreSettingsRows,setGenreSettings,managedGenreOptions} from './classification.js';
 import {installClassificationPicker,savedLabels,forgetLabel} from './classification-picker.js';
 import {quickReviewPlan} from './quick-review.js';
 import {episodeUpdateEligible,cleanCuration,groupCandidates,batchEligible,candidateEpisodes,sourceEpisode,followupMatch,episodeScanCoverage,mergeEpisodeScan,isNumberedEpisodeCandidate,aliasTitles,playlistId,reorganizeWorks,sameCreator,workSeriesKeys,originalIds,compilationItems,addCompilation,compilationIdentity,quickEpisodePlan,quickCompilationPlan,quickEpisodeIds,manualVideoBlock,manualVideoWarnings,manualSeriesWarning,episodeReplacementId,episodeReplacement,insertMiddleVideo,verifiedPlaybackMode,displayedEpisodeNumber,episodeGapNumbers,creatorEpisodeNumbers,creatorNumberedEpisodes,suggestedWorkType,UNCLASSIFIED,resetWorkClassification,rememberClassificationOption,clearRememberedClassificationOptions} from './curation-core.js';
@@ -7,11 +7,11 @@ const $=id=>document.getElementById(id),form=$('editor');const online=document.d
 for(const input of form.querySelectorAll('[required]')){const mark=document.createElement('span');mark.textContent=' *';mark.className='required-mark';mark.setAttribute('aria-hidden','true');input.before(mark)}
 const existingSuggestedType=c=>{
  const guess=suggestedWorkType(c);
- return classificationOptions(catalog,savedLabels()).some(t=>t.label===guess)?guess:UNCLASSIFIED;
+ return managedGenreOptions(catalog,{extra:savedLabels()}).some(t=>t.label===guess)?guess:UNCLASSIFIED;
 };
 const editorClasses=installClassificationPicker($('editorClassification'),()=>catalog);
 const creatorClasses=installClassificationPicker($('creatorClassification'),()=>catalog);
-let batchClasses,creatorStarted=false;
+let batchClasses,creatorStarted=false,genreWriter=null,genreRows=null,genreBusy=false;
 const genreManage=document.createElement('details');
 genreManage.className='studio-note genre-manage';
 genreManage.innerHTML=`<summary>작품 분류 관리</summary>
@@ -22,7 +22,7 @@ genreManage.innerHTML=`<summary>작품 분류 관리</summary>
   <button type="button" id="renameClass">이름 변경</button>
   <button type="button" id="forgetClass">미사용 분류 삭제</button>
  </div>
- <p id="classManageStatus" role="status"></p>
+ <p id="classManageStatus" role="status"></p><div id="sharedGenreControls" hidden><p>삭제·이름 변경은 기존 작품의 분류에도 즉시 적용합니다. 비활성화는 선택 목록에서만 숨깁니다.</p><div class="class-manage-fields"><label>추가할 장르<input id="newSharedGenre" maxlength="24"></label><button type="button" id="addSharedGenre">장르 추가</button><button type="button" id="disableSharedGenre">비활성화</button><button type="button" id="restoreSharedGenre">다시 사용</button><button type="button" id="moveGenreUp">위로</button><button type="button" id="moveGenreDown">아래로</button></div></div>
  <div class="class-reset"><p>전체 초기화는 모든 작품을 미분류로 돌립니다. 먼저 카탈로그를 백업하세요.</p>
  <button id="resetClassifications" type="button">전체 분류 초기화</button>
  <p id="classificationResetStatus" role="status"></p></div>`;
@@ -66,21 +66,47 @@ function refreshClassChoices(){
 }
 function renderClassManagement(){
  const source=$('classSource'),previous=source.value;
- const choices=classificationOptions(catalog,savedLabels());
- source.replaceChildren(new Option('분류 선택',''),...choices.map(({label,count})=>new Option(label+' · '+(count?count+'개':'미사용'),label)));
+ const choices=genreWriter?genreSettingsRows(catalog,[],genreRows).map(r=>({...r,count:catalog.filter(w=>hasClassification(w,r.label)).length})):classificationOptions(catalog,savedLabels());
+ source.replaceChildren(new Option('분류 선택',''),...choices.map(({label,count,state})=>new Option(label+' · '+(count?count+'개':'미사용')+(state==='disabled'?' · 비활성':state==='deleted'?' · 삭제됨':''),label)));
  if(choices.some(x=>x.label===previous))source.value=previous;
  $('resetClassifications').disabled=!catalog.some(w=>classifications(w).length);
  syncClassActions();
 }
 function syncClassActions(){
  const label=$('classSource').value;
- $('renameClass').disabled=!label||!$('classDestination').value.trim();
- $('forgetClass').disabled=!label||catalog.some(w=>hasClassification(w,label));
+ const row=genreWriter?genreSettingsRows(catalog,[],genreRows).find(r=>r.label===label):null;
+ $('renameClass').disabled=genreBusy||!label||!$('classDestination').value.trim()||row?.state==='deleted';
+ $('forgetClass').disabled=genreBusy||!label||(genreWriter?row?.state==='deleted':catalog.some(w=>hasClassification(w,label)));
+ if(genreWriter){$('addSharedGenre').disabled=genreBusy||!$('newSharedGenre').value.trim();$('disableSharedGenre').disabled=genreBusy||row?.state!=='active';$('restoreSharedGenre').disabled=genreBusy||!row||row.state==='active';$('moveGenreUp').disabled=$('moveGenreDown').disabled=genreBusy||!row;}
 }
 $('classSource').onchange=syncClassActions;
 $('classDestination').oninput=syncClassActions;
 genreManage.addEventListener('toggle',()=>{if(genreManage.open)renderClassManagement()});
+export function connectGenreManagement(writer,rows=null){
+ genreWriter=writer;genreRows=rows;setGenreSettings(rows);
+ $('sharedGenreControls').hidden=!writer;
+ $('forgetClass').textContent=writer?'장르 삭제':'미사용 분류 삭제';
+ refreshClassChoices();
+}
+export function updateGenreManagement(rows){genreRows=rows;setGenreSettings(rows);refreshClassChoices()}
+async function sharedGenreAction(kind,name){
+ if(!genreWriter||genreBusy)return;
+ const label=$('classSource').value,count=catalog.filter(w=>hasClassification(w,label)).length;
+ if(kind==='delete'&&!confirm('“'+label+'” 장르를 삭제할까요? 기존 작품 '+count+'개의 해당 분류만 제거합니다. 영상과 회차는 삭제되지 않습니다.'))return;
+ if(kind==='rename'&&!confirm('“'+label+'” → “'+name+'” · '+count+'개 기존 작품의 분류를 즉시 변경할까요?'))return;
+ genreBusy=true;syncClassActions();
+ try{const result=await genreWriter({kind,label,name});if(!result)return;updateGenreManagement(result.rows);$('classDestination').value='';$('newSharedGenre').value='';$('classManageStatus').textContent='장르 설정 저장 완료 · 기존 작품 '+result.count+'개 변경';}
+ catch(e){$('classManageStatus').textContent='장르 설정 저장 실패: '+e.message;}
+ finally{genreBusy=false;syncClassActions()}
+}
+$('newSharedGenre').oninput=syncClassActions;
+$('addSharedGenre').onclick=()=>void sharedGenreAction('add',$('newSharedGenre').value);
+$('disableSharedGenre').onclick=()=>void sharedGenreAction('disable');
+$('restoreSharedGenre').onclick=()=>void sharedGenreAction('restore');
+$('moveGenreUp').onclick=()=>void sharedGenreAction('up');
+$('moveGenreDown').onclick=()=>void sharedGenreAction('down');
 $('forgetClass').onclick=()=>{
+ if(genreWriter){void sharedGenreAction('delete');return;}
  const label=$('classSource').value;
  if(!label||catalog.some(w=>hasClassification(w,label)))return;
  if(!confirm('이 브라우저에 저장된 미사용 분류 “'+label+'”을 삭제할까요?'))return;
@@ -89,6 +115,7 @@ $('forgetClass').onclick=()=>{
 };
 $('renameClass').onclick=()=>{
  const from=$('classSource').value,to=$('classDestination').value;
+ if(genreWriter){void sharedGenreAction('rename',to);return;}
  try{
   if(hasEditorChanges()||hasCatalogChanges())throw Error('기존 변경을 먼저 공개하거나 취소하세요.');
   const plan=renameClassification(catalog,from,to);
