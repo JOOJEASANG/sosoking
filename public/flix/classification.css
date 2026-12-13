@@ -46,3 +46,5 @@
 /* Keep the chosen three visible and make the limit understandable. */
 #classificationFilters #genres button:disabled,#genrePrefs.chips button:disabled{opacity:.48;cursor:not-allowed}
 #genrePrefHint{margin:4px 0 8px;line-height:1.5}
+
+#classificationFilters #formFilters,.class-form-buttons{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 8px;min-width:0}#classificationFilters .class-heading h2{font-size:16px;line-height:1.4;margin:0;color:#fafafa}#formFilters button,.class-form-buttons button{min-height:44px;padding:8px 15px;white-space:normal;max-width:100%;overflow-wrap:anywhere}#formFilters button[aria-pressed=true],:is(#workspace,#quickEditor,body) .class-form-buttons button[aria-pressed=true]{background:#f9e4e9;border-color:#f9e4e9;color:#421722}

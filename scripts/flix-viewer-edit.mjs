@@ -9,7 +9,7 @@ export function editWorkPlan(items,id,baseline,changes,settings={}){
  if(changes.action==='delete')return deleteWorksPlan(items,[id],settings);
  const w=structuredClone(old);
  w.displayTitle=trim(changes.displayTitle,120);w.genre=genreValue(changes.genre);w.description=trim(changes.description,2000);
- w.status=changes.status;w.type=changes.type;if(typeof changes.automationLocked==='boolean')w.automationLocked=changes.automationLocked;
+ w.status=changes.status;w.type=changes.type;if(changes.workForm===null)delete w.workForm;else if(changes.workForm!==undefined)w.workForm=trim(changes.workForm,24);if(typeof changes.automationLocked==='boolean')w.automationLocked=changes.automationLocked;
  w.hidden=changes.hidden===true;w.featured=changes.featured===true||changes.featuredFixed===true;w.featuredFixed=changes.featuredFixed===true;
  w.tracking={enabled:false,autoPublish:false,matchTitle:old.tracking?.matchTitle||old.title};
  if(!Array.isArray(changes.episodes)||!changes.episodes.length)throw Error('최소 한 회차를 남겨주세요. 전체 삭제는 작품 삭제를 이용하세요.');
