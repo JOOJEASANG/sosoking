@@ -1,5 +1,5 @@
 import {rememberedClassificationOptions,rememberClassificationOption,forgetClassificationOption} from './curation-core.js';
-import {classificationFields,classificationName,classificationOptions,classifications,distinctLabels,newClassification} from './classification.js';
+import {classificationFields,classificationName,genreFirstOptions,classifications,distinctLabels,newClassification,MAX_SELECTED_CLASSES} from './classification.js';
 
 export const savedLabels=()=>distinctLabels([...rememberedClassificationOptions('type'),...rememberedClassificationOptions('genre')]);
 const same=(a,b)=>classificationName(a).toLocaleLowerCase('ko')===classificationName(b).toLocaleLowerCase('ko');
@@ -17,7 +17,7 @@ export function installClassificationPicker(root,getWorks,{bulk=false}={}){
   <small class="class-help"></small><small class="class-error" role="status"></small>`;
  const find=s=>root.querySelector(s);
  const select=find('select'),input=find('input'),chosen=find('.class-selected'),popular=find('.class-suggestions'),error=find('.class-error');
- find('.class-help').textContent=bulk?'선택한 분류만 일괄 적용합니다.':'여러 개를 선택할 수 있습니다. 같은 시리즈는 첫 분류를 맞춰 주세요.';
+ find('.class-help').textContent=bulk?'한 번에 최대 3개 분류를 일괄 적용합니다.':'최대 3개 선택 · 기존 분류가 3개를 넘으면 그대로 유지할 수 있습니다. 같은 시리즈는 첫 분류를 맞춰 주세요.';
  let labels=[],original;
  function chip(t,action,remove=false){
   const b=document.createElement('button');
@@ -26,12 +26,12 @@ export function installClassificationPicker(root,getWorks,{bulk=false}={}){
   return b;
  }
  function refresh(){
-  const available=classificationOptions(getWorks(),savedLabels()).filter(({label})=>!labels.some(t=>same(t,label)));
+  const available=genreFirstOptions(getWorks(),{includePresets:true,extra:savedLabels()}).filter(({label})=>!labels.some(t=>same(t,label)));
   select.replaceChildren(new Option('기존 분류 선택',''),...available.map(({label})=>new Option(label,label)));
   chosen.replaceChildren(...labels.map(t=>chip(t,remove,true)));
   if(!labels.length)chosen.textContent=bulk?'선택한 분류 없음':'미분류';
-  find('.class-count').textContent=labels.length+'개 선택';
-  popular.replaceChildren(...available.filter(x=>x.count>0).slice(0,5).map(({label})=>chip(label,add)));
+  find('.class-count').textContent=labels.length+' / '+MAX_SELECTED_CLASSES+'개 선택';
+  popular.replaceChildren(...available.slice(0,8).map(({label})=>chip(label,add)));
  }
  function change(next){
   labels=next;error.textContent='';refresh();
@@ -40,9 +40,10 @@ export function installClassificationPicker(root,getWorks,{bulk=false}={}){
  function add(value,custom=false){
   try{
    const name=custom?newClassification(value):value;
-   const existing=classificationOptions(getWorks(),savedLabels()).find(x=>same(x.label,name));
+   const existing=genreFirstOptions(getWorks(),{includePresets:true,extra:savedLabels()}).find(x=>same(x.label,name));
    const t=existing?.label||name;
    if(labels.some(x=>same(x,t)))throw Error('이미 선택한 분류입니다.');
+   if(labels.length>=MAX_SELECTED_CLASSES)throw Error('최대 3개까지 선택할 수 있습니다. 기존 분류를 먼저 제거하세요.');
    if(t==='기타'&&labels.length)throw Error('다른 분류를 선택하지 않았을 때만 기타를 선택할 수 있습니다.');
    const next=[...labels,t];
    classificationFields(next,original);

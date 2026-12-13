@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {classificationFields,classificationOptions,classifications,classificationText,editClassifications,hasClassification,matchesClassifications,newClassification,renameClassification} from '../public/flix/classification.js';
+import {classificationFields,classificationOptions,classifications,classificationText,editClassifications,hasClassification,matchesClassifications,newClassification,renameClassification,limitedClassifications,matchesAnyClassification,genreFirstOptions,GENRE_CHOICES} from '../public/flix/classification.js';
 import {preferencePicks} from '../public/flix/binge-core.js';
 import {relatedWorks} from '../public/flix/experience-core.js';
 import {generateSeo} from './flix-seo.mjs';
@@ -72,4 +72,15 @@ test('existing category URLs include works classified in either field and never 
   assert.match(html,/AI 시리즈 · 판타지 · 드라마 · 코미디/);
   assert.doesNotMatch(html,/드라마 · 드라마|코메디/);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('genre-first options, inclusive viewing filter and three selection limit preserve original works',()=>{
+ const items=[a,b,c],before=structuredClone(items);
+ assert.deepEqual(items.filter(w=>matchesAnyClassification(w,['사극','공포'])),[a,c]);
+ assert.deepEqual(limitedClassifications(['코메디','코미디','판타지','공포','액션']),['코미디','판타지','공포']);
+ assert.deepEqual(limitedClassifications(null),[]);
+ assert.ok(genreFirstOptions(items,{includePresets:true}).some(x=>x.label==='로맨스'&&x.count===0));
+ assert.ok(!genreFirstOptions(items).some(x=>x.label==='로맨스'));
+ assert.equal(genreFirstOptions(items,{includePresets:true})[0].label,GENRE_CHOICES[0]);
+ assert.deepEqual(items,before);
 });

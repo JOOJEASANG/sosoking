@@ -1,6 +1,8 @@
 import {UNCLASSIFIED,genreTags,workTypeValue} from './curation-core.js';
 
 // Map exact labels only. Titles, descriptions and the source catalog stay untouched.
+export const MAX_SELECTED_CLASSES=3;
+export const GENRE_CHOICES=Object.freeze(['로맨스','액션','코미디','판타지','SF','스릴러','미스터리','공포','범죄','수사','사극','무협','모험','가족','감동','힐링','일상','청춘','성장','학교','직장','의학','법정','전쟁','재난','스포츠','음악','역사','다큐멘터리']);
 const aliases=new Map([['코메디','코미디'],['호러','공포'],['sf','SF']]);
 export function classificationName(value){
  const name=String(value??'').normalize('NFKC').trim().replace(/\s+/gu,' ');
@@ -26,6 +28,17 @@ export function matchesClassifications(w,selected){
  if(!selected.length)return true;
  const names=classifications(w).map(key);
  return selected.every(t=>names.includes(key(t)));
+}
+export function limitedClassifications(values){
+ return distinctLabels(Array.isArray(values)?values.filter(v=>typeof v==='string'):[]).slice(0,MAX_SELECTED_CLASSES);
+}
+export function matchesAnyClassification(w,selected){
+ return !selected.length||selected.some(t=>hasClassification(w,t));
+}
+export function genreFirstOptions(works,{includePresets=false,extra=[]}={}){
+ const opts=classificationOptions(works,[...(includePresets?GENRE_CHOICES:[]),...extra]);
+ const order=new Map(GENRE_CHOICES.map((t,i)=>[key(t),i]));
+ return opts.sort((a,b)=>(order.get(key(a.label))??Infinity)-(order.get(key(b.label))??Infinity)||b.count-a.count||a.label.localeCompare(b.label,'ko'));
 }
 export function classificationOptions(works,extra=[]){
  const entries=new Map();

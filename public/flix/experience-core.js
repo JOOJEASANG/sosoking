@@ -1,4 +1,4 @@
-import {classifications,classificationName} from './classification.js';
+import {classifications,classificationName,limitedClassifications} from './classification.js';
 // Similarity uses only catalog metadata, not external viewer tracking.
 export function relatedWorks(work,catalog,limit=6){
  const labels=new Set(classifications(work).filter(t=>t!=='기타').map(t=>t.toLocaleLowerCase('ko')));
@@ -17,7 +17,7 @@ export function cleanLibrary(value){
  const history=Object.fromEntries(entries.map(([k,h])=>[k,{time:h.time,updated:h.updated,done:h.done,...(typeof h.fingerprint==='string'&&/^[A-Za-z0-9_-]{11}:\d+(?:\.\d+)?:\d*(?:\.\d+)?$/.test(h.fingerprint)?{fingerprint:h.fingerprint}:{})}]));
  const result={saved,history};
  if(Array.isArray(value?.followedCreators))result.followedCreators=cleanNames(value.followedCreators,200,120);
- if(Array.isArray(value?.preferredGenres))result.preferredGenres=cleanNames(value.preferredGenres,100,80);
+ if(Array.isArray(value?.preferredGenres))result.preferredGenres=limitedClassifications(cleanNames(value.preferredGenres,100,80));
  if(value?.favoriteSeen&&typeof value.favoriteSeen==='object'&&!Array.isArray(value.favoriteSeen))result.favoriteSeen=Object.fromEntries(Object.entries(value.favoriteSeen).filter(([k,v])=>/^[a-z0-9][a-z0-9-]{0,79}$/.test(k)&&Array.isArray(v)&&saved.includes(k)).slice(0,1000).map(([k,v])=>[k,cleanNames(v.filter(x=>typeof x==='string'&&/^[A-Za-z0-9_-]{11}:\d+(?:\.\d+)?:\d*(?:\.\d+)?$/.test(x)),300,100)]));
  if(value?.watchDays&&typeof value.watchDays==='object'&&!Array.isArray(value.watchDays))result.watchDays=Object.fromEntries(Object.entries(value.watchDays).filter(([k,v])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&v&&typeof v==='object'&&!Array.isArray(v)).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,93).map(([k,v])=>[k,Object.fromEntries(Object.entries(v).filter(([id,n])=>/^[a-z0-9][a-z0-9-]{0,79}$/.test(id)&&Number.isFinite(n)&&n>=0).slice(0,200).map(([id,n])=>[id,Math.min(86400,n)]))]));
  return result;

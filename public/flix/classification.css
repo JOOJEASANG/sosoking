@@ -42,3 +42,7 @@
  :is(#workspace,#quickEditor,body) .class-picker :is(input,button,select),:is(#workspace,body) .class-manage-fields :is(input,button,select){min-height:44px}
  :is(#workspace,#quickEditor,body) .class-picker :is(input,select),:is(#workspace,body) .class-manage-fields :is(input,select){font-size:16px}
 }
+
+/* Keep the chosen three visible and make the limit understandable. */
+#classificationFilters #genres button:disabled,#genrePrefs.chips button:disabled{opacity:.48;cursor:not-allowed}
+#genrePrefHint{margin:4px 0 8px;line-height:1.5}
