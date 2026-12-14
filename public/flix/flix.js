@@ -122,7 +122,7 @@ function go(t,options={}){
  const remember=!!current||window.history.state?.sosoList;
  if(current)closeWatch(true);
  viewStates.set(viewKey(tab,creatorFilter),listState());
- const nextCreator=options.creator||'',preset=options.reset===true||Object.hasOwn(options,'classes')||Object.hasOwn(options,'status'),old=preset?null:options.restore||viewStates.get(viewKey(t,nextCreator));creatorFilter=nextCreator;creatorQuery=old?.query||'';tab=t;selectedClasses=limitedClassifications(distinctLabels(options.classes||old?.classes||[old?.type,old?.genre]).filter(t=>classOptions.some(x=>x.label===t)));showAllClasses=!!old?.expanded;filterIds.forEach((id,i)=>$(id).value=old?.filters[i]||'');if(Object.hasOwn(options,'status'))$('statusFilter').value=options.status;render();updateViewerPage(viewerTabPath(tab),({my:'마이페이지',search:'작품 검색',browse:'작품 둘러보기',latest:'신규 회차'})[tab]||'소소킹',null);window.scrollTo(0,old?.scroll||0);
+ const nextCreator=options.creator||'',preset=options.reset===true||Object.hasOwn(options,'classes')||Object.hasOwn(options,'status'),old=preset?null:options.restore||viewStates.get(viewKey(t,nextCreator));creatorFilter=nextCreator;creatorQuery=old?.query||'';tab=t;selectedClasses=limitedClassifications(distinctLabels(options.classes||old?.classes||[old?.type,old?.genre]).filter(t=>classOptions.some(x=>x.label===t))).slice(0,1);showAllClasses=!!old?.expanded;filterIds.forEach((id,i)=>$(id).value=old?.filters[i]||'');if(Object.hasOwn(options,'status'))$('statusFilter').value=options.status;render();updateViewerPage(viewerTabPath(tab),({my:'마이페이지',search:'작품 검색',browse:'작품 둘러보기',latest:'신규 회차'})[tab]||'소소킹',null);window.scrollTo(0,old?.scroll||0);
  if(remember)window.history.replaceState(listState(),'');
  if(t==='search')$('search').focus({preventScroll:true});else ($('pageTitle').hidden?$('mainContent'):$('pageTitle')).focus({preventScroll:true})}
 function recommendedWorks(){const byId=new Map(catalog.map(w=>[w.id,w])),ids=[...catalog.filter(w=>w.featuredFixed).map(w=>w.id),...catalog.filter(w=>w.featured).map(w=>w.id),...(recommendations?.ranked||[]),...catalog.map(w=>w.id)];return grouped([...new Set(ids)].map(id=>byId.get(id)).filter(Boolean)).slice(0,5)}
@@ -301,13 +301,12 @@ installQuickEditor(()=>current,items=>{catalogLoadToken++;applyCatalog(items);$(
 const narrowClasses=matchMedia('(max-width: 640px)');
 function renderClassificationFilters(){
  classOptions=secondaryGenreOptions(catalog);
- selectedClasses=limitedClassifications(selectedClasses.filter(t=>classOptions.some(x=>x.label===t)));
+ selectedClasses=limitedClassifications(selectedClasses.filter(t=>classOptions.some(x=>x.label===t))).slice(0,1);
  const all=btn('전체',()=>{selectedClasses=[];render()});
  all.dataset.classification='';
  const choices=classOptions.map(({label,name})=>{
   const choice=btn(name||label,()=>{
-   if(!selectedClasses.includes(label)&&selectedClasses.length>=MAX_SELECTED_CLASSES)return;
-   selectedClasses=selectedClasses.includes(label)?selectedClasses.filter(t=>t!==label):[...selectedClasses,label];
+   selectedClasses=selectedClasses.includes(label)?[]:[label];
    render();
   });
   choice.dataset.classification=label;
@@ -321,11 +320,10 @@ function syncClassificationFilters(){
  more.hidden=classOptions.length<=limit;
  more.textContent=showAllClasses?'접기':'더보기';
  more.setAttribute('aria-expanded',String(showAllClasses));
- $('classHint').textContent=selectedClasses.length+' / '+MAX_SELECTED_CLASSES+'개 선택 · 하나라도 해당하면 표시';
+ $('classHint').textContent=selectedClasses.length?'선택한 장르만 표시':'장르 1개 선택';
  for(const [i,b] of [...$('genres').children].entries()){
   const t=b.dataset.classification,active=t?selectedClasses.includes(t):!selectedClasses.length;
   b.setAttribute('aria-pressed',String(active));
-  b.disabled=!!t&&!active&&selectedClasses.length>=MAX_SELECTED_CLASSES;
   b.hidden=!showAllClasses&&i>limit&&!active;
  }
 }
