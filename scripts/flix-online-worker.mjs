@@ -98,7 +98,7 @@ try{episodeUpdates=JSON.parse(previous.episodeUpdates||'[]')}catch{}
 const updateResult=await scanEpisodeUpdates(publicItems,episodeUpdateState,episodeUpdates,{
  blocked:[...excluded],
  reserve:state=>reportRef.set({episodeUpdateState:JSON.stringify(state)},{merge:true}),
- lookup:channel=>lookupLinks('https://www.youtube.com/channel/'+channel,{key,allowExternal:true})
+ lookup:channel=>lookupLinks('https://www.youtube.com/channel/'+channel,{key,allowExternal:true,skipVideoIds:[...publicItems.flatMap(originalIds),...excluded]})
 });
 if(updateResult.failed)details.push({id:'episode-updates',reason:'후속 회차 채널 '+updateResult.failed+'개 조회 실패'});
 console.log('Review-only episode updates:',JSON.stringify({eligible:updateResult.eligible,channels:updateResult.channels,checked:updateResult.checked,failed:updateResult.failed,candidates:updateResult.rows.length,used:updateResult.state.used}));
