@@ -1,7 +1,8 @@
 import {episodeUpdateEligible as updateEligible,episodeScanCoverage,mergeEpisodeScan,sourceEpisode,followupMatch,originalIds} from '../public/flix/curation-core.js';
 import {excludedFormat} from './flix-discovery-policy.mjs';
 import {durationSeconds} from './flix-catalog-validation.mjs';
-export const DAILY_CHANNEL_LIMIT=10;
+export const DAILY_CHANNEL_LIMIT=100;
+export const CHANNEL_BATCH_LIMIT=50;
 const H=3600000,video=/^[A-Za-z0-9_-]{11}$/;
 export {updateEligible};
 export function updatePlan(items,previous={},now=Date.now()){
@@ -16,7 +17,7 @@ export function updatePlan(items,previous={},now=Date.now()){
   }
  }
  const used=previous.day===day&&Number.isSafeInteger(previous.used)?Math.max(0,Math.min(DAILY_CHANNEL_LIMIT,previous.used)):0;
- const due=[...groups.keys()].filter(id=>now-(audit[id]?.at||0)>=24*H).sort((a,b)=>(audit[a]?.at||0)-(audit[b]?.at||0)||a.localeCompare(b)).slice(0,DAILY_CHANNEL_LIMIT-used);
+ const due=[...groups.keys()].filter(id=>now-(audit[id]?.at||0)>=24*H).sort((a,b)=>(audit[a]?.at||0)-(audit[b]?.at||0)||a.localeCompare(b)).slice(0,Math.min(CHANNEL_BATCH_LIMIT,DAILY_CHANNEL_LIMIT-used));
  return {groups,due,state:{day,used,audit},eligible:[...groups.values()].reduce((n,x)=>n+x.length,0)};
 }
 export function channelCandidates(items,works,found,blocked=[],now=Date.now()){
