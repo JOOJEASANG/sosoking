@@ -10,6 +10,8 @@ import {requestDeleteRulesUpgrade} from './flix-request-delete-rules-upgrade.mjs
 import {launchRulesUpgrade} from './flix-launch-rules-upgrade.mjs';import fs from 'node:fs';import {pathToFileURL} from 'node:url';
 const normalize=s=>s.replace(/\r\n/g,'\n').trimEnd();
 export function checkRules(proposed,live){const p=normalize(proposed),l=normalize(live);if(p===l)return 'unchanged';
+ const registrationBlock="  // BEGIN DAILY NEW WORK BUDGET\n  match /flixAutomation/newWorkBudget {\n   allow get: if flixAdmin();\n   allow list,delete: if false;\n   function validBudget() {\n    return flixAdmin() && request.resource.data.keys().hasOnly(['day','used','updatedAt'])\n      && request.resource.data.day == flixDay() && request.resource.data.used is int\n      && request.resource.data.used >= 1 && request.resource.data.used <= 3\n      && request.resource.data.updatedAt == request.time;\n   }\n   allow create: if validBudget();\n   allow update: if validBudget() && (resource.data.day < request.resource.data.day ||\n      (resource.data.day == request.resource.data.day && request.resource.data.used > resource.data.used));\n  }\n  // END DAILY NEW WORK BUDGET\n";
+ if(p.includes(registrationBlock)){const prior=p.replace(registrationBlock,'');if(prior===l)return 'apply';checkRules(prior,l);return 'apply';}
  const genres=fs.readFileSync(new URL('./flix-genre-settings.rules',import.meta.url),'utf8');
  if(genres&&p.includes(genres)){
   const prior=p.replace(genres,'');

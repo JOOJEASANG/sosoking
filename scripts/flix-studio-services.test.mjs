@@ -83,7 +83,7 @@ test('SEO uses confirmed compilations, unique synopsis and an external first act
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
 test('migration requires exact studio changes and unchanged legacy rules',()=>{
- const rules=fs.readFileSync('firestore.rules','utf8').replace(fs.readFileSync('scripts/flix-genre-settings.rules','utf8'),'').replace(fs.readFileSync('scripts/flix-youtube-refresh.rules','utf8'),''),service=fs.readFileSync('scripts/flix-studio-services.rules','utf8');
+ const rules=fs.readFileSync('firestore.rules','utf8').replace(/  \/\/ BEGIN DAILY NEW WORK BUDGET\n[\s\S]*?  \/\/ END DAILY NEW WORK BUDGET\n/,'').replace(fs.readFileSync('scripts/flix-genre-settings.rules','utf8'),'').replace(fs.readFileSync('scripts/flix-youtube-refresh.rules','utf8'),''),service=fs.readFileSync('scripts/flix-studio-services.rules','utf8');
  const old=rules.replace(service,'').replace('&& validStudioExtras(d) && studioText(d.bio,1500)','&& studioText(d.bio,1500)')
  .replace("'channel','video','extra','updatedAt'","'channel','video','updatedAt'").replace("'channel','video','extra','catalogName'","'channel','video','catalogName'");
  assert.equal(checkRules(rules,old),'apply');

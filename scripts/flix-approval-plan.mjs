@@ -13,3 +13,13 @@ export function channelDisplay(value){try{const c=creatorChannel(value);return c
 // New administrator-selected works may be published without prior creator consent.
 // Only verified lookup results from the selected original channel can introduce new video IDs.
 export function adminPublicationWorks(before,after,lookup,settings={}){validateCatalog(after);assertNoNewExcludedPublication(before,after,settings);const prior=new Map(before.map(w=>[w.id,w])),evidence=new Map((lookup||[]).map(c=>[c.videoId,c])),changed=[];for(const w of after){const old=prior.get(w.id),added=[...ids(w)].filter(id=>!old||!ids(old).has(id)),modeChanged=old?[...new Set(w.episodes.filter(e=>old.episodes.some(p=>p.videoId===e.videoId&&Boolean(p.externalOnly)!==Boolean(e.externalOnly))).map(e=>e.videoId))]:[],verifiedIds=[...new Set([...added,...modeChanged])];if(old?.sourceChannelId&&old.sourceChannelId!==w.sourceChannelId)throw Error('기존 작품의 원본 채널을 변경할 수 없습니다.');if(old&&!verifiedIds.length)continue;if(!w.adminReviewed||!/^UC[A-Za-z0-9_-]{22}$/.test(w.sourceChannelId||''))throw Error('신규 작품·회차는 공식 채널 조회 및 원본 검토 후 등록하세요.');for(const id of verifiedIds){const c=evidence.get(id);if(c?.externalOnly===true&&(!w.episodes.filter(e=>e.videoId===id).length||w.episodes.some(e=>e.videoId===id&&e.externalOnly!==true)||w.compilations?.some(e=>e.videoId===id)))throw Error('외부 재생 제한 영상은 유튜브 전용 회차로만 등록하세요.');if(w.episodes.some(e=>e.videoId===id&&e.externalOnly===true)&&c?.externalOnly!==true)throw Error('유튜브 전용 회차의 외부 재생 제한 확인이 필요합니다.');if(c?.verifiedPublic!==true||c.channelId!==w.sourceChannelId||c.adultLabel||(settings.held||[]).includes(id)||(settings.excluded||[]).includes(id))throw Error('조회에서 확인되지 않았거나 등록 제한된 원본입니다. 공식 채널을 다시 조회하세요.');}changed.push(w)}return changed}
+
+// A series counts as one newly registered work; existing work updates do not consume this budget.
+export const DAILY_NEW_WORK_LIMIT=3;
+export function newWorkRegistrationBudget(before,after,previous={},now=Date.now()){
+ const day=Math.floor((now+32400000)/86400000),known=new Set(before.map(w=>w.id));
+ const added=after.filter(w=>!w.hidden&&!known.has(w.id)).length;
+ const used=previous?.day===day&&Number.isSafeInteger(previous.used)&&previous.used>=0?previous.used:0;
+ if(added&&used+added>DAILY_NEW_WORK_LIMIT)throw Error('신규 작품 등록 일일 한도 3편에 도달했습니다. 오늘 남은 등록 가능: '+Math.max(0,DAILY_NEW_WORK_LIMIT-used)+'편. 기존 작품의 후속 회차 추가는 가능합니다.');
+ return {day,used:used+added,added};
+}
