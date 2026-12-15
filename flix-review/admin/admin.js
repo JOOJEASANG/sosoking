@@ -534,7 +534,7 @@ function renderEpisodeUpdates(){
  if(ops){
   let usage=$('channelUsage');
   if(!usage){usage=el('p');usage.id='channelUsage';ops.querySelector('h2').after(usage)}
-  usage.textContent='자동 회차 검색 · 최근 보고 기준 '+(Number.isInteger(state.used)?'하루 '+state.used+' / 10채널':'집계 대기')+' · 조회 실패 '+errors+'채널';
+  usage.textContent='자동 회차 검색 · 최근 보고 기준 '+(Number.isInteger(state.used)?'하루 '+state.used+' / 100채널':'집계 대기')+' · 조회 실패 '+errors+'채널';
  }
  const grouped=new Map();for(const c of rows){const group=grouped.get(c.workId)||[];group.push(c);grouped.set(c.workId,group)}
  for(const [id,list] of grouped){const w=byId.get(id),section=el('article');section.className='episode-update-group';const heading=el('h3',w.displayTitle||w.title);section.append(heading,el('p',w.creator+' · 등록 '+w.episodes.length+'화 · 신규 후보 '+list.length+'개'));
@@ -679,7 +679,7 @@ function renderTracking(rows,gaps,state){
  function paint(){
   const q=search.value.trim().toLowerCase();list.replaceChildren();
   const visible=records.filter(r=>workMatches(r.w,q)&&[true,r.count,r.failed,r.reason,r.stale][filter.selectedIndex]);
-  panel.querySelector('p').textContent=visible.length+'작품 · 순서는 최근 자동 검색이 오래된 채널 기준이며 매일 최대 10채널을 확인합니다.';
+  panel.querySelector('p').textContent=visible.length+'작품 · 순서는 최근 자동 검색이 오래된 채널 기준이며 매일 최대 100채널을 확인합니다.';
   const delayed=records.filter(r=>r.stale).length;
   panel.querySelector('summary').textContent='작품별 회차 추적 · 연재 확인 '+delayed+'편';
   if(filter.selectedIndex===4){
