@@ -41,7 +41,7 @@ function applyLiveGenres(items){
   if(node.matches('[data-discovery-card]')&&!node.dataset.recentSignature){const image=node.querySelector('img');if(image&&w.episodes?.[0]?.videoId)image.src='https://i.ytimg.com/vi/'+w.episodes[0].videoId+'/hqdefault.jpg';}
   delete node.dataset.unpublished;
   const card=node.querySelector('[data-live-genre]'),detail=node.querySelector('[data-live-detail-genre]');
-  if(card)card.textContent='AI '+genreDisplayText(w);if(node.matches('[data-discovery-card]')){const meta=node.querySelector('[data-live-work-meta]');if(meta)meta.textContent=w.creator+' · '+w.episodes.length+'개 영상';}
+  if(card)card.textContent='AI '+genreDisplayText(w);if(node.matches('[data-discovery-card]')){const meta=node.querySelector('[data-live-work-meta]');if(meta){const name=document.createElement('span');name.setAttribute('data-i18n-ignore','');name.textContent=w.creator;meta.replaceChildren(name,document.createTextNode(' · '+w.episodes.length+'개 영상'));}}
   if(detail)detail.textContent=genreDisplayText(w);
   const hook=node.querySelector('[data-live-hook]');
   if(hook){

@@ -1,0 +1,31 @@
+.language-picker{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;max-width:100%;color:#eee;position:relative}
+.language-picker .language-icon{font-size:22px;line-height:1;pointer-events:none}
+.language-picker select{font:inherit;font-size:14px;line-height:1.4;color:#f5f5f7;background:#22252e;border:1px solid #555b6a;border-radius:9px;min-height:44px;width:auto;max-width:118px;padding:8px 24px 8px 10px;cursor:pointer;color-scheme:dark}
+.language-picker select:focus-visible{outline:2px solid #f7a9b8;outline-offset:3px}
+#viewerConsent>.language-picker{display:flex;justify-content:flex-end;margin:0 0 12px}
+.public-header-inner>.language-picker{margin-left:auto}
+html[lang=en] .hero-controls .hero-pause{white-space:normal;line-height:1.2}
+html[lang=en] .quick-short{font-size:11px;white-space:normal;line-height:1.2}
+html[lang=en] #mainNav button span,html[lang=en] .public-bottom-nav a span{white-space:normal;line-height:1.15}
+html[lang=en] #watch .actions>.nav-action-label{white-space:normal}
+html[lang=en] button,html[lang=en] summary{overflow-wrap:break-word}
+@media(min-width:1001px) and (display-mode:browser) and (hover:hover),(min-width:1001px) and (display-mode:browser) and (pointer:fine){
+ .site-chrome{grid-template-columns:minmax(0,auto) minmax(0,1fr) auto auto auto;gap:8px}
+ .site-chrome .topbar>.language-picker{grid-column:5;grid-row:1}
+ .site-chrome .brand-logo{width:clamp(160px,18vw,260px)}
+ .site-chrome #mainNav button{padding-inline:8px;gap:4px}
+ .site-chrome .topbar>.language-picker .language-icon{display:none}
+}
+@media(max-width:600px){
+ .topbar{gap:6px}
+ .topbar .brand{min-width:0;flex:1 1 auto}
+ .topbar .brand-logo{max-width:100%;width:200px;height:auto}
+ .topbar>.language-picker{gap:0}
+ .topbar>.language-picker .language-icon{display:none}
+ .topbar .language-picker select{max-width:94px;padding-left:7px;padding-right:18px;font-size:13px}
+ .public-header-inner{flex-wrap:wrap}
+ html[lang=en] .quick-label{white-space:normal}
+ html[lang=en] #mainNav button span,html[lang=en] .public-bottom-nav a span{font-size:11px}
+ html[lang=en] #filters>select{font-size:14px;padding-left:8px}
+ html[lang=en] .hero-controls .hero-pause{font-size:11px;padding-left:4px;padding-right:4px}
+}
