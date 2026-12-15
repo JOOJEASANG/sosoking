@@ -1,3 +1,4 @@
+import {original} from './i18n-core.js';
 import {getStory,picks,questions,reactions} from './creator-stories.js';
 const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text||'';return n};
 export function studioLink(profile){
@@ -8,7 +9,7 @@ export function appendInterview(parent,s,title='제작자 인터뷰'){
  const interview=el('details');
  interview.append(el('summary',title));
  for(const [i,text] of [s.answer1,s.answer2].entries()){
-  if(text)interview.append(el('h3',questions[i]),el('p',text));
+  if(text)interview.append(el('h3',questions[i]),original(el('p',text)));
  }
  parent.append(interview);
 }
@@ -16,10 +17,10 @@ export function showStory(parent,w){
  const s=getStory(w);parent.replaceChildren();parent.hidden=!s;
  if(!s)return;
  if(s.pick){
-  parent.append(el('strong',picks[s.pick]),el('p',s.reason));
+  parent.append(el('strong',picks[s.pick]),original(el('p',s.reason)));
  }
  for(const [name,value] of [['관전 포인트',s.point],['추천 시청 순서',s.entry],['연재 소식',s.news]]){
-  if(value)parent.append(el('strong',name),el('p',value));
+  if(value)parent.append(el('strong',name),original(el('p',value)));
  }
  appendInterview(parent,s);
  if(s.profile)parent.append(studioLink(s.profile));
