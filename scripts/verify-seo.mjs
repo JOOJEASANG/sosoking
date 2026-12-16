@@ -35,7 +35,9 @@ for(const address of urls){
  assert.ok(schemas.some(schema=>schema['@context']==='https://schema.org'&&schema.url===address),address);
 }
 const home=read('index.html');
-assert.match(home,/<title>소소킹 \| AI 영상 플랫폼 - 드라마·영화·시리즈 정주행<\/title>/);
+assert.match(home,/<title>AI 영상 플랫폼 \| AI 드라마·영화·시리즈 정주행·몰아보기<\/title>/);
+assert.match(home,/<meta name="description" content="AI 영상 전문 플랫폼[^\"]*AI 영상 사이트입니다\.">/);
+assert.match(home,/<meta property="og:title" content="AI 영상 플랫폼 \| AI 드라마·영화·시리즈 정주행·몰아보기">/);
 assert.match(home,/<h1 class="brand-slogan">소문난 AI 영상, 한곳에\.<\/h1>/);
 assert.doesNotMatch(home,/homeSearchLinks|home-search-links/);
 for(const url of urls.filter(x=>x.includes('/category/genre-'))){const html=read(path.join(new URL(url).pathname,'index.html'));assert.match(html,/data-seo-genre="[^"]+"/);assert.ok((html.match(/data-discovery-card/g)||[]).length>=3,'Thin genre collection');assert.ok(home.includes('href="'+new URL(url).pathname+'"'),'Missing genre discovery link')}

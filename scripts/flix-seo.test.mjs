@@ -23,8 +23,8 @@ test('footer search links and genre pages reflect real public works without home
 
 test('SEO search terms follow actual language, classification, series and public compilations',()=>{
  const w={title:'sample',type:'드라마',genre:'판타지',language:'한국어',status:'완결',episodes:[{},{}],compilations:[{hidden:true}]};
- const tags=workSearchTerms(w);for(const t of ['AI 드라마','AI 판타지','AI Drama','Korean AI Drama','AI 시리즈','정주행','완결 시리즈'])assert.ok(tags.includes(t),t);
+ const tags=workSearchTerms(w);for(const t of ['AI 드라마','AI 판타지','AI Drama','Korean AI Drama','AI 시리즈','정주행','완결 시리즈','AI 드라마 추천','AI 드라마 정주행','AI 드라마 무료 시청'])assert.ok(tags.includes(t),t);
  for(const t of ['AI BL','AI GL','몰아보기','AI Film','연재 시리즈'])assert.ok(!tags.includes(t),t);
  assert.ok(workSearchTerms({...w,compilations:[{hidden:false}]}).includes('몰아보기'));
- const film=workSearchTerms({...w,type:'영화',genre:'미분류',language:'영어',episodes:[{}],compilations:[]});assert.ok(film.includes('AI Film'));assert.ok(!film.includes('정주행'));assert.ok(!film.includes('Korean AI Drama'));
+ const film=workSearchTerms({...w,type:'영화',genre:'미분류',language:'영어',episodes:[{}],compilations:[]});assert.ok(film.includes('AI Film'));assert.ok(film.includes('AI Movie'));assert.ok(film.includes('AI 영화 무료 시청'));assert.ok(!film.includes('AI 영화 몰아보기'));assert.ok(!film.includes('AI 영화 정주행'));assert.ok(!film.includes('정주행'));assert.ok(!film.includes('Korean AI Drama'));
 });

@@ -20,11 +20,13 @@ const compilationRows=w=>(w.compilations||[]).filter(c=>!c.hidden);
 // Search terms describe actual public content, not speculative genres or keyword lists.
 const englishTypes={'드라마':'AI Drama','영화':'AI Film','애니메이션':'AI Animation','다큐멘터리':'AI Documentary','시리즈':'AI Series','단편':'AI Short Film','뮤직비디오':'AI Music Video'};
 export function workSearchTerms(w){
- const labels=classifications(w),series=w.episodes.length>1;
- return [...new Set([...workTags(w),...labels.map(t=>'AI '+t),...labels.map(t=>englishTypes[t]).filter(Boolean),
+ const labels=classifications(w),series=w.episodes.length>1,hasCompilation=compilationRows(w).length>0;
+ return [...new Set([...workTags(w),...labels.map(t=>'AI '+t),...labels.map(t=>englishTypes[t]).filter(Boolean),'AI 영상','AI 영상 무료 시청',
+  ...labels.filter(t=>Object.hasOwn(englishTypes,t)).flatMap(t=>['AI '+t+' 추천','AI '+t+' 무료 시청',...(series?['AI '+t+' 정주행']:[]),...(hasCompilation?['AI '+t+' 몰아보기']:[])]),
+  ...(labels.includes('영화')?['AI Movie']:[]),
   ...(w.language==='한국어'?['한국 AI 영상',...(labels.includes('드라마')?['한국 AI 드라마','Korean AI Drama']:[])]:[]),
   ...(series?['AI 시리즈','회차별 시청','정주행',...(w.status==='완결'?['완결 시리즈']:w.status==='연재 중'?['연재 시리즈','이어보기']:[])]:[]),
-  ...(compilationRows(w).length?['몰아보기','통합본']:[])])];
+  ...(hasCompilation?['몰아보기','통합본']:[])])];
 }
 function viewingSummary(w){
  return [w.episodes.length>1?(w.status==='완결'?'완결 회차 정주행':w.status==='연재 중'?'연재 회차 이어보기':'등록 회차 정주행'):'작품 시청',compilationRows(w).length?'제작자 공개 몰아보기 영상':''].filter(Boolean).join(' · ');
@@ -46,7 +48,7 @@ function infoMarkup(w,detail=false){
 }
 // Only known publication dates; never invent a date or use the build time.
 const publishedEpisode=w=>w.episodes.filter(e=>e.publishedAt&&e.publishedAt<=new Date().toISOString().slice(0,10)).sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt)||b.number-a.number)[0];
-const description='소소킹(SOSOKING)은 한국 AI 드라마·영화·애니메이션·다큐멘터리를 모아보는 AI 영상 플랫폼입니다. 작품 추천, 최신 회차, 완결 시리즈 정주행, 제작자 공개 몰아보기 영상을 가입 없이 YouTube 공식 영상으로 무료 시청하세요.';
+const description='AI 영상 전문 플랫폼에서 최신 AI 드라마, 영화, 애니메이션 등 다양한 작품을 찾아보세요. 인기 작품 추천, 완결 시리즈 정주행, 제작자 공개 몰아보기까지 YouTube 공식 영상으로 무료 시청할 수 있는 AI 영상 사이트입니다.';
 const typeCategories=works=>{const fixed=[...WORK_TYPE_CATEGORIES,['music-video','AI 뮤직비디오','뮤직비디오'],['short-film','AI 단편','단편'],['series-type','AI 시리즈','시리즈']];const known=new Set(fixed.map(row=>row[2]));return [...fixed,...[...new Set(works.map(w=>w.type))].filter(type=>type!=='미분류'&&!known.has(type)).sort((a,b)=>a.localeCompare(b,'ko')).map(type=>['type-'+createHash('sha256').update(type,'utf8').digest('hex').slice(0,24),'AI '+type,type])]};
 const iconPaths={home:'M3 10 12 3l9 7v10h-6v-7H9v7H3z',grid:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',people:'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 21v-2a4 4 0 0 0-3-4 M16 3a4 4 0 0 1 0 8',clock:'M12 3v9l6 3 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',search:'M16 16l5 5 M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0',play:'M8 5l12 7-12 7z',arrow:'M5 12h14 M12 5l7 7-7 7'};
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+iconPaths[k]+'"/></svg>';
@@ -72,7 +74,7 @@ export function generateSeo(dest,catalog){const works=validateCatalog(catalog).f
 const collections=[
  ['/completed/','완결 AI 드라마·영화·시리즈 정주행','완결로 등록된 AI 드라마·영화·애니메이션의 공개 회차를 작품별로 찾아 처음부터 정주행하세요.',works.filter(w=>w.status==='완결')],
  ['/series/','연재 중 AI 드라마·시리즈','연재 중인 AI 드라마와 애니메이션 등의 등록 회차를 확인하고 이어서 시청하세요.',works.filter(w=>w.status==='연재 중')],
- ['/binge/','AI 드라마·시리즈 몰아보기','제작자가 공개한 몰아보기·통합 영상이 등록된 AI 작품을 찾아보세요. 회차별 영상과 통합본은 구분되어 있습니다.',works.filter(w=>compilationRows(w).length>0)]];
+ ['/binge/','AI 드라마·영화·시리즈 몰아보기','제작자가 공개한 몰아보기·통합 영상이 등록된 AI 작품을 찾아보세요. 회차별 영상과 통합본은 구분되어 있습니다.',works.filter(w=>compilationRows(w).length>0)]];
 
 // Publish real genre collections only when they contain at least three public
 // works and a distinct selection; no empty or keyword-only landing pages.
@@ -98,8 +100,8 @@ const anchor=([route,label])=>'<a href="'+esc(route)+'">'+esc(label)+'</a>';
 const navigation='<nav class="seo-nav" aria-label="작품 분류">'+[['/works/','전체 AI 영상 작품'],['/creators/','제작자별 작품'],...typeLinks,...genreCollections.map(([route,,, ,tag])=>[route,'AI '+tag+' 추천']),...extra,...(recent.length?[['/latest/','AI 드라마 신규 회차']]:[])].map(anchor).join('')+'</nav>';
 if(recent.length){const route='/latest/',label='AI 드라마·영화 신규 회차',desc='공개일이 확인된 최근 AI 드라마·영화·애니메이션 회차와 작품 정보를 확인하세요.';const rows=recent.map(({w,e})=>'<li data-discovery-card data-work-id="'+esc(w.id)+'" data-recent-signature="'+esc(detailSourceSignature(w))+'"><img src="https://i.ytimg.com/vi/'+e.videoId+'/hqdefault.jpg" alt="" width="480" height="360" loading="lazy" decoding="async"><div class="seo-episode-copy"><a href="'+episodeLink(w,e)+'">'+esc(display(w)+' · '+displayedEpisodeNumber(e)+'회 · '+(e.displayTitle||e.title))+'</a><span class="seo-episode-meta" data-live-genre>'+esc('AI '+genreDisplayText(w))+'</span><span class="seo-episode-meta">'+esc(w.creator)+'</span><span class="seo-episode-meta">공개일 <time datetime="'+esc(e.publishedAt)+'">'+esc(e.publishedAt)+'</time></span></div></li>').join('');urls.push(route);write(route,page(label+' | '+name,desc,route,discoveryHero(label,desc,recent.map(x=>x.w))+navigation+searchBar(recent.length)+ '<ol class="seo-episodes">'+rows+'</ol>',collection(label,route,recent.map(x=>x.w))));}
 for(const [route,label,desc,selected,tag] of [...extra,...genreCollections]){urls.push(route);write(route,page(label+' | '+name,desc,route,discoveryHero(label,desc,selected)+navigation+searchBar(selected.length)+(tag?'<div data-seo-genre="'+esc(tag)+'">'+list(selected)+'</div>':list(selected)),collection(label,route,selected)));}
-write('/works/',page('AI 영상 작품 목록 - 드라마·영화·시리즈 | '+name,'AI 드라마, 영화, 애니메이션 등 소소킹의 공개 작품을 분류와 제작자별로 찾아보고 정주행할 회차와 재생시간을 확인하세요.','/works/',discoveryHero('AI 영상 작품 목록',description,works)+navigation+searchBar(works.length)+list(works),collection('전체 작품','/works/',works)));
-for(const [id,label,type] of genres){const selected=works.filter(w=>hasClassification(w,type));if(!selected.length)continue;const route='/category/'+id+'/';urls.push(route);const heading=id==='drama'?'AI 드라마 정주행·무료 시청':id==='film'?'AI 영화 추천·무료 시청':label+' 모아보기';const desc=id==='drama'?'한국 AI 드라마와 AI 연재 시리즈의 작품 정보 및 공개 회차를 확인하세요. 완결작은 처음부터 정주행하고 연재작은 이어서 시청할 수 있습니다.':id==='film'?'AI 영화 추천 목록에서 공개 등록된 작품의 소개와 제작자를 확인하고 YouTube 공식 영상으로 무료 시청하세요.':label+' 작품 소개와 공개 회차를 찾아 YouTube 공식 영상으로 시청하세요.';write(route,page(heading+' | '+name,desc,route,discoveryHero(heading,desc,selected)+navigation+searchBar(selected.length)+'<div data-seo-type="'+esc(type)+'">'+list(selected)+'</div>',collection(heading,route,selected)))}
+write('/works/',page('AI 영상 사이트 - 드라마·영화·시리즈 추천','AI 드라마, 영화, 애니메이션 등 공개 작품을 분류와 제작자별로 찾아보세요. AI 영상 플랫폼의 작품 추천, 정주행 회차 및 재생시간을 확인할 수 있습니다.','/works/',discoveryHero('AI 영상 작품 목록',description,works)+navigation+searchBar(works.length)+list(works),collection('전체 작품','/works/',works)));
+for(const [id,label,type] of genres){const selected=works.filter(w=>hasClassification(w,type));if(!selected.length)continue;const route='/category/'+id+'/';urls.push(route);const heading=id==='drama'?'AI 드라마 정주행·무료 시청':id==='film'?'AI 영화 추천·무료 시청':label+' 모아보기';const desc=id==='drama'?'AI 드라마 플랫폼에서 한국 AI 드라마와 연재 시리즈를 찾아보세요. 공개 회차 무료 시청, 완결작 정주행 및 연재작 이어보기를 제공합니다.':id==='film'?'AI 영화 사이트에서 추천 작품과 제작자를 찾아보세요. AI 영화 플랫폼의 공개 본편을 YouTube 공식 영상으로 무료 시청할 수 있습니다.':label+' 작품 소개와 공개 회차를 찾아 YouTube 공식 영상으로 시청하세요.';write(route,page(heading+' | '+name,desc,route,discoveryHero(heading,desc,selected)+navigation+searchBar(selected.length)+'<div data-seo-type="'+esc(type)+'">'+list(selected)+'</div>',collection(heading,route,selected)))}
 write('/creators/',page('AI 영상 제작자별 작품 | '+name,'소소킹에 등록된 AI 영상 제작자 이름과 공개 작품을 찾아보세요.','/creators/',discoveryHero('제작자별 작품','새로운 이야기를 만드는 AI 영상 제작자들을 만나보세요.',works,'SOSOKING CREATORS')+navigation+searchBar(creators.length,'제작자')+creatorList(creators,works)+'<p class="seo-note">카탈로그에 등록된 제작자 표시 이름을 기준으로 분류합니다. 공식 제작자 계정 또는 인증된 프로필을 뜻하지 않습니다.</p>',{'@context':'https://schema.org','@type':'CollectionPage',name:'제작자별 작품',url:origin+'/creators/'}));
 for(const c of creators){const route=creatorUrl(c),selected=works.filter(w=>w.creator===c);
 const channel=selected[0]?.sourceChannelId;
