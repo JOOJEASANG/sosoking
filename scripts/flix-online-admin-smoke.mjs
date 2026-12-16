@@ -281,6 +281,28 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  assert.ok(await page.locator('#workMasterList .work-master-item[aria-pressed=true]').isVisible());
  const masterGeometry=await page.locator('.work-master-detail').evaluate(e=>{const [a,b]=[...e.children].map(x=>x.getBoundingClientRect());return {left:a.right,right:b.left}});
  assert.ok(masterGeometry.left<=masterGeometry.right);
+ // Registered work list and episode labels prefer the separate display titles.
+ const titleFixture=await page.evaluate(async()=>{const admin=await import('/admin/admin.js');const items=await(await fetch('/catalog.json')).json();const w=items[0];const original={title:w.title,episode:w.episodes[0].title};w.displayTitle='  등록 표시용 작품  ';w.episodes[0].displayTitle='  등록 표시용 회차  ';admin.setOnlineCatalog(items);admin.selectWorkForEditing(w.id);return {id:w.id,...original}});
+ assert.equal(await page.locator('#works option:checked').textContent(),'등록 표시용 작품');
+ assert.equal(await page.locator('#workMasterList .work-master-item[aria-pressed=true] strong').textContent(),'등록 표시용 작품');
+ assert.equal(await page.locator('#workDetailTitle').textContent(),'등록 표시용 작품');
+ assert.match(await page.locator('#episodes .episode-edit-summary').first().textContent(),/등록 표시용 회차/);
+ assert.equal(await page.locator('#editor [name=title]').inputValue(),titleFixture.title);
+ const titleRow=page.locator('#episodes > article').first();
+ await titleRow.locator('summary').click();
+ assert.equal(await titleRow.locator('[data-field=title]').inputValue(),titleFixture.episode);
+ await titleRow.locator('[data-field=displayTitle]').fill('실시간 회차 표시명');
+ assert.match(await titleRow.locator('summary').textContent(),/실시간 회차 표시명/);
+ await titleRow.locator('[data-field=displayTitle]').fill('   ');
+ assert.ok((await titleRow.locator('summary').textContent()).includes(titleFixture.episode.trim()));
+ await titleRow.locator('[data-field=displayTitle]').fill('  등록 표시용 회차  ');
+ await page.locator('#workSearch').fill(titleFixture.title);
+ assert.ok(await page.locator('#workMasterList .work-master-item[aria-pressed=true]').isVisible());
+ await page.locator('#workSearch').fill('');
+ await page.evaluate(async()=>{const admin=await import('/admin/admin.js');const items=await(await fetch('/catalog.json')).json();items[0].displayTitle='   ';admin.setOnlineCatalog(items);admin.selectWorkForEditing(items[0].id)});
+ assert.equal(await page.locator('#works option:checked').textContent(),titleFixture.title.trim());
+ assert.equal(await page.locator('#workMasterList .work-master-item[aria-pressed=true] strong').textContent(),titleFixture.title.trim());
+ await page.evaluate(async()=>{const admin=await import('/admin/admin.js');const items=await(await fetch('/catalog.json')).json();admin.setOnlineCatalog(items);admin.selectWorkForEditing(items[0].id)});
  // Both panes must fit a bounded workspace, independently of the amount of editor content.
  for(const height of [900,1080,800]){
   await page.setViewportSize({width:1440,height});
