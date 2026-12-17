@@ -6,7 +6,7 @@ import {ConsentError,processCreatorDecision} from './creator-consent-core.mjs';
 const project='sosoking-481e6',clientId=process.env.CREATOR_CONSENT_OAUTH_CLIENT_ID||'';
 if(!/^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(clientId))throw Error('Valid creator consent OAuth client ID required');
 initializeApp({credential:applicationDefault(),projectId:project});
-const db=getFirestore(),origins=new Set(['https://sosoking.co.kr','https://www.sosoking.co.kr','https://sosoking-481e6.web.app','https://sosoking-481e6.firebaseapp.com']);
+const db=getFirestore(),origins=new Set(['https://sosoking.co.kr','https://www.sosoking.co.kr','https://sosoking-481e6.web.app','https://sosoking-481e6.firebaseapp.com','https://aimoviepaly.web.app']);
 const write=(res,status,body)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(body))};
 const allowRequest=createRequestLimiter();
 const server=http.createServer(async(req,res)=>{
