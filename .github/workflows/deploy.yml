@@ -112,11 +112,16 @@ jobs:
           FLIX_SEO_CATALOG="$RUNNER_TEMP/flix-seo-catalog.json" npm run build
           npm run verify:release
           rm -f "$RUNNER_TEMP/flix-seo-catalog.json"
-          firebase deploy --only hosting --project sosoking-481e6 --non-interactive
+          # Provision the named site only inside the existing project; fail if unavailable.
+          if ! firebase hosting:sites:get aimovieplay --project sosoking-481e6 --non-interactive; then
+            firebase hosting:sites:create aimovieplay --project sosoking-481e6 --non-interactive
+          fi
+          firebase hosting:sites:get aimovieplay --project sosoking-481e6 --non-interactive
+          firebase deploy --only hosting:aimovieplay --project sosoking-481e6 --non-interactive
       - name: Verify live root
         run: |
           for i in $(seq 1 12); do
-            if curl -fsS "https://sosoking-481e6.web.app/?verify=$GITHUB_SHA-$i" | grep -q 'data-live-catalog="required"' && curl -fsS "https://sosoking-481e6.web.app/admin/?verify=$GITHUB_SHA-$i" | grep -q 'id="authPanel"' && curl -fsS "https://sosoking-481e6.web.app/sitemap.xml?verify=$GITHUB_SHA-$i" | grep -q 'https://sosoking.co.kr/works/' && curl -fsS "https://sosoking-481e6.web.app/creator-studio/approval/?verify=$GITHUB_SHA-$i" | grep -q 'id="creatorWorkspaceNav"' && curl -fsS "https://sosoking-481e6.web.app/link-buttons.css?verify=$GITHUB_SHA-$i" | grep -q 'sosoking-link-buttons'; then exit 0; fi
+            if curl -fsS "https://aimovieplay.web.app/?verify=$GITHUB_SHA-$i" | grep -q 'data-live-catalog="required"' && curl -fsS "https://aimovieplay.web.app/admin/?verify=$GITHUB_SHA-$i" | grep -q 'id="authPanel"' && curl -fsS "https://aimovieplay.web.app/sitemap.xml?verify=$GITHUB_SHA-$i" | grep -q 'https://sosoking.co.kr/works/' && curl -fsS "https://aimovieplay.web.app/creator-studio/approval/?verify=$GITHUB_SHA-$i" | grep -q 'id="creatorWorkspaceNav"' && curl -fsS "https://aimovieplay.web.app/link-buttons.css?verify=$GITHUB_SHA-$i" | grep -q 'sosoking-link-buttons'; then exit 0; fi
             sleep 5
           done
           exit 1

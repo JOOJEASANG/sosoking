@@ -1,1 +1,14 @@
-{"projects":{"default":"sosoking-481e6"}}
+{
+  "projects": {
+    "default": "sosoking-481e6"
+  },
+  "targets": {
+    "sosoking-481e6": {
+      "hosting": {
+        "aimovieplay": [
+          "aimovieplay"
+        ]
+      }
+    }
+  }
+}
