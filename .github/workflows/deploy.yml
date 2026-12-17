@@ -113,15 +113,15 @@ jobs:
           npm run verify:release
           rm -f "$RUNNER_TEMP/flix-seo-catalog.json"
           # Provision the named site only inside the existing project; fail if unavailable.
-          if ! firebase hosting:sites:get aimovieplay --project sosoking-481e6 --non-interactive; then
-            firebase hosting:sites:create aimovieplay --project sosoking-481e6 --non-interactive
+          if ! firebase hosting:sites:get aimoviesite --project sosoking-481e6 --non-interactive; then
+            firebase hosting:sites:create aimoviesite --project sosoking-481e6 --non-interactive
           fi
-          firebase hosting:sites:get aimovieplay --project sosoking-481e6 --non-interactive
-          firebase deploy --only hosting:aimovieplay --project sosoking-481e6 --non-interactive
+          firebase hosting:sites:get aimoviesite --project sosoking-481e6 --non-interactive
+          firebase deploy --only hosting:aimoviesite --project sosoking-481e6 --non-interactive
       - name: Verify live root
         run: |
           for i in $(seq 1 12); do
-            if curl -fsS "https://aimovieplay.web.app/?verify=$GITHUB_SHA-$i" | grep -q 'data-live-catalog="required"' && curl -fsS "https://aimovieplay.web.app/admin/?verify=$GITHUB_SHA-$i" | grep -q 'id="authPanel"' && curl -fsS "https://aimovieplay.web.app/sitemap.xml?verify=$GITHUB_SHA-$i" | grep -q 'https://sosoking.co.kr/works/' && curl -fsS "https://aimovieplay.web.app/creator-studio/approval/?verify=$GITHUB_SHA-$i" | grep -q 'id="creatorWorkspaceNav"' && curl -fsS "https://aimovieplay.web.app/link-buttons.css?verify=$GITHUB_SHA-$i" | grep -q 'sosoking-link-buttons'; then exit 0; fi
+            if curl -fsS "https://aimoviesite.web.app/?verify=$GITHUB_SHA-$i" | grep -q 'data-live-catalog="required"' && curl -fsS "https://aimoviesite.web.app/admin/?verify=$GITHUB_SHA-$i" | grep -q 'id="authPanel"' && curl -fsS "https://aimoviesite.web.app/sitemap.xml?verify=$GITHUB_SHA-$i" | grep -q 'https://sosoking.co.kr/works/' && curl -fsS "https://aimoviesite.web.app/creator-studio/approval/?verify=$GITHUB_SHA-$i" | grep -q 'id="creatorWorkspaceNav"' && curl -fsS "https://aimoviesite.web.app/link-buttons.css?verify=$GITHUB_SHA-$i" | grep -q 'sosoking-link-buttons'; then exit 0; fi
             sleep 5
           done
           exit 1
