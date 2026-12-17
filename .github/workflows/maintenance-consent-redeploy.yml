@@ -1,0 +1,67 @@
+name: One-time creator consent origin update
+on:
+  push:
+    branches: [maintenance/aimoviepaly-consent-redeploy-20261217]
+    paths: [.github/workflows/maintenance-consent-redeploy.yml]
+permissions:
+  contents: read
+concurrency:
+  group: creator-consent-redeploy
+  cancel-in-progress: false
+jobs:
+  deploy-existing:
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - name: Verify and update only the existing creator consent service
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SOSOKING_481E6 }}
+          CREATOR_CONSENT_ENDPOINT: ${{ vars.CREATOR_CONSENT_ENDPOINT }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/consent-service-account.json
+        run: |
+          set -euo pipefail
+          if [ -z "$CREATOR_CONSENT_ENDPOINT" ]; then
+            echo 'CONSENT_RESULT=endpoint_not_configured'
+            exit 0
+          fi
+          origin=https://aimoviepaly.web.app
+          headers="$(mktemp)"
+          current="$(mktemp)"
+          umask 077
+          trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS" "$headers" "$current"' EXIT
+          check_cors() {
+            local status
+            status="$(curl --max-time 20 -sS -o /dev/null -D "$headers" -w '%{http_code}' -X OPTIONS -H "Origin: $origin" -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,content-type' "$CREATOR_CONSENT_ENDPOINT")" || return 1
+            [ "$status" = 204 ] && tr -d '\r' < "$headers" | grep -iFxq "access-control-allow-origin: $origin"
+          }
+          if check_cors; then echo 'CONSENT_RESULT=already_allowed'; exit 0; fi
+          [[ "$CREATOR_CONSENT_ENDPOINT" =~ ^https://[a-zA-Z0-9.-]+\.run\.app/api/creator-consent$ ]] || { echo 'CONSENT_RESULT=unrecognized_endpoint'; exit 1; }
+          test -n "$FIREBASE_SERVICE_ACCOUNT_JSON"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet >/dev/null
+          project=sosoking-481e6
+          service=sosoking-creator-consent
+          region=asia-northeast3
+          gcloud run services describe "$service" --project "$project" --region "$region" --format=json > "$current"
+          endpoint_base="${CREATOR_CONSENT_ENDPOINT%/api/creator-consent}"
+          jq -e --arg url "$endpoint_base" '.status.url == $url or ((.metadata.annotations["run.googleapis.com/urls"] // "[]") | fromjson | index($url) != null)' "$current" >/dev/null || { echo 'CONSENT_RESULT=endpoint_service_mismatch'; exit 1; }
+          jq -e '.spec.template.spec.containers | length == 1' "$current" >/dev/null
+          jq -e '.status.traffic | length == 1 and .[0].percent == 100 and .[0].latestRevision == true' "$current" >/dev/null || { echo 'CONSENT_RESULT=traffic_not_latest'; exit 1; }
+          old_image="$(jq -er '.spec.template.spec.containers[0].image' "$current")"
+          base="${old_image%%@*}"
+          base="${base%:*}"
+          [[ "$base" =~ ^[a-z0-9-]+-docker\.pkg\.dev/sosoking-481e6/[a-zA-Z0-9._/-]+$ ]] || { echo 'CONSENT_RESULT=unrecognized_image_repository'; exit 1; }
+          image="$base:origin-${GITHUB_SHA:0:12}"
+          gcloud builds submit --project "$project" --config=server/creator-consent-cloudbuild.yaml --substitutions="_IMAGE=$image" --quiet .
+          gcloud run services update "$service" --project "$project" --region "$region" --image "$image" --quiet
+          for i in $(seq 1 10); do
+            if check_cors; then echo 'CONSENT_RESULT=verified'; exit 0; fi
+            sleep 4
+          done
+          echo 'CONSENT_RESULT=preflight_failed'
+          exit 1
