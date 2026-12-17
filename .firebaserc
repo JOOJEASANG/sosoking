@@ -5,8 +5,8 @@
   "targets": {
     "sosoking-481e6": {
       "hosting": {
-        "aimoviesite": [
-          "aimoviesite"
+        "aimoviepaly": [
+          "aimoviepaly"
         ]
       }
     }
