@@ -1,0 +1,30 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {verificationNumber,claimComment,submissionComment,copyCommentAndOpen,resolveClaimChannel} from './flix-reply-verification.mjs';
+const id='UC'+'a'.repeat(22),json=(data,ok=true)=>({ok,json:async()=>data});
+const api=(items,calls=[],ok=true)=>async url=>{calls.push(String(url));return String(url)==='/youtube-config.json'?json({publicApiKey:'public'}):json({items},ok)};
+test('verification number is short, stable and only made from a real claim code',()=>{
+ assert.equal(verificationNumber('a1b2c3d4-0000-4000-8000-000000000000'),'A1B2C3');
+ for(const bad of ['',undefined,'<script>'])assert.throws(()=>verificationNumber(bad));
+});
+test('operator comments ask for a reply and stay free of links and of the number itself',()=>{
+ for(const text of [claimComment,submissionComment]){assert.match(text,/답글/);assert.match(text,/동의합니다/);assert.match(text,/철회/);assert.doesNotMatch(text,/https?:|sosoking\.co\.kr/)}
+ assert.match(claimComment,/확인번호 6자리/);assert.doesNotMatch(claimComment,/[A-F0-9]{6}/);
+});
+test('nothing opens when copying fails',async()=>{
+ const opened=[];
+ assert.match(await copyCommentAndOpen('x','u',{writeText:async()=>{throw Error('no')},open:u=>opened.push(u)}),/복사하지 못했습니다/);assert.deepEqual(opened,[]);
+ assert.match(await copyCommentAndOpen('x','u',{writeText:async()=>{},open:u=>opened.push(u)}),/복사했습니다/);assert.deepEqual(opened,['u']);
+});
+test('a handle or channel ID resolves once through the official API',async()=>{
+ const calls=[];assert.deepEqual(await resolveClaimChannel({key:'@studio'},{fetcher:api([{id,snippet:{title:' 스튜디오 '}}],calls)}),{channelId:id,name:'스튜디오'});
+ assert.equal(calls.length,2);assert.equal(new URL(calls[1]).searchParams.get('forHandle'),'@studio');
+ assert.equal((await resolveClaimChannel({key:id},{fetcher:api([{id,snippet:{title:'A'}}])})).channelId,id);
+});
+test('missing key, API failure or a mismatched channel never yields a channel',async()=>{
+ await assert.rejects(resolveClaimChannel({key:'@a'},{fetcher:async()=>json({publicApiKey:''})}),/사전 등록/);
+ await assert.rejects(resolveClaimChannel({key:'@a'},{fetcher:api([],[],false)}),/사전 등록/);
+ await assert.rejects(resolveClaimChannel({key:'@a'},{fetcher:api([])}),/찾을 수 없습니다/);
+ await assert.rejects(resolveClaimChannel({key:id},{fetcher:api([{id:'UC'+'b'.repeat(22),snippet:{title:'B'}}])}),/찾을 수 없습니다/);
+ await assert.rejects(resolveClaimChannel({key:'javascript:'}),/주소/);
+});
