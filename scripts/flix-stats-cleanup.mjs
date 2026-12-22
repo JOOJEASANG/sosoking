@@ -1,8 +1,8 @@
 import {initializeApp,applicationDefault} from 'firebase-admin/app';import {getFirestore} from 'firebase-admin/firestore';import {dayOf} from './flix-stats-core.mjs';
 import {removeExpired,pendingRights} from './flix-stats-retention.mjs';
 initializeApp({credential:applicationDefault(),projectId:'sosoking-481e6'});const db=getFirestore(),cutoff=dayOf()-34;
-for(const name of ['flixViewerDays','flixViewerWorkDays','flixViewerReactions','flixSubmissions','flixPushSubscriptions','flixAutoHistory']){
- const {deleted,kept,more}=await removeExpired(db,name,name==='flixAutoHistory'?dayOf()-28:cutoff,name==='flixSubmissions'?{keep:pendingRights}:{});
+for(const name of ['flixViewerDays','flixViewerWorkDays','flixViewerReactions','flixSubmissions','flixPushSubscriptions','flixAutoHistory','flixQuestionSlots','flixQuestionVotes']){
+ const {deleted,kept,more}=await removeExpired(db,name,name==='flixAutoHistory'?dayOf()-28:name==='flixQuestionVotes'?dayOf()-180:cutoff,name==='flixSubmissions'?{keep:pendingRights}:{});
  console.log(name+': expired rows deleted '+deleted+(more?' (remaining backlog will be handled by future runs)':''));
  if(kept)console.log('::warning::35일이 지난 미처리 권리 신고 '+kept+'건을 보존했습니다. 관리자 검토함에서 처리하세요.');
 }

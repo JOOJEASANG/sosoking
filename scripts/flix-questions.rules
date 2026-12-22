@@ -1,0 +1,101 @@
+  // BEGIN FLIX CREATOR QUESTIONS
+  // A creator opens the board first. Public questions never contain an account identifier.
+  function questionLine(v, low, high) {
+   return v is string && v.size() >= low && v.size() <= high && v.trim() == v
+    && !v.lower().matches('(?s).*(https?:|www[.]|[a-z0-9][.](com|net|org|kr|io|me|ly|gg|shop|site|xyz)|@|씨발|시발놈|병신|개새끼|좆|ㅅㅂ|ㅄ).*');
+  }
+  function questionCreator(channelId) {
+   return activeCreator() && creatorRole(request.auth.uid).channelId == channelId;
+  }
+  match /flixQuestionBoards/{channelId} {
+   allow get: if true;
+   allow list: if request.query.limit <= 50 && resource.data.open == true;
+   allow create,update: if studioChannel(channelId) && (flixAdmin() || questionCreator(channelId))
+    && request.resource.data.keys().hasOnly(['open','name','updatedAt'])
+    && request.resource.data.open is bool && studioText(request.resource.data.name,120)
+    && request.resource.data.name.size() > 0 && request.resource.data.updatedAt == request.time;
+   allow delete: if false;
+  }
+  match /flixQuestionSlots/{uid} {
+   allow get: if verifiedGoogle() && uid == request.auth.uid;
+   allow list,delete: if false;
+   allow create,update: if verifiedGoogle() && uid == request.auth.uid
+    && request.resource.data.keys().hasOnly(['id','day','count','at'])
+    && request.resource.data.id.matches('^[0-9]{13}-[a-zA-Z0-9]{20}$')
+    && request.resource.data.day == flixDay() && request.resource.data.at == request.time
+    && request.resource.data.count == (resource != null && resource.data.day == flixDay() ? resource.data.count + 1 : 1)
+    && request.resource.data.count <= 5
+    && (resource == null || request.time >= resource.data.at + duration.value(30,'s'));
+  }
+  match /flixQuestionOwners/{id} {
+   allow get: if flixAdmin() || (verifiedGoogle() && resource.data.uid == request.auth.uid);
+   allow list: if verifiedGoogle() && request.query.limit <= 50 && resource.data.uid == request.auth.uid;
+   allow create: if verifiedGoogle() && request.resource.data.keys().hasOnly(['uid','createdAt'])
+    && request.resource.data.uid == request.auth.uid && request.resource.data.createdAt == request.time
+    && !exists(/databases/$(database)/documents/flixQuestions/$(id))
+    && existsAfter(/databases/$(database)/documents/flixQuestions/$(id));
+   allow update: if false;
+   allow delete: if flixAdmin() || (verifiedGoogle() && resource.data.uid == request.auth.uid);
+  }
+  match /flixQuestionVotes/{id} {
+   function target() { return /databases/$(database)/documents/flixQuestions/$(id.split('_')[0]); }
+   allow get: if verifiedGoogle() && id.split('_')[1] == request.auth.uid;
+   allow list,delete: if false;
+   allow create,update: if verifiedGoogle() && id == id.split('_')[0] + '_' + request.auth.uid
+    && request.resource.data.keys().hasOnly(['like','report','day','updatedAt'])
+    && request.resource.data.like is bool && request.resource.data.report is bool
+    && request.resource.data.day == flixDay() && request.resource.data.updatedAt == request.time
+    && (resource == null || !resource.data.report || request.resource.data.report)
+    && getAfter(target()).data.likes - get(target()).data.likes
+     == (request.resource.data.like ? 1 : 0) - (resource != null && resource.data.like ? 1 : 0)
+    && getAfter(target()).data.reports - get(target()).data.reports
+     == (request.resource.data.report ? 1 : 0) - (resource != null && resource.data.report ? 1 : 0);
+  }
+  match /flixQuestions/{id} {
+   function votePath() { return /databases/$(database)/documents/flixQuestionVotes/$(id + '_' + request.auth.uid); }
+   function owned() {
+    return verifiedGoogle() && get(/databases/$(database)/documents/flixQuestionOwners/$(id)).data.uid == request.auth.uid;
+   }
+   function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+   function validQuestion(d) {
+    return verifiedGoogle() && id.matches('^[0-9]{13}-[a-zA-Z0-9]{20}$')
+     && math.abs(9999999999999 - int(id.split('-')[0]) - request.time.toMillis()) < 86400000
+     && d.keys().hasOnly(['channelId','workId','nick','text','answer','answeredAt','visible','review','cleared','likes','reports','createdAt'])
+     && studioChannel(d.channelId)
+     && get(/databases/$(database)/documents/flixQuestionBoards/$(d.channelId)).data.open == true
+     && (d.workId == '' || d.workId.matches('^[a-z0-9][a-z0-9-]{0,79}$'))
+     && questionLine(d.nick,2,12) && !d.nick.matches('.*(제작자|관리자|운영자|소소킹).*')
+     && questionLine(d.text,5,200)
+     && d.answer == '' && d.answeredAt == null && d.visible == true && d.review == false && d.cleared == false
+     && d.likes == 0 && d.reports == 0 && d.createdAt == request.time
+     && getAfter(/databases/$(database)/documents/flixQuestionOwners/$(id)).data.uid == request.auth.uid
+     && getAfter(/databases/$(database)/documents/flixQuestionSlots/$(request.auth.uid)).data.id == id
+     && getAfter(/databases/$(database)/documents/flixQuestionSlots/$(request.auth.uid)).data.at == request.time;
+   }
+   function validVote(d) {
+    let before = exists(votePath()) ? get(votePath()).data : {'like': false, 'report': false};
+    let after = getAfter(votePath()).data;
+    return verifiedGoogle() && resource.data.visible && changed().hasOnly(['likes','reports','visible','review'])
+     && after.updatedAt == request.time
+     && d.likes == resource.data.likes + (after.like ? 1 : 0) - (before.like ? 1 : 0)
+     && d.reports == resource.data.reports + (after.report ? 1 : 0) - (before.report ? 1 : 0)
+     && d.visible == (resource.data.cleared || d.reports < 3)
+     && d.review == (resource.data.review || (d.reports > resource.data.reports && !resource.data.cleared));
+   }
+   function validAnswer(d) {
+    return questionCreator(resource.data.channelId) && resource.data.visible
+     && ((changed().hasOnly(['answer','answeredAt']) && studioText(d.answer,500)
+       && (d.answer == '' ? d.answeredAt == null : d.answeredAt == request.time))
+      || (changed().hasOnly(['visible']) && d.visible == false));
+   }
+   function validReview(d) {
+    return flixAdmin() && changed().hasOnly(['visible','review','cleared'])
+     && d.visible is bool && d.review == false && d.cleared is bool;
+   }
+   allow get: if resource.data.visible == true || flixAdmin();
+   allow list: if (request.query.limit <= 21 && resource.data.visible == true) || (flixAdmin() && request.query.limit <= 50);
+   allow create: if validQuestion(request.resource.data);
+   allow update: if validReview(request.resource.data) || validAnswer(request.resource.data) || validVote(request.resource.data);
+   allow delete: if flixAdmin() || owned();
+  }
+  // END FLIX CREATOR QUESTIONS
