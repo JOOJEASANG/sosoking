@@ -31,3 +31,9 @@ export function youtubeCountDisplay(index,id,now=Date.now()){
  const parts=[s.views===null?'조회수 정보 없음':'조회 '+s.views.toLocaleString('ko-KR')+'회',s.likes===null?'좋아요 정보 없음':'좋아요 '+s.likes.toLocaleString('ko-KR')];
  return 'YouTube '+parts.join(' · ');
 }
+// Upright originals are stored apart from the counts, whose saved format is fixed by the database rules.
+export function verticalVideoIds(value){return Array.isArray(value)?[...new Set(value.filter(videoId))].slice(0,YOUTUBE_STATS_LIMIT):[]}
+export function verticalVideos(items,metadata,previous=[]){
+ const known=new Set(verticalVideoIds(previous));
+ return JSON.parse(publicVideoSignature(items)).filter(id=>{const c=metadata.get(id);return videoId(id)&&(c?.verifiedPublic===true?c.vertical===true:known.has(id))}).slice(0,YOUTUBE_STATS_LIMIT);
+}

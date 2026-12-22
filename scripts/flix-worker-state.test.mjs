@@ -115,10 +115,11 @@ test('manual catalog publication refreshes video counts even within six hours',a
  const now=Date.now(),works=JSON.parse(await fs.readFile(new URL('../public/flix/catalog.json',import.meta.url),'utf8')).slice(0,1);
  const id=works[0].episodes[0].videoId,report={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),generalAt:stamp(now),catalogRevision:1,signature:JSON.stringify([POLICY_VERSION,[]]),videoSignature:'[]'};
  const state={...report,signalRevision:1};
- const r=await runWorker({'flixAutomation/scanState':state,'flixAutomation/report':report,'flixAutomation/catalogSignal':{revision:2},'flixPublic/catalog':{json:JSON.stringify(works),revision:2}},{YOUTUBE_API_KEY:'test-only'},async url=>({ok:true,json:async()=>({items:new URL(url).searchParams.get('id').split(',').map(videoId=>({id:videoId,snippet:{title:'테스트 원본',channelTitle:works[0].creator,channelId:'UC'+'a'.repeat(22),publishedAt:'2026-11-30T00:00:00Z',description:'AI 제작'},status:{privacyStatus:'public',embeddable:true},contentDetails:{duration:'PT10M'},statistics:{viewCount:'1234',likeCount:'56'}}))})}));
+ const r=await runWorker({'flixAutomation/scanState':state,'flixAutomation/report':report,'flixAutomation/catalogSignal':{revision:2},'flixPublic/catalog':{json:JSON.stringify(works),revision:2}},{YOUTUBE_API_KEY:'test-only'},async url=>({ok:true,json:async()=>({items:new URL(url).searchParams.get('id').split(',').map(videoId=>({id:videoId,snippet:{title:'테스트 원본',channelTitle:works[0].creator,channelId:'UC'+'a'.repeat(22),publishedAt:'2026-11-30T00:00:00Z',description:'AI 제작'},status:{privacyStatus:'public',embeddable:true},contentDetails:{duration:'PT10M'},statistics:{viewCount:'1234',likeCount:'56'},player:{embedWidth:'563',embedHeight:'1000'}}))})}));
  assert.equal(r.exitCode,0);
  const metrics=JSON.parse(r.rows.get('flixPublic/recommendations').youtubeStats);
  assert.ok(metrics.rows.some(row=>row[0]===id&&row[1]===1234&&row[2]===56));
+ assert.deepEqual(Object.keys(metrics),['at','rows']);assert.ok(r.rows.get('flixPublic/recommendations').verticalVideos.includes(id));
 });
 
 test('refresh reports the actual episode count and propagates a failed channel lookup',async()=>{
