@@ -267,3 +267,23 @@ test('a batch failure, newer server counts or a changed catalog cancels publicat
 test('shared genre option settings public get only and revision-controlled admin writes',async()=>{const guest=env.unauthenticatedContext().firestore(),other=env.authenticatedContext('ordinary').firestore(),owner=env.authenticatedContext('owner').firestore(),ref=db=>doc(db,'flixPublic','genreSettings'),data=revision=>({json:'[{"label":"액션","name":"액션","state":"active"}]',revision,updatedAt:serverTimestamp()});await assertFails(setDoc(ref(guest),data(1)));await assertFails(setDoc(ref(other),data(1)));await assertSucceeds(setDoc(ref(owner),data(1)));assert.equal((await assertSucceeds(getDoc(ref(guest)))).data().revision,1);await assertFails(getDocs(collection(guest,'flixPublic')));await assertFails(setDoc(ref(owner),data(1)));await assertFails(setDoc(ref(owner),{...data(2),unexpected:true}));await assertFails(setDoc(ref(owner),{...data(2),json:'x'.repeat(50001)}));await assertSucceeds(setDoc(ref(owner),data(2)));await assertFails(deleteDoc(ref(owner)))});
 
 test('daily new work counter is private, monotonic, and capped at three',async()=>{const owner=env.authenticatedContext('owner').firestore(),other=env.authenticatedContext('ordinary').firestore(),ref=db=>doc(db,'flixAutomation','newWorkBudget'),day=Math.floor((Date.now()+32400000)/86400000),data=used=>({day,used,updatedAt:serverTimestamp()});await assertFails(getDoc(ref(other)));await assertFails(setDoc(ref(other),data(1)));await assertFails(setDoc(ref(owner),data(4)));await assertSucceeds(setDoc(ref(owner),data(1)));await assertSucceeds(setDoc(ref(owner),data(3)));await assertFails(setDoc(ref(owner),data(2)));await assertFails(setDoc(ref(owner),data(4)));await assertFails(deleteDoc(ref(owner)));});
+
+test('verified studio owner can withdraw a channel-only consent; other identities stay blocked',async()=>{
+ const claims={email_verified:true,firebase:{sign_in_provider:'google.com'}},channel='UC'+'h'.repeat(22),other='UC'+'i'.repeat(22),now=Timestamp.now();
+ const maker=env.authenticatedContext('handover-maker',claims).firestore(),stranger=env.authenticatedContext('handover-stranger',claims).firestore(),owner=env.authenticatedContext('owner').firestore();
+ const ref=db=>doc(db,'flixCreatorConsent',channel),base={channelId:channel,uid:'channel:'+channel,name:'Handover',state:'agreed',termsVersion:1,agreedAt:now,updatedAt:now,processedAt:null};
+ const seed=uid=>env.withSecurityRulesDisabled(async c=>{const db=c.firestore();
+  await setDoc(doc(db,'flixCreatorRoles','handover-maker'),{channelId:channel,name:'Handover',enabled:true,updatedAt:now});
+  await setDoc(doc(db,'flixCreatorRoles','handover-stranger'),{channelId:other,name:'Stranger',enabled:true,updatedAt:now});
+  await setDoc(doc(db,'flixCreatorChannels',channel),{name:'Handover',url:'',ownerUid:'handover-maker',updatedAt:now});
+  await setDoc(ref(db),{...base,uid})});
+ const withdrawal={...base,uid:'handover-maker',state:'withdrawn',updatedAt:serverTimestamp()};
+ for(const uid of ['someone-else','channel:'+other]){await seed(uid);await assertFails(setDoc(ref(maker),withdrawal));}
+ await seed('channel:'+channel);
+ await assertFails(setDoc(ref(stranger),{...withdrawal,uid:'handover-stranger',name:'Stranger'}));
+ await assertFails(setDoc(ref(maker),{...withdrawal,uid:'channel:'+channel}));
+ await assertSucceeds(setDoc(ref(maker),withdrawal));
+ await assertFails(setDoc(ref(maker),{...withdrawal,state:'agreed',agreedAt:serverTimestamp()}));
+ await assertSucceeds(setDoc(ref(owner),{processedAt:serverTimestamp()},{merge:true}));
+ await assertSucceeds(setDoc(ref(maker),{...withdrawal,state:'agreed',agreedAt:serverTimestamp()}));
+});

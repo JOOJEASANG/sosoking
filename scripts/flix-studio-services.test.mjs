@@ -6,7 +6,7 @@ import os from 'node:os';
 import {getStory,reviewedStory,socialUrl} from '../public/flix/creator-stories.js';
 import {weeklyReports,weekStart,publishReports} from './flix-studio-reports.mjs';
 import {dayOf,dayLabel} from './flix-stats-core.mjs';
-import {checkRules} from './flix-rules-guard.mjs';
+import {checkRules,beforeConsentHandover} from './flix-rules-guard.mjs';
 import {generateSeo} from './flix-seo.mjs';
 const channel='UC'+'a'.repeat(22);
 const work={id:'work-one',sourceChannelId:channel,title:'작품'};
@@ -84,7 +84,7 @@ test('SEO uses confirmed compilations, unique synopsis and an external first act
 });
 test('migration requires exact studio changes and unchanged legacy rules',()=>{
  const rules=fs.readFileSync('firestore.rules','utf8').replace(/  \/\/ BEGIN DAILY NEW WORK BUDGET\n[\s\S]*?  \/\/ END DAILY NEW WORK BUDGET\n/,'').replace(fs.readFileSync('scripts/flix-genre-settings.rules','utf8'),'').replace(fs.readFileSync('scripts/flix-youtube-refresh.rules','utf8'),''),service=fs.readFileSync('scripts/flix-studio-services.rules','utf8');
- const old=rules.replace(service,'').replace('&& validStudioExtras(d) && studioText(d.bio,1500)','&& studioText(d.bio,1500)')
+ const old=beforeConsentHandover(rules).replace(service,'').replace('&& validStudioExtras(d) && studioText(d.bio,1500)','&& studioText(d.bio,1500)')
  .replace("'channel','video','extra','updatedAt'","'channel','video','updatedAt'").replace("'channel','video','extra','catalogName'","'channel','video','catalogName'");
  assert.equal(checkRules(rules,old),'apply');
  assert.throws(()=>checkRules(rules,old+'\n// foreign change'));

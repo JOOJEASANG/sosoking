@@ -117,14 +117,37 @@ jobs:
             firebase hosting:sites:create aimoviepaly --project sosoking-481e6 --non-interactive
           fi
           firebase hosting:sites:get aimoviepaly --project sosoking-481e6 --non-interactive
-          firebase deploy --only hosting:aimoviepaly --project sosoking-481e6 --non-interactive
-      - name: Verify live root
+          # sosoking.co.kr is connected to the original site, so release the same build to both sites.
+          node scripts/flix-hosting-sites.mjs firebase.deploy.json
+          firebase deploy --only hosting --config firebase.deploy.json --project sosoking-481e6 --non-interactive
+          rm -f firebase.deploy.json
+      - name: Verify both sites and the public domain serve this build
         run: |
-          for i in $(seq 1 12); do
-            if curl -fsS "https://aimoviepaly.web.app/?verify=$GITHUB_SHA-$i" | grep -q 'data-live-catalog="required"' && curl -fsS "https://aimoviepaly.web.app/admin/?verify=$GITHUB_SHA-$i" | grep -q 'id="authPanel"' && curl -fsS "https://aimoviepaly.web.app/sitemap.xml?verify=$GITHUB_SHA-$i" | grep -q 'https://sosoking.co.kr/works/' && curl -fsS "https://aimoviepaly.web.app/creator-studio/approval/?verify=$GITHUB_SHA-$i" | grep -q 'id="creatorWorkspaceNav"' && curl -fsS "https://aimoviepaly.web.app/link-buttons.css?verify=$GITHUB_SHA-$i" | grep -q 'sosoking-link-buttons'; then exit 0; fi
-            sleep 5
+          set -euo pipefail
+          live="$(mktemp)"
+          trap 'rm -f "$live"' EXIT
+          grep -q 'data-live-catalog="required"' dist-public/index.html
+          # Compare bytes with this build: marker text alone also matches an older release.
+          verify() {
+            for i in $(seq 1 12); do
+              if curl -fsS --max-time 20 "$1?verify=$GITHUB_SHA-$GITHUB_RUN_ID-$i" -o "$live" && cmp -s "$live" "$2"; then
+                echo "Verified $1"
+                return 0
+              fi
+              sleep 5
+            done
+            echo "::error::$1 does not serve this build. Check the Firebase Hosting site and custom domain connection."
+            return 1
+          }
+          failed=0
+          for base in https://sosoking.co.kr https://sosoking-481e6.web.app https://aimoviepaly.web.app; do
+            verify "$base/" dist-public/index.html || failed=1
+            verify "$base/sitemap.xml" dist-public/sitemap.xml || failed=1
+            verify "$base/admin/" dist-public/admin/index.html || failed=1
+            verify "$base/creator-studio/approval/" dist-public/creator-studio/approval/index.html || failed=1
+            verify "$base/link-buttons.css" dist-public/link-buttons.css || failed=1
           done
-          exit 1
+          exit "$failed"
 
   admin_rules:
     name: Apply narrowly scoped admin rules only after live-baseline verification
