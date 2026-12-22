@@ -25,8 +25,14 @@ try{
  const page=await viewer(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(id=>localStorage.setItem('sosoking.flix.saved',JSON.stringify([id])),added.id);
  await page.goto(base+'/?work='+first.id+'&ep='+first.episodes[0].number);
- await page.getByRole('button',{name:'▶ 공유 회차 시청하기',exact:true}).waitFor();
+ await page.waitForFunction(()=>window.mockPlayer);
+ assert.ok(await page.locator('#watch').isVisible(),'a shared link must open its episode directly');
+ assert.equal(new URL(page.url()).searchParams.get('work'),first.id,'the opened episode keeps its shareable address');
  assert.ok(await page.evaluate(id=>JSON.parse(localStorage.getItem('sosoking.flix.saved')).includes(id),added.id),'provisional catalog must preserve favorites missing from the static snapshot');
+ await page.reload();await page.waitForFunction(()=>window.mockPlayer);
+ await page.locator('#back').click();await page.locator('#hero').waitFor({state:'visible'});
+ assert.equal(new URL(page.url()).searchParams.get('work'),null,'Back from a shared link shows home without reopening it');
+ assert.equal(await page.locator('.shared-link').count(),0);assert.ok(await page.locator('#watch').isHidden());
  await page.setViewportSize({width:1280,height:800});assert.equal(await page.locator('#mainNav').evaluate(e=>getComputedStyle(e).position),'static');
  const header=await page.evaluate(()=>['.brand','#mainNav','#topSearch','#memberAccount'].map(selector=>{const r=document.querySelector(selector).getBoundingClientRect();return{top:r.top,bottom:r.bottom,left:r.left,right:r.right}}));
  assert.ok(Math.max(...header.map(r=>r.top))<Math.min(...header.map(r=>r.bottom)),'desktop account must stay on the primary header row');
@@ -34,10 +40,9 @@ try{
  const pause=page.locator('.hero-pause');await pause.click();assert.equal(await pause.getAttribute('aria-pressed'),'true');
  await page.getByRole('button',{name:'작품',exact:true}).click();await page.getByRole('button',{name:'홈',exact:true}).click();
  assert.equal(await page.locator('.hero-pause').getAttribute('aria-pressed'),'true','carousel preference must survive rerender');
- // Return to the explicit shared-work prompt for the playback regression below.
- await page.goto(base+'/?work='+first.id+'&ep='+first.episodes[0].number);await page.getByRole('button',{name:'▶ 공유 회차 시청하기',exact:true}).waitFor();
-await page.setViewportSize({width:900,height:500});
- await page.getByRole('button',{name:'▶ 공유 회차 시청하기',exact:true}).click();
+ // Open the shared link again for the playback regression below.
+ await page.setViewportSize({width:900,height:500});
+ await page.goto(base+'/?work='+first.id+'&ep='+first.episodes[0].number);
  await page.waitForFunction(()=>window.mockPlayer);
  assert.equal(await page.locator('#cinema').evaluate(e=>e.classList.contains('cinema-fallback')),false,'small desktop must not enter cinema automatically');
  await page.evaluate(data=>window.resolveCatalog(data),[...items,added]);
@@ -48,7 +53,6 @@ await page.setViewportSize({width:900,height:500});
  await page.locator('#listing .work').filter({hasText:added.title}).waitFor();
  // A catalog published in another tab removes a hidden currently playing work.
  await page.goto(base+'/?work='+first.id+'&ep='+first.episodes[0].number);
- await page.getByRole('button',{name:'▶ 공유 회차 시청하기',exact:true}).click();
  await page.waitForFunction(()=>window.mockPlayer);
  await page.evaluate(async data=>{const m=await import('/data-cache.js');m.cachePublicValue(m.CATALOG_CACHE,data);window.dispatchEvent(new StorageEvent('storage',{key:m.CATALOG_CACHE}));},items.map(w=>w.id===first.id?{...w,hidden:true}:w));
  await page.locator('#watch').waitFor({state:'hidden'});assert.match(await page.locator('#notice').textContent(),/공개 목록이 변경/);
@@ -142,7 +146,7 @@ await page.setViewportSize({width:900,height:500});
  await liveDetail.filter({hasText:combined}).waitFor();
  assert.equal(await liveDetail.textContent(),combined);
  await genrePage.goto(base+'/works/');assert.equal(await genrePage.locator('[data-format],.seo-format-filter,#formats').count(),0);const searchBox=genrePage.locator('#discoverySearch');await searchBox.fill('판타지');await genrePage.locator('[data-work-id="'+first.id+'"]:not([hidden])').waitFor();assert.ok(await genrePage.locator('[data-discovery-card]:not([hidden])').count()>0);await searchBox.fill('없는검색어_zz987654');assert.equal(await genrePage.locator('[data-discovery-card]:not([hidden])').count(),0);await searchBox.fill('');assert.ok(await genrePage.locator('[data-discovery-card]:not([hidden])').count()>0);await genrePage.setViewportSize({width:1920,height:1000});assert.ok(Math.abs(await genrePage.locator('main').evaluate(e=>e.getBoundingClientRect().width)-1320)<=1);assert.ok(Math.abs(await genrePage.locator('.public-header-inner').evaluate(e=>e.getBoundingClientRect().width)-1320)<=1);await genrePage.close();
- const externalPage=await viewer();const externalWorks=items.map(w=>w.id===first.id?{...w,episodes:w.episodes.map((e,i)=>i===0?{...e,externalOnly:true}:e)}:w);await externalPage.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(externalWorks)+'}export async function readRecommendations(){return null}'}));await externalPage.goto(base+'/?work='+first.id+'&ep=1');await externalPage.getByRole('button',{name:'▶ 공유 회차 시청하기',exact:true}).click();const externalLink=externalPage.getByRole('link',{name:'YouTube에서 이 회차 시청'});await externalLink.waitFor();assert.match(await externalLink.getAttribute('href'),new RegExp(first.episodes[0].videoId));assert.equal(await externalPage.evaluate(()=>window.playerStarts||0),0);await externalPage.close();
+ const externalPage=await viewer();const externalWorks=items.map(w=>w.id===first.id?{...w,episodes:w.episodes.map((e,i)=>i===0?{...e,externalOnly:true}:e)}:w);await externalPage.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(externalWorks)+'}export async function readRecommendations(){return null}'}));await externalPage.goto(base+'/?work='+first.id+'&ep=1');const externalLink=externalPage.getByRole('link',{name:'YouTube에서 이 회차 시청'});await externalLink.waitFor();assert.match(await externalLink.getAttribute('href'),new RegExp(first.episodes[0].videoId));assert.equal(await externalPage.evaluate(()=>window.playerStarts||0),0);await externalPage.close();
  // A delayed statistics response remains valid after a different tab publishes the catalog.
  const racePage=await viewer();await racePage.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(items)+'}export function readRecommendations(){return new Promise(r=>window.resolveMetrics=r)}'}));
  await racePage.goto(base);await racePage.waitForFunction(()=>typeof window.resolveMetrics==='function');

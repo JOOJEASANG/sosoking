@@ -206,7 +206,6 @@ await page.getByRole('button',{name:'홈',exact:true}).click();await page.getByR
  assert.equal(await page.locator('#seoWorkUnavailable a').first().getAttribute('href'),playerUrl.href);
  playerUrl.searchParams.set('ep','1');
  await page.goto(playerUrl.href);
- await page.getByRole('button',{name:'▶ 공유 회차 시청하기'}).click();
  await page.waitForFunction(()=>window.mockPlayer?.o.playerVars.start===802);
  assert.match(await page.locator('#watchTitle').textContent(),/2화/);
  playerUrl.searchParams.set('source','removed0001:0:');

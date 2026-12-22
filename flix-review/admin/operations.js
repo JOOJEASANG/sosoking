@@ -1,5 +1,6 @@
 import {collection,doc,getDocFromServer,getDocsFromServer,getCountFromServer,query,where,orderBy,limit,startAfter,setDoc,deleteDoc,serverTimestamp} from 'firebase/firestore';
 import {getPublishedCatalog,hasCatalogChanges,hasEditorChanges,selectWorkForEditing,restoreOperatorWork,operatorDraft} from './admin.js';
+import {idleWorks} from '../../scripts/flix-idle-works.mjs';
 const $=id=>document.getElementById(id);
 function node(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
 function button(text,action){const b=node('button',text);b.type='button';b.onclick=action;return b}
@@ -21,12 +22,13 @@ export function mountOperations(db,uid,valid,version){
   ['rights','공개 해제 신고','intake'],['health','재생 제한','overview','healthReport'],
   ['failed','검색 실패','updates','trackingBoard'],['updates','신규 회차 후보','updates'],
   ['gaps','누락 의심 작품','updates','episodeUpdatesList'],['requests','신고·추천·등록 신청','intake'],
-  ['budget','자동 검색 한도 주의','ops'],['creators','제작자 알림','overview'],['deferred','검토 보류','works']
+  ['budget','자동 검색 한도 주의','ops'],['creators','제작자 알림','overview'],['deferred','검토 보류','works'],['idle','휴재 확인 필요','works']
  ];
  const values={budget:0},cards={};
  for(const [key,label,panel,anchor] of tasks){
   const b=button(label,()=>{
    if(key==='deferred'){showDeferred();return}
+   if(key==='idle'){showIdle();return}
    go(panel);
    if(panel==='intake'&&!$('intakeReload').disabled)$('intakeReload').click();
    const target=key==='creators'?document.querySelector('.admin-alert-panel'):$(anchor);
@@ -43,7 +45,7 @@ export function mountOperations(db,uid,valid,version){
  let expanded=false;
  board.append(empty,toggle);
  function paint(data){
-  Object.assign(values,data);
+  Object.assign(values,data,{idle:idleWorks(getPublishedCatalog()).length});
   for(const [k,c] of Object.entries(cards)){
    const n=values[k];c.textContent=n===undefined?'…':n===null?'조회 필요':String(n);
    c.parentElement.hidden=!expanded&&n===0;
@@ -61,7 +63,7 @@ export function mountOperations(db,uid,valid,version){
  const deferred=node('div');board.append(deferred);
  let pending=[];
  function showDeferred(){
-  deferred.replaceChildren();
+  deferred.dataset.list='deferred';deferred.replaceChildren();
   for(const item of pending){
    const w=getPublishedCatalog().find(x=>x.id===item.id);
    if(w)deferred.append(button(w.displayTitle||w.title,()=>{if(selectWorkForEditing(w.id))go('works')}));
@@ -71,6 +73,12 @@ export function mountOperations(db,uid,valid,version){
    }));
   }
   if(!pending.length)deferred.append('보류한 작품이 없습니다.');
+ }
+ // Read only: status changes stay an administrator decision in the work editor.
+ function showIdle(){
+  const rows=idleWorks(getPublishedCatalog());deferred.dataset.list='idle';
+  deferred.replaceChildren(node('p',rows.length?'연재 중이지만 30일 이상 새 회차가 없는 작품입니다. 선택하면 편집 화면에서 상태를 바꿀 수 있습니다.':'30일 이상 멈춘 연재 작품이 없습니다.'));
+  for(const x of rows)deferred.append(button(x.title+' · '+x.days+'일째 ('+x.last+')',()=>{if(selectWorkForEditing(x.id))go('works')}));
  }
  let seq=0;
  async function counts(){
@@ -84,7 +92,7 @@ export function mountOperations(db,uid,valid,version){
   pending=notes?.docs||[];
   paint({rights:rights?.data().count??null,requests:all&&rights?Math.max(0,all.data().count-rights.data().count):null,deferred:notes?(notes.size===50?'50+':notes.size):null});
   stamp.textContent='접수·보류 현황 '+date(Date.now());refresh.disabled=false;
-  if(deferred.childNodes.length)showDeferred();
+  if(deferred.dataset.list==='deferred')showDeferred();
  }
  document.addEventListener('operator-counts',e=>paint(e.detail),options);
  document.addEventListener('operator-intake',counts,options);
