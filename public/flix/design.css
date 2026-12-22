@@ -1,0 +1,78 @@
+/* Visual layer shared by the viewer and public pages. Loaded last by scripts/build.mjs.
+   Controls keep the quiet rectangular shape; only artwork and panels are softer.
+   Titles come from creators, so nothing here may truncate them. */
+:root{--soft-line:#ffffff14;--soft-panel:#171a22;--soft-radius:14px;--public-control-radius:6px;--link-button-radius:6px;--public-radius:14px}
+
+/* Home hero: the artwork leads, selectors recede. Buttons keep a 44px touch target. */
+#hero.hero,#hero{border-radius:18px;border-color:var(--soft-line)}
+#hero .hero-copy h1[data-length=long]{font-size:clamp(22px,3vw,36px);letter-spacing:-.8px;line-height:1.3}
+#hero .hero-copy h1[data-length=xlong]{font-size:clamp(18px,2.2vw,27px);letter-spacing:-.4px;line-height:1.4}
+#mainContent #hero .hero-actions .primary{border-color:#fff}
+#mainContent #hero .hero-controls{margin-top:8px;align-items:center}
+#mainContent #hero .hero-controls button:not(.hero-pause){position:relative;background:none;border-color:transparent;font-size:0}
+#hero .hero-controls button:not(.hero-pause)::after{content:'';position:absolute;inset:50% 4px auto;height:4px;margin-top:-2px;border-radius:4px;background:#ffffff4d;transition:background .15s}
+#hero .hero-controls button:not(.hero-pause):hover::after{background:#ffffff99}
+#hero .hero-controls button[aria-pressed=true]:not(.hero-pause)::after{background:#fff}
+#mainContent #hero .hero-controls .hero-pause{background:none;border-color:transparent;color:#d3d8e4;font-weight:500}
+#mainContent #hero .hero-controls .hero-pause:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}
+
+/* Quick menu, filters and panels */
+#mainContent #quickTools button{background:var(--soft-panel);border-color:var(--soft-line)}
+#mainContent #quickTools button[aria-pressed=true]{background:#3a2430;border-color:#c65a71}
+#mainContent :is(#bingeHub,.binge-panel,#calendarPanel,#personalPanel,#submitPanel,#myTools,.personal-hero,.episode-panel,.social-panel){border-radius:var(--soft-radius);border-color:var(--soft-line)}
+
+/* Work cards: larger artwork corners, tighter rhythm, no placeholder statistics. */
+#mainContent .work .art,#mainContent .work .art img{border-radius:12px}
+#mainContent #listing .section{margin-bottom:30px}
+#mainContent .rail{padding-bottom:6px}
+#listing .work .details strong{font-size:15px;line-height:1.42;word-break:keep-all}
+#listing .work .meta{font-size:13px}
+:is(.work,#episodes) .youtube-counts.counts-pending{display:none}
+#mainContent .section-head .text-button{border-color:transparent;background:none;color:#ff9dab;font-weight:600}
+@media(hover:hover){
+ .work .art img{transition:transform .25s ease}
+ .work:hover .art img{transform:scale(1.035)}
+}
+@media(prefers-reduced-motion:reduce){.work .art img{transition:none}.work:hover .art img{transform:none}}
+#mainContent .list-more{display:block;width:min(100%,360px);min-height:48px;margin:18px auto 0;background:var(--soft-panel);border-color:#ffffff26;font-weight:600}
+#mainContent .list-more:hover{border-color:#ff9dab}
+
+/* New episode calendar: one compact line per release. */
+#mainContent #calendarPanel .calendar-row button{background:none;border-color:transparent;padding-inline:8px;text-align:left;font-weight:500}
+#mainContent #calendarPanel .calendar-row button:hover{background:#ffffff0d}
+
+/* Public pages: navigation and titles read as text, actions stay buttons. */
+html body.seo-page .seo-breadcrumb{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:0 6px;margin-bottom:10px}
+html body.seo-page .seo-breadcrumb a[href],html body.seo-page .seo-meta a[href]{border:0;background:none;padding-inline:0;margin:0;font-weight:600}
+html body.seo-page .seo-breadcrumb a[href]{color:#c3c9d6}
+html body.seo-page .seo-meta a[href]{display:inline-flex;color:#ffb2bc}
+html body.seo-page :is(.seo-breadcrumb,.seo-meta) a[href]:hover{background:none;text-decoration:underline;text-underline-offset:4px}
+html body.seo-page :is(.seo-detail-hero,.seo-hero,.seo-work-info){border-radius:18px;border-color:var(--soft-line)}
+html body.seo-page :is(.seo-card,.seo-thumb,.seo-episodes li,.seo-search){border-radius:var(--soft-radius)}
+html body.seo-page .seo-detail-copy h1{word-break:keep-all;overflow-wrap:anywhere}
+html body.seo-page .seo-episodes li{border-color:var(--soft-line);background:var(--soft-panel)}
+html body.seo-page .seo-episodes li>img{background:#262a35}
+html body.seo-page .seo-episodes .seo-episode-copy a[href]{display:flex;justify-content:flex-start;border:0;background:none;padding:0;margin:0;font-size:15px;line-height:1.5;text-align:left}
+html body.seo-page .seo-episodes .seo-episode-copy a[href]:hover{color:#ffb2bc;background:none}
+html body .public-header .public-nav a[href]{border-color:transparent;background:none}
+html body .public-header .public-nav a[href][aria-current=page]{background:#3a2430;border-color:transparent;color:#ffb2bc}
+
+@media(max-width:760px){
+ /* Category links scroll sideways instead of filling two screens. */
+ html body.seo-page main .seo-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:14px calc(var(--site-gutter)*-1) 20px;padding-inline:var(--site-gutter)}
+ html body.seo-page main .seo-nav::-webkit-scrollbar{display:none}
+ html body.seo-page main .seo-nav a[href]{flex:none;white-space:nowrap}
+ html body.seo-page .seo-episodes li{flex-wrap:nowrap;align-items:center;padding:10px;gap:10px}
+ html body.seo-page .seo-episodes .original-link{align-self:center;padding:6px 8px;font-size:12px;border-color:transparent;color:#aeb5c4}
+ html body.seo-page .seo-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ html body.seo-page .seo-card-body{padding:10px 11px 13px}
+ html body.seo-page .seo-card-body strong{font-size:14px}
+ html body.seo-page .seo-card-action{display:none}
+}
+
+.not-found{min-height:80vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px}
+.not-found .brand img{width:min(240px,60vw);height:auto}
+.not-found p{color:#b6bac7;margin:0 0 18px;word-break:keep-all}
+.not-found-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.not-found-actions a{display:inline-flex;align-items:center;min-height:46px;padding:10px 18px}
+.not-found-actions .secondary-action{border:1px solid #ffffff26;color:#e9ebf2;text-decoration:none}

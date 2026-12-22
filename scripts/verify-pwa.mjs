@@ -59,3 +59,8 @@ verifyLinkButtons(root);assert.ok(htmlCount>7);assert.match(read('admin/index.ht
 // The retired creator production tools must not be advertised by the main page.
 assert.match(html,/내 작품·통계·요청사항·내 소개/);
 assert.doesNotMatch(html,/내 작품·제작 일정·소개 관리/);
+
+// Unknown addresses use a Korean page that search engines do not index.
+const notFound=read('404.html');assert.match(notFound,/<meta name="robots" content="noindex">/);assert.match(notFound,/페이지를 찾을 수 없습니다/);assert.match(notFound,/href="\/design\.css/);
+assert.doesNotMatch(read('admin/index.html'),/design\.css/);
+assert.equal(typeof JSON.parse(read('youtube-config.json')).oauthApproved,'boolean');

@@ -25,6 +25,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    getDocsFromServer=async()=>({docs:[],size:0}),getDocFromServer=async()=>({data:()=>window.noteFixture}),
    serverTimestamp=()=>0,setDoc=async(_,v)=>{window.noteFixture=v},deleteDoc=async()=>{};
  `);
+ await page.route('**/scripts/flix-idle-works.mjs',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('scripts/flix-idle-works.mjs','utf8')}));
  await page.route('**/admin/operations-fixture.js',r=>r.fulfill({contentType:'application/javascript',body:opsSource}));
  await page.evaluate(async()=>{
   const {mountOperations}=await import('/admin/operations-fixture.js');
@@ -77,6 +78,19 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.evaluate(()=>window.removeMetrics());
  assert.equal(await metrics.count(),0);
  assert.match(await page.locator('#dailyBoard').textContent(),/공개 해제 신고2/);
+ await page.evaluate(async()=>{
+  const admin=await import('/admin/admin.js'),at=days=>new Date(Date.now()-days*86400000).toISOString().slice(0,10);
+  const work=(id,days,status='연재 중')=>({id,title:id+' 작품',creator:'제작자',genre:'기타',type:'드라마',status,language:'한국어',description:'소개',episodes:[{number:1,title:'1화',videoId:'idle0000'+id,start:0,publishedAt:at(days)}]});
+  window.idlePrevious=admin.getPublishedCatalog();
+  admin.setOnlineCatalog([work('aaa',45),work('bbb',3),work('ccc',90,'완결')]);
+  document.dispatchEvent(new CustomEvent('operator-counts',{detail:{}}));
+ });
+ const idle=page.locator('#dailyBoard button').filter({hasText:'휴재 확인 필요'});
+ assert.match(await idle.textContent(),/필요1$/);
+ await idle.click();
+ assert.equal(await page.locator('#dailyBoard button').filter({hasText:'45일째'}).count(),1);
+ assert.equal(await page.locator('#dailyBoard button').filter({hasText:'일째'}).count(),1);
+ await page.evaluate(async()=>(await import('/admin/admin.js')).setOnlineCatalog(window.idlePrevious));
  for(const width of [320,360,390,412,768,820,900,1024,1180,1440]){
    await page.setViewportSize({width,height:844});
    for(const panel of ['overview','works','links','updates','moderation','review','stats','intake','ops','backup']){
