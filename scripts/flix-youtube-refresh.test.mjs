@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {countCoverage,canCatchUp,collectCounts,FALLBACK_DELAY} from './flix-youtube-refresh.mjs';
 import {YOUTUBE_STATS_REFRESH,YOUTUBE_STATS_MAX_AGE} from '../public/flix/youtube-counts.js';
-import {checkRules} from './flix-rules-guard.mjs';
+import {checkRules,beforeConsentHandover} from './flix-rules-guard.mjs';
 
 const a='aaaaaaaaaaa',b='bbbbbbbbbbb',c='ccccccccccc',now=Date.now();
 const works=[{title:'긴 제목',displayTitle:'표시 제목',episodes:[
@@ -42,7 +42,7 @@ test('stats-only lookup batches public IDs, never searches, keeps YouTube-only v
 });
 test('only the exact youtube count rules can migrate from the deployed baseline',()=>{
  const next=fs.readFileSync('firestore.rules','utf8').replace(/  \/\/ BEGIN DAILY NEW WORK BUDGET\n[\s\S]*?  \/\/ END DAILY NEW WORK BUDGET\n/,'').replace(fs.readFileSync('scripts/flix-genre-settings.rules','utf8'),''),snippet=fs.readFileSync('scripts/flix-youtube-refresh.rules','utf8');
- const old=next.replace(snippet,'');
+ const old=beforeConsentHandover(next.replace(snippet,''));
  assert.notEqual(next,old);assert.equal(checkRules(next,old),'apply');
  assert.throws(()=>checkRules(next,old+'\n// unexpected'));
  assert.throws(()=>checkRules(next.replace('if flixAdmin() && validCountRefresh()', 'if true'),old));
