@@ -2,6 +2,7 @@ import {publishReports} from './flix-studio-reports.mjs';
 import {runDaily,dailyPlan} from './flix-operator-daily.mjs';
 import {channelRenamePlan,channelNamePatches} from './flix-channel-name-sync.mjs';
 import {processConsentWithdrawals} from './flix-consent-withdrawal-worker.mjs';
+import {processRightsReports} from './flix-rights-hold.mjs';
 import {hideNewlyIdentifiedWithdrawnChannels} from '../public/flix/creator-studio/channel-consent.js';
 import {registeredLookupIds,readChannelApprovalRecords} from './flix-admin-lookup.mjs';
 import {readLookupRequest} from './flix-cost-reads.mjs';
@@ -181,6 +182,7 @@ async function processRefresh(){
  return !expired;
 }
 try{const count=await processConsentWithdrawals(db,timestamp);if(count)console.log('Creator public suspension processed:',count)}catch(e){operationFailed=true;console.error('Creator suspension failed:',String(e.code||e.message||'unknown').slice(0,120))}
+try{const r=await processRightsReports(db,timestamp);if(r.held||r.review)console.log('Rights reports processed:',JSON.stringify(r))}catch(e){operationFailed=true;console.error('Rights hold failed:',String(e.code||e.message||'unknown').slice(0,120))}
 await processLookup();if(!await processRefresh())await scan();
 if(process.env.FLIX_PUSH_ENABLED==='true'){try{const snap=await catalogRef.get(),d=snap.data();if(d)await dispatchPush(db,validateCatalog(JSON.parse(d.json)),d.revision)}catch(e){operationFailed=true;console.log('Push worker failed:',String(e.code||e.message||'unknown').slice(0,120))}}
 // Only scheduled runs perform housekeeping. Cache the day on the existing small scan state.
