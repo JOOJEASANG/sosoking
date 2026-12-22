@@ -313,3 +313,15 @@ test('worker hold and administrator release work together under the deployed rul
   await assertSucceeds(batch.commit());
  }finally{await deleteApp(app)}
 });
+test('approving a reply-verified claim registers an unlisted channel in the same write',async()=>{
+ const admin=env.authenticatedContext('owner').firestore(),uid='reply-claim',maker=env.authenticatedContext(uid,{email_verified:true,firebase:{sign_in_provider:'google.com'}}).firestore();
+ const channel='UC'+'replyverify'.repeat(2),key='@reply-studio',claim=doc(admin,'flixCreatorClaims',uid);
+ await assertSucceeds(setDoc(doc(maker,'flixCreatorClaims',uid),{key,url:'https://www.youtube.com/@reply-studio',code:'a1b2c3d4-0000-4000-8000-000000000000',state:'pending',updatedAt:serverTimestamp()}));
+ const write=db=>{const b=writeBatch(db);
+  b.set(doc(db,'flixCreatorChannels',channel),{name:'답글 스튜디오',url:'https://www.youtube.com/@reply-studio',ownerUid:uid,updatedAt:serverTimestamp()});
+  for(const k of [key,channel])b.set(doc(db,'flixCreatorChannelKeys',k),{channelId:channel});
+  b.set(doc(db,'flixCreatorRoles',uid),{channelId:channel,name:'답글 스튜디오',enabled:true,updatedAt:serverTimestamp()});
+  b.set(doc(db,'flixCreatorClaims',uid),{state:'approved',updatedAt:serverTimestamp()},{merge:true});return b.commit()};
+ await assertFails(write(maker));await assertSucceeds(write(admin));
+ assert.equal((await getDoc(claim)).data().state,'approved');
+});
