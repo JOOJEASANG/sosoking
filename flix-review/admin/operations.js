@@ -15,23 +15,30 @@ export function mountOperations(db,uid,valid,version){
  const controller=new AbortController(),options={signal:controller.signal};
  const live=()=>valid()&&!controller.signal.aborted;
  const board=node('section');board.className='daily-board';board.id='dailyBoard';
- const title=node('h2','오늘의 할 일'),grid=node('div'),stamp=node('small'),refresh=button('접수 건수 갱신',counts);
+ const title=node('h2','오늘 할 일'),grid=node('div'),stamp=node('small'),refresh=button('새로고침',()=>{counts();document.querySelector('#alertSettings .admin-alert-head button')?.click()});
  grid.className='daily-grid';
- board.append(title,grid,stamp,refresh);
+ const later=node('details'),laterTitle=node('summary'),laterGrid=node('div');later.id='dailyLater';later.className='studio-note';laterGrid.className='daily-grid';later.append(laterTitle,laterGrid);
+ const head=node('div');head.className='daily-head';head.append(title,refresh);
+ const empty=node('p');empty.className='daily-empty';
+ board.append(head,empty,grid,later,stamp);
+ // Work that someone is waiting for comes first; the rest never counts as unfinished.
  const tasks=[
-  ['rights','공개 해제 신고','intake'],['health','재생 제한','overview','healthReport'],
-  ['failed','검색 실패','updates','trackingBoard'],['updates','신규 회차 후보','updates'],
-  ['gaps','누락 의심 작품','updates','episodeUpdatesList'],['requests','신고·추천·등록 신청','intake'],
-  ['budget','자동 검색 한도 주의','ops'],['creators','제작자 알림','overview'],['deferred','검토 보류','works'],['idle','휴재 확인 필요','works']
+  ['rights','공개 해제 신고','intake'],['consent','동의 철회 처리','creators'],['health','재생 안 되는 작품','ops','healthReport'],
+  ['requests','등록 신청·추천','intake'],['claims','제작자 인증 신청','creators'],['services','작품 요청·협업','creators'],
+  ['feedback','제작자 요청사항','creators'],['profiles','제작자 소개 신청','creators'],['updates','새 회차','updates']
+ ],spare=[
+  ['gaps','빠진 회차가 있는 작품','updates','episodeUpdatesList'],['idle','오래 멈춘 연재 작품','works'],['deferred','나중에 보기로 한 작품','works'],
+  ['failed','회차 검색 실패','updates','trackingBoard'],['budget','자동 검색 한도 주의','ops']
  ];
  const values={budget:0},cards={};
- for(const [key,label,panel,anchor] of tasks){
+ for(const [list,root] of [[tasks,grid],[spare,laterGrid]])for(const [key,label,panel,anchor] of list){
   const b=button(label,()=>{
+   if(panel==='creators'){location.href='/admin/creators/?tab='+key;return}
    if(key==='deferred'){showDeferred();return}
    if(key==='idle'){showIdle();return}
    go(panel);
    if(panel==='intake'&&!$('intakeReload').disabled)$('intakeReload').click();
-   const target=key==='creators'?document.querySelector('.admin-alert-panel'):$(anchor);
+   const target=$(anchor);
    if(target){
     if(target.tagName==='DETAILS')target.open=true;
     if(key==='failed'){const filter=target.querySelector('select');filter.selectedIndex=2;target.querySelector('input').value='';filter.dispatchEvent(new Event('change'))}
@@ -39,27 +46,21 @@ export function mountOperations(db,uid,valid,version){
     target.scrollIntoView({block:'center'});
    }
   });
-  const count=node('strong','…');b.append(count);grid.append(b);cards[key]=count;
+  const count=node('strong');b.append(count);root.append(b);cards[key]=count;
  }
- const empty=node('p','현재 확인할 항목이 없습니다.'),toggle=button('완료 항목 보기',()=>{expanded=!expanded;paint({})});
- let expanded=false;
- board.append(empty,toggle);
  function paint(data){
   Object.assign(values,data,{idle:idleWorks(getPublishedCatalog()).length});
   for(const [k,c] of Object.entries(cards)){
-   const n=values[k];c.textContent=n===undefined?'…':n===null?'조회 필요':String(n);
-   c.parentElement.hidden=!expanded&&n===0;
-   c.parentElement.dataset.urgent=String(['rights','health'].includes(k)&&n>0);
+   const n=values[k];c.textContent=n===null?'조회 필요':String(n??'');
+   c.parentElement.hidden=n===undefined||n===0;
+   c.parentElement.dataset.urgent=String(['rights','consent','health'].includes(k)&&n>0);
   }
-  empty.hidden=Object.keys(cards).some(k=>values[k]!==0);
-  toggle.textContent=expanded?'완료 항목 접기':'완료 항목 보기';
+  const rows=tasks.map(([k])=>values[k]),waiting=rows.some(n=>n===undefined),left=rows.some(n=>n!==undefined&&n!==0);
+  empty.hidden=left;empty.textContent=waiting?'할 일을 확인하고 있습니다…':'오늘 할 일이 없습니다.';
+  const extra=spare.filter(([k])=>values[k]!==undefined&&values[k]!==0).length;
+  later.hidden=!extra;laterTitle.textContent='여유 있을 때 볼 것 '+extra+'가지';
+  document.dispatchEvent(new CustomEvent('operator-total',{detail:rows.reduce((sum,n)=>sum+(Number.isInteger(n)?n:0),0)}));
  }
- const shortcuts=node('details');shortcuts.append(node('summary','관리 메뉴 바로가기'));
- const nav=node('div');nav.className='daily-grid';
- for(const [name,target] of [['운영 홈','overview'],['작품 관리','works'],['회차 관리','updates'],['제작자 관리','creators'],['신고·신청','intake'],['통계','stats'],['설정·백업','backup']]){
-  nav.append(button(name,()=>target==='creators'?$('studioCreatorsNav').click():go(target)));
- }
- shortcuts.append(nav);board.append(shortcuts);
  const deferred=node('div');board.append(deferred);
  let pending=[];
  function showDeferred(){
@@ -91,7 +92,7 @@ export function mountOperations(db,uid,valid,version){
   if(!live()||token!==seq)return;
   pending=notes?.docs||[];
   paint({rights:rights?.data().count??null,requests:all&&rights?Math.max(0,all.data().count-rights.data().count):null,deferred:notes?(notes.size===50?'50+':notes.size):null});
-  stamp.textContent='접수·보류 현황 '+date(Date.now());refresh.disabled=false;
+  stamp.textContent='마지막 확인 '+date(Date.now());refresh.disabled=false;
   if(deferred.dataset.list==='deferred')showDeferred();
  }
  document.addEventListener('operator-counts',e=>paint(e.detail),options);
@@ -99,9 +100,9 @@ export function mountOperations(db,uid,valid,version){
  $('studioSummary').prepend(board);paint({});counts();
 
  const note=node('details');note.className='studio-note';note.id='operatorNote';
- const summary=node('summary','운영 메모 · 검토 보류'),text=node('textarea'),hold=node('input'),label=node('label'),info=node('p');
+ const summary=node('summary','메모 · 나중에 보기'),text=node('textarea'),hold=node('input'),label=node('label'),info=node('p');
  text.maxLength=500;text.placeholder='관리자 전용 메모 · 개인정보 입력 금지';text.setAttribute('aria-label','운영 메모');
- hold.type='checkbox';label.append(hold,' 검토 보류 · 공개 상태 유지');
+ hold.type='checkbox';label.append(hold,' 할 일에 나중에 보기로 표시 (공개 상태 유지)');
  const save=button('메모 저장',async()=>{
   const id=selected();if(!live()||!id||loaded!==id)return;
   const ref=doc(db,'flixOperatorNotes',id);save.disabled=true;
@@ -111,7 +112,7 @@ export function mountOperations(db,uid,valid,version){
    if(live()){counts();if(selected()===id)info.textContent='저장 완료'}
   }catch{if(selected()===id)info.textContent='메모 저장 실패'}finally{if(selected()===id)save.disabled=false}
  });
- note.append(summary,text,label,save,info);$('workDetailTitle').parentElement.after(note);
+ note.append(summary,text,label,save,info);$('workToolsPanel').before(note);
  const selected=()=>$('works').value;
  let loaded='',read=0;
  async function loadNote(){
@@ -208,5 +209,5 @@ export function mountOperations(db,uid,valid,version){
   try{sessionStorage.setItem(draftKey,JSON.stringify({version:version(),id:selected(),fields}));restore.hidden=discard.hidden=false}catch{}
  },options);
  document.addEventListener('operator-published',()=>discard.click(),options);
- return ()=>{controller.abort();for(const el of [board,note,archive])el.remove()};
+ return ()=>{controller.abort();document.dispatchEvent(new CustomEvent('operator-total',{detail:0}));for(const el of [board,note,archive])el.remove()};
 }
