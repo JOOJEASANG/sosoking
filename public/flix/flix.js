@@ -1,6 +1,6 @@
 import {genreDisplayText,distinctLabels,hasClassification,matchesAnyClassification,secondaryGenreOptions,setGenreSettings,effectivePreferredGenres,limitedClassifications,MAX_SELECTED_CLASSES} from './classification.js';
 import {advancedMatch,sortWorks} from './advanced-discovery.js?v=format20261201';
-import {youtubeStatsIndex,youtubeCountLabel,youtubeCountDisplay,sortYoutubeWorks,YOUTUBE_STATS_MAX_AGE} from './youtube-counts.js?v=round1';
+import {verticalVideoIds,youtubeStatsIndex,youtubeCountLabel,youtubeCountDisplay,sortYoutubeWorks,YOUTUBE_STATS_MAX_AGE} from './youtube-counts.js?v=vertical1';
 import {installMemberExperience,showWorkRating} from './member-experience-ui.js?v=personal20261203';
 import {cleanLibrary,mergeLibrary} from './experience-core.js?v=personal20261203';
 import {viewerTabPath,viewerEpisodePath,createPageViewTracker} from './viewer-route.js?v=personal20261203';
@@ -32,11 +32,12 @@ const epKey=(w,e)=>w.id+':'+e.number;
 let currentCompilation=null;
 const activeEntry=()=>currentCompilation||current?.episodes[index];
 const compilationLabel=c=>c.from&&c.to?c.from+'~'+c.to+'화 몰아보기':'몰아보기';
+let verticalOriginals=new Set(verticalVideoIds(cachedRecord(RECOMMENDATIONS_CACHE,YOUTUBE_STATS_MAX_AGE)?.value?.verticalVideos));
 let youtubeIndex=youtubeStatsIndex(cachedRecord(RECOMMENDATIONS_CACHE,YOUTUBE_STATS_MAX_AGE)?.value?.youtubeStats);
 function fillYoutubeCount(el){const id=el.dataset.youtubeVideo,raw=youtubeCountLabel(youtubeIndex,id),txt=youtubeCountDisplay(youtubeIndex,id),date=raw?new Date(youtubeIndex.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'';el.hidden=false;el.classList.toggle('counts-pending',!raw);el.textContent=(el.dataset.youtubeRepresentative?txt.replace('YouTube ','YouTube 대표 영상 · '):txt)+(raw&&el.dataset.youtubeDetail?' · '+date+' 기준':'');el.title=raw?'YouTube 원본 영상 전체 통계 · '+date+' 기준':'원본 영상의 공식 통계가 아직 수집되지 않았거나 제공되지 않습니다.';}
 function youtubeCountNode(e,detail=false,representative=false){const el=node('span',undefined,'youtube-counts meta');el.dataset.youtubeVideo=e.videoId;if(detail)el.dataset.youtubeDetail='true';if(representative)el.dataset.youtubeRepresentative='true';fillYoutubeCount(el);return el;}
 function refreshYoutubeCounts(){document.querySelectorAll('[data-youtube-video]').forEach(fillYoutubeCount);}
-function acceptRecommendations(data){recommendations=data;const next=youtubeStatsIndex(data?.youtubeStats);if(next.at>=youtubeIndex.at||!youtubeIndex.at||Date.now()-youtubeIndex.at>=YOUTUBE_STATS_MAX_AGE)youtubeIndex=next;refreshYoutubeCounts();if(current&&!hasPlayed)fitPlayer();}
+function acceptRecommendations(data){recommendations=data;const next=youtubeStatsIndex(data?.youtubeStats);if(next.at>=youtubeIndex.at||!youtubeIndex.at||Date.now()-youtubeIndex.at>=YOUTUBE_STATS_MAX_AGE)youtubeIndex=next;refreshYoutubeCounts();if(data)verticalOriginals=new Set(verticalVideoIds(data.verticalVideos));if(current&&!hasPlayed)fitPlayer();}
 let recommendationToken=0,recommendationBusy=false,lastRecommendationCheck=0;
 function refreshRecommendations(force=false){if(recommendationBusy&&!force)return;const token=++recommendationToken;recommendationBusy=true;lastRecommendationCheck=Date.now();return cloudClient().then(m=>m.readRecommendations({force})).then(data=>{if(token!==recommendationToken||!data)return;acceptRecommendations(data);if(catalogReady&&!current){render();showSharedWork()}}).catch(()=>{}).finally(()=>{if(token===recommendationToken)recommendationBusy=false})}
 function visibleSort(items,sort){return sort==='ytViews'||sort==='ytLikes'?sortYoutubeWorks(items,sort==='ytViews'?'views':'likes',youtubeIndex):sortWorks(items,sort);}
@@ -427,7 +428,7 @@ setInterval(()=>{if(!document.hidden){const missing=!!document.querySelector('.y
 
 function showNext(remaining){const next=currentCompilation?null:current?.episodes[index+1],season=!currentCompilation&&current&&!next?nextSeriesSeason(current,catalog):null,b=$('nextPrompt');b.hidden=(!next&&!season)||!Number.isFinite(remaining)||remaining>20;const near=!b.hidden;if(near)b.textContent=(next?'다음 '+displayedEpisodeNumber(next)+'화 ▶':'시즌 '+season.season+' 보기 ▶')+(remaining>0?' · '+Math.ceil(remaining)+'초':'');if(near!==cinemaNearEnd){cinemaNearEnd=near;revealCinema(!near)}}
 // The player frame follows the original: upright videos get an upright frame.
-function isVertical(){return !!current&&youtubeIndex.vertical.has(activeEntry()?.videoId)}
+function isVertical(){return !!current&&verticalOriginals.has(activeEntry()?.videoId)}
 function fitPlayer(){$('cinema').classList.toggle('vertical-video',isVertical())}
 function isCinema(){return document.fullscreenElement===$('cinema')||$('cinema').classList.contains('cinema-fallback')}
 async function enterCinema(){const el=$('cinema');if(isCinema()||!current)return;const request=++cinemaRequest;try{if(!el.requestFullscreen)throw Error('unsupported');await el.requestFullscreen();if(request!==cinemaRequest||!current){if(document.fullscreenElement===el)await document.exitFullscreen().catch(()=>{});return}try{if(matchMedia('(pointer:coarse)').matches)await screen.orientation?.lock?.(isVertical()?'portrait':'landscape');if(request!==cinemaRequest||!current)screen.orientation?.unlock?.()}catch{} }catch{if(!current||request!==cinemaRequest)return;el.classList.add('cinema-fallback');document.body.classList.add('cinema-open');$('cinemaHint').textContent=cinemaPlaying||isVertical()||matchMedia('(orientation:landscape)').matches?'':'가로로 돌리면 더 넓게 시청할 수 있습니다.'}syncCinema()}
