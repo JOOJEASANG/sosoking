@@ -287,3 +287,29 @@ test('verified studio owner can withdraw a channel-only consent; other identitie
  await assertSucceeds(setDoc(ref(owner),{processedAt:serverTimestamp()},{merge:true}));
  await assertSucceeds(setDoc(ref(maker),{...withdrawal,state:'agreed',agreedAt:serverTimestamp()}));
 });
+test('worker hold and administrator release work together under the deployed rules',async()=>{
+ process.env.FIRESTORE_EMULATOR_HOST||='127.0.0.1:8080';
+ const [{initializeApp,deleteApp},{getFirestore,FieldValue},{processRightsReports,releaseRightsHold}]=await Promise.all([import('firebase-admin/app'),import('firebase-admin/firestore'),import('./flix-rights-hold.mjs')]);
+ const app=initializeApp({projectId:'demo-sosoking'},'rights-hold'),server=getFirestore(app);
+ try{
+  const channel='UC'+'holdchannel'.repeat(2),uid='hold-reporter',day=Math.floor((Date.now()+32400000)/86400000),id=uid+'_'+day+'_rights';
+  const work=(name,videoId,extra={})=>({id:name,sourceChannelId:channel,title:name,creator:'Creator',genre:'판타지',language:'ko',description:'description',type:'드라마',status:'연재 중',episodes:[{number:1,title:'1화',videoId}],...extra});
+  const items=[work('held-one','holdaaaaaaa'),work('held-old','holdbbbbbbb',{hidden:true})],json=JSON.stringify(items);
+  await server.doc('flixPublic/catalog').set({json,revision:500,updatedAt:FieldValue.serverTimestamp()});
+  const viewer=env.authenticatedContext(uid,{firebase:{sign_in_provider:'anonymous'}}).firestore(),owner=env.authenticatedContext('owner').firestore();
+  await assertFails(setDoc(doc(viewer,'flixSubmissions',id),{uid,day,kind:'report_rights',channelId:channel,status:'pending',createdAt:serverTimestamp(),hold:{state:'review'}}));
+  await assertSucceeds(setDoc(doc(viewer,'flixSubmissions',id),{uid,day,kind:'report_rights',channelId:channel,status:'pending',createdAt:serverTimestamp()}));
+  await processRightsReports(server,()=>FieldValue.serverTimestamp());
+  const report=(await getDoc(doc(owner,'flixSubmissions',id))).data();assert.equal(report.hold?.state,'held',JSON.stringify(report.hold));
+  const live=(await getDoc(doc(owner,'flixPublic','catalog'))).data();
+  assert.equal(live.revision,501);assert.ok(JSON.parse(live.json).every(w=>w.hidden));assert.deepEqual(report.hold.works,['held-one']);assert.equal(report.status,'pending');
+  assert.equal((await getDoc(doc(owner,'flixOperations','v501'))).data().json,json);
+  assert.deepEqual(await processRightsReports(server,()=>FieldValue.serverTimestamp()),{held:0,review:0});
+  const restored=JSON.stringify(releaseRightsHold(JSON.parse(live.json),report.hold)),batch=writeBatch(owner);assert.equal(restored,json);
+  batch.set(doc(owner,'flixOperations','v502'),{revision:502,json:live.json,createdAt:serverTimestamp(),owner:'owner',kind:'rights'});
+  batch.set(doc(owner,'flixPublic','catalog'),{json:restored,revision:502,updatedAt:serverTimestamp()});
+  batch.set(doc(owner,'flixAutomation','catalogSignal'),{revision:502,updatedAt:serverTimestamp()});
+  batch.update(doc(owner,'flixSubmissions',id),{status:'declined',reviewedAt:serverTimestamp()});
+  await assertSucceeds(batch.commit());
+ }finally{await deleteApp(app)}
+});

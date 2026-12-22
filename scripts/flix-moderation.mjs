@@ -33,7 +33,7 @@ export function assertNoNewExcludedPublication(before,after,settings={}){
  if([...next].some(id=>blocked.has(id)&&!prior.has(id)))throw Error('등록 제외된 원본이 포함되어 있습니다. 권리 확인 후 제외 설정을 먼저 해제하세요.');
 }
 
-// A channel request is reviewed by an administrator; anonymous intake itself cannot hide works.
+// A channel request is reviewed by an administrator; anonymous intake alone only allows a limited, reversible hold (flix-rights-hold.mjs).
 export function suspendRightsChannel(items,channelId,settings={}){
  if(typeof channelId!=='string'||!/^UC[A-Za-z0-9_-]{22}$/.test(channelId))throw Error('채널 ID 오류');
  const matched=items.filter(w=>w.sourceChannelId===channelId);
