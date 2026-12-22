@@ -24,7 +24,7 @@ export function mountOperations(db,uid,valid,version){
  // Work that someone is waiting for comes first; the rest never counts as unfinished.
  const tasks=[
   ['rights','공개 해제 신고','intake'],['consent','동의 철회 처리','creators'],['health','재생 안 되는 작품','ops','healthReport'],
-  ['requests','등록 신청·추천','intake'],['claims','제작자 인증 신청','creators'],['services','작품 요청·협업','creators'],
+  ['questions','신고된 질문','talk'],['requests','등록 신청·추천','intake'],['claims','제작자 인증 신청','creators'],['services','작품 요청·협업','creators'],
   ['feedback','제작자 요청사항','creators'],['profiles','제작자 소개 신청','creators'],['updates','새 회차','updates']
  ],spare=[
   ['gaps','빠진 회차가 있는 작품','updates','episodeUpdatesList'],['idle','오래 멈춘 연재 작품','works'],['deferred','나중에 보기로 한 작품','works'],
@@ -33,6 +33,7 @@ export function mountOperations(db,uid,valid,version){
  const values={budget:0},cards={};
  for(const [list,root] of [[tasks,grid],[spare,laterGrid]])for(const [key,label,panel,anchor] of list){
   const b=button(label,()=>{
+   if(panel==='talk'){location.href='/talk/?review=1';return}
    if(panel==='creators'){location.href='/admin/creators/?tab='+key;return}
    if(key==='deferred'){showDeferred();return}
    if(key==='idle'){showIdle();return}
@@ -85,13 +86,14 @@ export function mountOperations(db,uid,valid,version){
  async function counts(){
   const token=++seq;refresh.disabled=true;
   const col=collection(db,'flixSubmissions'),waiting=where('status','==','pending');
-  const [all,rights,notes]=await Promise.all([
+  const [all,rights,questions,notes]=await Promise.all([
    getCountFromServer(query(col,waiting)),getCountFromServer(query(col,waiting,where('kind','==','report_rights'))),
+   getCountFromServer(query(collection(db,'flixQuestions'),where('review','==',true),limit(50))),
    getDocsFromServer(query(collection(db,'flixOperatorNotes'),where('deferred','==',true),limit(50)))
   ].map(p=>p.catch(()=>null)));
   if(!live()||token!==seq)return;
   pending=notes?.docs||[];
-  paint({rights:rights?.data().count??null,requests:all&&rights?Math.max(0,all.data().count-rights.data().count):null,deferred:notes?(notes.size===50?'50+':notes.size):null});
+  paint({rights:rights?.data().count??null,questions:questions?.data().count??null,requests:all&&rights?Math.max(0,all.data().count-rights.data().count):null,deferred:notes?(notes.size===50?'50+':notes.size):null});
   stamp.textContent='마지막 확인 '+date(Date.now());refresh.disabled=false;
   if(deferred.dataset.list==='deferred')showDeferred();
  }

@@ -1,4 +1,4 @@
-import {test,after,before} from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';import {doc,getDoc,setDoc,deleteDoc,serverTimestamp,writeBatch,collection,getDocs,Timestamp,query,where,orderBy,documentId,startAfter,limit} from 'firebase/firestore';
+import {test,after,before} from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';import {doc,getDoc,setDoc,deleteDoc,serverTimestamp,writeBatch,collection,getDocs,Timestamp,query,where,orderBy,documentId,startAfter,limit,updateDoc,getCountFromServer} from 'firebase/firestore';
 let env;before(async()=>{env=await initializeTestEnvironment({projectId:'demo-sosoking',firestore:{rules:fs.readFileSync('firestore.rules','utf8')}});await env.clearFirestore();await env.withSecurityRulesDisabled(async c=>{await setDoc(doc(c.firestore(),'flixAdmins','owner'),{enabled:true})})});after(async()=>{await env?.cleanup()});
 test('only provisioned admin can publish; public read and revision control',async()=>{const guest=env.unauthenticatedContext().firestore(),other=env.authenticatedContext('ordinary').firestore(),owner=env.authenticatedContext('owner').firestore(),ref=db=>doc(db,'flixPublic','catalog'),data=revision=>({json:'[]',revision,updatedAt:serverTimestamp()});await assertFails(setDoc(ref(guest),data(1)));await assertFails(setDoc(ref(other),data(1)));await assertFails(setDoc(doc(other,'flixAdmins','ordinary'),{enabled:true}));assert.equal((await assertSucceeds(getDoc(doc(owner,'flixAdmins','owner')))).exists(),true);await assertFails(getDoc(doc(other,'flixAdmins','owner')));await assertSucceeds(setDoc(ref(owner),data(1)));assert.equal((await assertSucceeds(getDoc(ref(guest)))).data().revision,1);await assertFails(setDoc(ref(owner),data(1)));await assertFails(setDoc(ref(owner),{...data(2),unexpected:true}));await assertSucceeds(setDoc(ref(owner),data(2)));await assertFails(deleteDoc(ref(owner)));});
 test('automation request admin-only, cannot forge results or overwrite pending request',async()=>{const guest=env.unauthenticatedContext().firestore(),other=env.authenticatedContext('ordinary').firestore(),owner=env.authenticatedContext('owner').firestore(),ref=db=>doc(db,'flixAutomation','lookup'),request={owner:'owner',id:'abc12345-def67890',links:'https://youtu.be/abcdefghijk',status:'pending',requestedAt:serverTimestamp()};await assertFails(setDoc(ref(guest),request));await assertFails(setDoc(ref(other),{...request,owner:'ordinary'}));await assertSucceeds(setDoc(ref(owner),request));await assertFails(setDoc(ref(owner),{...request,status:'done',result:'[]'}));await assertFails(setDoc(ref(owner),{...request,id:'different-request-1234'}));await assertFails(getDoc(ref(other)));await assertFails(setDoc(doc(owner,'flixAutomation','report'),{state:'ok'}))});
@@ -324,4 +324,47 @@ test('approving a reply-verified claim registers an unlisted channel in the same
   b.set(doc(db,'flixCreatorClaims',uid),{state:'approved',updatedAt:serverTimestamp()},{merge:true});return b.commit()};
  await assertFails(write(maker));await assertSucceeds(write(admin));
  assert.equal((await getDoc(claim)).data().state,'approved');
+});
+
+test('creator questions: opt-in board, private authorship, limits, answers, votes and review',async()=>{
+ const {questionStore}=await import('./flix-question-store.mjs');
+ const channel='UC'+'q'.repeat(22),google={email:'x@example.test',email_verified:true,firebase:{sign_in_provider:'google.com'}};
+ const as=uid=>env.authenticatedContext(uid,google).firestore(),store=uid=>questionStore(as(uid),()=>uid);
+ const guestDb=env.unauthenticatedContext().firestore(),guest=questionStore(guestDb,()=>null);
+ await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'flixCreatorRoles','q-creator'),{channelId:channel,name:'채널',enabled:true,updatedAt:Timestamp.now()}));
+ const input={nick:'별이',text:'다음 화는 언제 나오나요?'},creator=store('q-creator'),asker=store('q-asker'),owner=questionStore(env.authenticatedContext('owner').firestore(),()=>'owner');
+ await assertFails(asker.ask(channel,'',input));
+ await assertFails(asker.setBoard(channel,'가짜',true));await assertFails(creator.setBoard('UC'+'z'.repeat(22),'남의 채널',true));
+ await assertSucceeds(creator.setBoard(channel,'채널',true));
+ assert.deepEqual((await guest.boards()).map(b=>b.id),[channel]);
+ const id=await assertSucceeds(asker.ask(channel,'some-work',input));
+ // Public data has no account identifier; authorship stays private.
+ const [shown]=(await guest.list(channel)).items;assert.equal(shown.id,id);assert.ok(!JSON.stringify(shown).includes('q-asker'));
+ await assertFails(getDoc(doc(guestDb,'flixQuestionOwners',id)));await assertFails(getDoc(doc(as('q-other'),'flixQuestionOwners',id)));
+ await assertFails(getDocs(collection(guestDb,'flixQuestions')));assert.deepEqual([...await asker.mine()],[id]);
+ // Raw writes cannot bypass the pause, daily limit, text checks or initial state.
+ await assert.rejects(asker.ask(channel,'',input),/잠시 후/);
+ const raw=(uid,change={},slot={})=>{const db=as(uid),key=String(9999999999999-Date.now())+'-'+'R'.repeat(20),b=writeBatch(db);b.set(doc(db,'flixQuestionSlots',uid),{id:key,day:Math.floor((Date.now()+32400000)/86400000),count:1,at:serverTimestamp(),...slot});b.set(doc(db,'flixQuestionOwners',key),{uid,createdAt:serverTimestamp()});b.set(doc(db,'flixQuestions',key),{channelId:channel,workId:'',...input,answer:'',answeredAt:null,visible:true,review:false,cleared:false,likes:0,reports:0,createdAt:serverTimestamp(),...change});return b.commit()};
+ await assertFails(raw('q-asker',{},{count:2}));
+ for(const change of [{likes:9},{answer:'가짜 답변',answeredAt:serverTimestamp()},{cleared:true},{text:'www.spam 보러 오세요'},{text:'이 병신 같은 작품'},{nick:'제작자'},{nick:'운영자 별'},{uid:'q-raw'},{channelId:'UC'+'z'.repeat(22)}])await assertFails(raw('q-raw',change));
+ await assertFails(raw('q-raw',{},{count:2}));
+ await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'flixQuestionSlots','q-full'),{id:'x',day:Math.floor((Date.now()+32400000)/86400000),count:5,at:Timestamp.fromMillis(Date.now()-60000)}));
+ await assertFails(raw('q-full',{},{count:6}));await assertFails(raw('q-full',{},{count:1}));await assert.rejects(store('q-full').ask(channel,'',input),/하루에 5개/);
+ await assertSucceeds(raw('q-raw'));
+ // Only the verified channel answers, and only the answer changes.
+ await assertFails(asker.answer(id,'내가 답함'));await assertSucceeds(creator.answer(id,'다음 주 금요일입니다.'));
+ await assertFails(updateDoc(doc(as('q-creator'),'flixQuestions',id),{text:'질문을 바꿈'}));await assertFails(updateDoc(doc(as('q-creator'),'flixQuestions',id),{likes:50}));
+ // Counts move only together with a private vote, in both directions.
+ assert.equal((await store('q-v1').vote(id,'like')).likes,1);assert.equal((await store('q-v1').vote(id,'like')).likes,0);assert.equal((await store('q-v1').vote(id,'like')).likes,1);
+ await assertFails(updateDoc(doc(as('q-v2'),'flixQuestions',id),{likes:2}));
+ await assertFails(setDoc(doc(as('q-v2'),'flixQuestionVotes',id+'_q-v2'),{like:true,report:false,day:Math.floor((Date.now()+32400000)/86400000),updatedAt:serverTimestamp()}));
+ for(const uid of ['q-v1','q-v2'])await assertSucceeds(store(uid).vote(id,'report'));
+ assert.equal((await guest.list(channel)).items.length,2);assert.equal((await store('q-v3').vote(id,'report')).visible,false);
+ assert.ok(!(await guest.list(channel)).items.some(q=>q.id===id));await assertFails(getDoc(doc(guestDb,'flixQuestions',id)));
+ await assertFails(asker.reported());await assertFails(asker.review(id,true));
+ assert.deepEqual((await owner.reported()).map(q=>q.id),[id]);assert.equal((await assertSucceeds(getCountFromServer(query(collection(env.authenticatedContext('owner').firestore(),'flixQuestions'),where('review','==',true),limit(50))))).data().count,1);await assertSucceeds(owner.review(id,true));assert.equal((await owner.reported()).length,0);
+ assert.equal((await store('q-v4').vote(id,'report')).visible,true);
+ await assertFails(store('q-other').remove(id));await assertSucceeds(asker.remove(id));
+ const [rest]=(await guest.list(channel)).items;await assertFails(store('q-other').hide(rest.id));await assertSucceeds(creator.hide(rest.id));assert.equal((await guest.list(channel)).items.length,0);
+ await assertSucceeds(owner.setBoard(channel,'채널',false));assert.equal((await guest.boards()).length,0);await assertFails(raw('q-late'));
 });

@@ -13,6 +13,9 @@ const accountConsentOwner="   allow update: if ownsConsentChannel() && consentFi
 const channelConsentOwner="   // A channel-only decision has no account; its verified owner may continue it from the studio.\n   allow update: if ownsConsentChannel() && consentFields() && resource.data.uid in [request.auth.uid, 'channel:' + channelId]\n";
 export const beforeConsentHandover=rules=>rules.replace(channelConsentOwner,()=>accountConsentOwner);
 export function checkRules(proposed,live){const p=normalize(proposed),l=normalize(live);if(p===l)return 'unchanged';
+ // Creator questions: remove exactly this section, then verify the earlier baselines.
+ const questions=fs.readFileSync(new URL('./flix-questions.rules',import.meta.url),'utf8');
+ if(questions&&p.split(questions).length===2){checkRules(p.replace(questions,()=>''),l.replace(questions,()=>''));return 'apply';}
  // Channel-only consent handover: undo exactly this change, then verify the earlier baselines.
  if(p.split(channelConsentOwner).length===2){checkRules(beforeConsentHandover(p),l);return 'apply';}
  const registrationBlock="  // BEGIN DAILY NEW WORK BUDGET\n  match /flixAutomation/newWorkBudget {\n   allow get: if flixAdmin();\n   allow list,delete: if false;\n   function validBudget() {\n    return flixAdmin() && request.resource.data.keys().hasOnly(['day','used','updatedAt'])\n      && request.resource.data.day == flixDay() && request.resource.data.used is int\n      && request.resource.data.used >= 1 && request.resource.data.used <= 3\n      && request.resource.data.updatedAt == request.time;\n   }\n   allow create: if validBudget();\n   allow update: if validBudget() && (resource.data.day < request.resource.data.day ||\n      (resource.data.day == request.resource.data.day && request.resource.data.used > resource.data.used));\n  }\n  // END DAILY NEW WORK BUDGET\n";

@@ -1,0 +1,31 @@
+#talk{max-width:760px;line-height:1.6}
+#talk h1{font-size:26px;margin:14px 0 6px;overflow-wrap:anywhere}
+#talk h2{font-size:18px;margin:0 0 8px}
+#talk section{margin-top:22px}
+#talk p{color:#c3c6d0;margin:4px 0;overflow-wrap:anywhere}
+#talk .talk-account{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;color:#a9adba;font-size:13px}
+#talk .talk-status:empty{display:none}
+#talk .talk-status{padding:10px 12px;border:1px solid #4d6b8c;border-radius:6px;background:#1c2836;color:#e4eefb}
+#talk .talk-card{border:1px solid #333743;border-radius:6px;background:#181b22;padding:16px;margin:12px 0}
+#talk .talk-form{display:grid;gap:10px}
+#talk article .talk-form{margin-top:10px}
+#talk .talk-form label{display:grid;gap:6px;font-size:14px;font-weight:650;color:#dedee5}
+#talk :is(input,textarea,select){box-sizing:border-box;width:100%;min-height:48px;padding:12px;border:1px solid #454955;border-radius:6px;background:#20232c;color:#f0f0f4;font:inherit;font-size:16px;font-weight:400;resize:vertical}
+#talk :is(input,textarea,select,button):focus-visible{outline:2px solid #f4a1b2;outline-offset:2px}
+#talk button{min-height:44px;padding:8px 14px;border:1px solid #464c59;border-radius:4px;background:#242831;color:#f0f1f5;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
+#talk button.primary{background:#b52d49;border-color:#d8607a;color:#fff}
+#talk button.quiet{background:transparent;border-color:transparent;color:#a9adba}
+#talk button[aria-pressed=true]{background:#482632;border-color:#b9566d}
+#talk button:disabled{opacity:.55;cursor:wait}
+#talk .talk-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+#talk .talk-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:#a9adba;margin-bottom:4px}
+#talk .talk-meta strong{color:#f0f1f5;font-size:14px}
+#talk .talk-badge{padding:1px 8px;border-radius:4px;background:#1f4637;color:#c9f5df;font-weight:650}
+#talk .talk-text{font-size:16px;color:#f0f1f5}
+#talk .talk-answer{margin-top:10px;padding:12px;border:1px solid #2f5a49;border-radius:6px;background:#17261f}
+#talk .talk-answer strong{color:#a6e6c8;font-size:14px}
+#talk .talk-answer p{white-space:pre-wrap;color:#e6f3ec}
+#talk :is(.talk-help,small){font-size:13px;color:#a9adba}
+#talk .talk-empty{padding:18px;border:1px dashed #3a3e4a;border-radius:6px;text-align:center}
+#talk .talk-boards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+#talk summary{padding:11px 0;cursor:pointer}
