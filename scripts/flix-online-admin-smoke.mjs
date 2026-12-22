@@ -1,7 +1,7 @@
 import {build} from 'esbuild';
 import {assertAdminMobileNav} from './flix-admin-mobile-nav-test.mjs';
 import {chromium} from 'playwright';import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';
-const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost');const p=path.join('dist-public',u.pathname==='/'?'index.html':u.pathname.endsWith('/')?u.pathname+'index.html':u.pathname);try{res.setHeader('Content-Type',p.endsWith('.js')?'text/javascript':p.endsWith('.json')?'application/json':p.endsWith('.css')?'text/css':p.endsWith('.webp')?'image/webp':'text/html');res.end(fs.readFileSync(p))}catch{res.statusCode=404;res.end()}});await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;try{browser=await chromium.launch();const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port+'/admin/');await page.locator('#authMessage').filter({hasText:'Firebase 연결 준비'}).waitFor();assert.ok(await page.locator('#workspace').isHidden());for(const id of ['creatorVideoManager','creatorVideoList','creatorEpisodeDrop','creatorApply','contentReview','seriesAliases','seriesPlaylist','reclassPanel','reclassApply','autoHistoryLoad','autoHistoryStatus','autoHistoryList','automationLocked','careOverview','careIssues','careEvents','workHidden','manualLookup','trackReport','healthReport','viewerDashboard','statLive','statWatching','statsRefresh','studioNav','studioTitle','candidateRefresh','candidateKind','candidateSort','featured','featuredFixed','intakeAdmin','intakeReload','opsAdmin','searchBudget','healthList','healthRefresh','workSearch','editState','studioDraft','cloudStatus'])assert.equal(await page.locator('#'+id).count(),1);assert.ok(await page.locator('#loginButton').isDisabled());assert.equal(errors.length,0,errors.join('; '));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.ok(await page.locator('#authPanel').evaluate(el=>el.getBoundingClientRect().width<=innerWidth));for(const field of await page.locator('#authPanel input:not([type=hidden])').all())assert.ok(await field.evaluate(el=>{const s=getComputedStyle(el),r=el.getBoundingClientRect();return parseFloat(s.borderTopLeftRadius)>=8&&s.boxSizing==='border-box'&&s.colorScheme==='dark'&&r.right<=innerWidth+1&&r.left>=-1}),'admin login field');console.log('Online admin fails closed without configuration; mobile login UI passed');
+const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost');const p=path.join('dist-public',u.pathname==='/'?'index.html':u.pathname.endsWith('/')?u.pathname+'index.html':u.pathname);try{res.setHeader('Content-Type',p.endsWith('.js')?'text/javascript':p.endsWith('.json')?'application/json':p.endsWith('.css')?'text/css':p.endsWith('.webp')?'image/webp':'text/html');res.end(fs.readFileSync(p))}catch{res.statusCode=404;res.end()}});await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;try{browser=await chromium.launch();const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(8000);const errors=[];page.on('pageerror',e=>errors.push(e.message));const openPanel=async name=>{const group={overview:'overview',intake:'overview',links:'links',stats:'stats',backup:'stats',ops:'stats'}[name]||'works';await page.locator('#studioNav [data-panel='+group+']').click();const tab=page.locator('#studioTabs [data-panel='+name+']');if(await tab.isVisible())await tab.click()};const saveDraft=()=>page.evaluate(()=>document.querySelector('#editor').requestSubmit());await page.goto('http://127.0.0.1:'+server.address().port+'/admin/');await page.locator('#authMessage').filter({hasText:'Firebase 연결 준비'}).waitFor();assert.ok(await page.locator('#workspace').isHidden());for(const id of ['creatorVideoManager','creatorVideoList','creatorEpisodeDrop','creatorApply','contentReview','seriesAliases','seriesPlaylist','reclassPanel','reclassApply','autoHistoryLoad','autoHistoryStatus','autoHistoryList','automationLocked','careOverview','careIssues','careEvents','workHidden','manualLookup','trackReport','healthReport','viewerDashboard','statLive','statWatching','statsRefresh','studioNav','studioTitle','candidateRefresh','candidateKind','candidateSort','featured','featuredFixed','intakeAdmin','intakeReload','opsAdmin','searchBudget','healthList','healthRefresh','workSearch','editState','studioDraft','cloudStatus'])assert.equal(await page.locator('#'+id).count(),1);assert.ok(await page.locator('#loginButton').isDisabled());assert.equal(errors.length,0,errors.join('; '));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.ok(await page.locator('#authPanel').evaluate(el=>el.getBoundingClientRect().width<=innerWidth));for(const field of await page.locator('#authPanel input:not([type=hidden])').all())assert.ok(await field.evaluate(el=>{const s=getComputedStyle(el),r=el.getBoundingClientRect();return parseFloat(s.borderTopLeftRadius)>=8&&s.boxSizing==='border-box'&&s.colorScheme==='dark'&&r.right<=innerWidth+1&&r.left>=-1}),'admin login field');console.log('Online admin fails closed without configuration; mobile login UI passed');
  // Exercise the real studio panel switcher using a DOM-only fixture after the
  // fail-closed assertion above. This does not authenticate or contact Firebase.
  await page.evaluate(()=>{
@@ -85,24 +85,25 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   admin.setOnlineCatalog([work('aaa',45),work('bbb',3),work('ccc',90,'완결')]);
   document.dispatchEvent(new CustomEvent('operator-counts',{detail:{}}));
  });
- const idle=page.locator('#dailyBoard button').filter({hasText:'휴재 확인 필요'});
- assert.match(await idle.textContent(),/필요1$/);
- await idle.click();
+ const idle=page.locator('#dailyBoard button').filter({hasText:'오래 멈춘 연재 작품'});
+ assert.match(await idle.textContent(),/작품1$/);
+ assert.ok(await idle.isHidden());await page.locator('#dailyLater > summary').click();await idle.click();
  assert.equal(await page.locator('#dailyBoard button').filter({hasText:'45일째'}).count(),1);
  assert.equal(await page.locator('#dailyBoard button').filter({hasText:'일째'}).count(),1);
  await page.evaluate(async()=>(await import('/admin/admin.js')).setOnlineCatalog(window.idlePrevious));
  for(const width of [320,360,390,412,768,820,900,1024,1180,1440]){
    await page.setViewportSize({width,height:844});
-   for(const panel of ['overview','works','links','updates','moderation','review','stats','intake','ops','backup']){
-     const tab=page.locator(panel==='intake'?'#studioApprovalNav':'#studioNav button[data-panel="'+panel+'"]');
-     if(await tab.isHidden())await page.locator('#studioMore').click();
-     await tab.click();
+   for(const panel of ['overview','intake','links','works','updates','moderation','genres','review','stats','backup','ops']){
+     await openPanel(panel);
+     const tab=page.locator('#studioTabs [data-panel='+panel+']');
      assert.equal(await tab.getAttribute('aria-pressed'),'true');
-     if(width<=900)await assertAdminMobileNav(page,'#studioNav',panel==='intake'?'#studioApprovalNav':['links','works'].includes(panel)?'[data-panel="'+panel+'"]':'#studioMore');
-     assert.ok(await page.locator('section[data-studio-panel="'+panel+'"]').first().isVisible());
+     const home={overview:'todo',intake:'todo',links:'links',stats:'more',backup:'more',ops:'more'}[panel]||'works';
+     if(width<=900)await assertAdminMobileNav(page,'#studioNav','[data-group='+home+']');
+     else assert.equal(await page.locator('#studioNav [aria-pressed=true]').getAttribute('data-group'),home);
+     assert.ok(await page.locator(panel==='overview'?'#dailyBoard':'section[data-studio-panel="'+panel+'"]').first().isVisible());
      const result=await page.evaluate(()=>{
        const w=innerWidth;
-       const selectors='#authPanel,.workspace-shell,.studio-sidebar,.studio-content, #studioNav button,#studioWorkTabs button,#studioActions button,section[data-studio-panel],section[data-studio-panel] button,section[data-studio-panel] input,section[data-studio-panel] select,section[data-studio-panel] textarea';
+       const selectors='#authPanel,.workspace-shell,.studio-sidebar,.studio-content, #studioNav button,#studioTabs button,section[data-studio-panel],section[data-studio-panel] button,section[data-studio-panel] input,section[data-studio-panel] select,section[data-studio-panel] textarea';
        return {scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll(selectors)].filter(el=>el.getClientRects().length).map(el=>({name:el.id||el.tagName,rect:el.getBoundingClientRect()})).filter(({rect:r})=>r.left< -1||r.right>w+1).map(x=>x.name)};
      });
      assert.ok(result.scroll<=width+1 && !result.overflow.length,width+'px '+panel+': '+JSON.stringify(result));
@@ -111,7 +112,9 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    assert.equal(columns,width<=900?1:2);if(width<=900){const nav=await page.locator('.studio-sidebar').evaluate(el=>({position:getComputedStyle(el).position,bottom:el.getBoundingClientRect().bottom,viewport:innerHeight}));assert.equal(nav.position,'fixed');assert.ok(Math.abs(nav.bottom-nav.viewport)<=2)}
  }
 
- assert.equal(await page.locator('#studioNav > button').count(),3);assert.equal(await page.locator('#studioWorkTabs').count(),0);assert.ok(await page.locator('#studioApprovalNav').isVisible());assert.equal(await page.locator('#studioApprovalNav').getAttribute('href'),'/admin/?panel=intake');assert.equal(await page.locator('#studioCreatorNav a').count(),1);assert.ok(await page.locator('#studioCreatorsNav').isVisible());assert.equal(await page.locator('#studioCreatorsNav').getAttribute('href'),'/admin/creators/');assert.equal(await page.locator('#studioPlannerNav').count(),0);assert.equal(await page.locator('#studioMoreMenu a[href="/creator-studio/approval/?mode=admin"]').count(),0);assert.equal(await page.locator('#studioNav [data-panel=genres]').count(),0);assert.equal(await page.locator('#stageDialog,#stageApproval').count(),0);
+ assert.deepEqual(await page.locator('#studioNav > * > span').allTextContents(),['할 일','영상 등록','작품','제작자','더보기']);assert.equal(await page.locator('#studioCreatorsNav').getAttribute('href'),'/admin/creators/');
+ assert.equal(await page.locator('.studio-tasks,.studio-shortcuts,.studio-workbar,#studioMoreMenu,#studioWorkflow,#mobileSave,#episodeUpdatesShortcut').count(),0,'each destination has one entry point');
+ assert.ok(await page.locator('#publish').isHidden());assert.equal(await page.locator('#stageDialog,#stageApproval').count(),0);
  // Mobile menu, edit dock and collapsible episode editor. Load the real
  // editor with a local catalog fixture: draft state must come from actual
  // input/change events, not a synthetic status that a blur can overwrite.
@@ -125,27 +128,26 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    document.querySelector('#publish').disabled=false;
  });
  const dock=page.locator('#studioMobileDock');
- assert.ok(await dock.isVisible());
- assert.ok(await page.locator('#mobilePublish').isDisabled());
+ assert.ok(await dock.isHidden(),'nothing to save yet');
+ assert.ok(await page.locator('.work-master').isHidden());await page.locator('#backToWorks').click();assert.ok(await page.locator('#workMasterList').isVisible());assert.ok(await page.locator('.work-detail').isHidden());
+ await page.locator('#workMasterList .work-master-item[aria-pressed=true]').click();assert.ok(await page.locator('.work-detail').isVisible());
  const existing=page.locator('#episodes article').first();
  assert.equal(await existing.locator('details').getAttribute('open'),null);
  assert.ok(await page.locator('#workInfoPanel').evaluate(e=>!e.open));
  assert.ok(await page.locator('#workToolsPanel').evaluate(e=>!e.open));
- assert.ok(await page.locator('#episodeUpdatesPanel').isHidden());
  assert.ok(await page.locator('#quickEpisodePanel').isVisible());assert.ok(await page.locator('#quickEpisodeLinks').isVisible());assert.ok(await page.locator('#quickCompilationLink').isHidden());await page.locator('#quickCompilationPanel > summary').click();assert.ok(await page.locator('#quickCompilationLink').isVisible());await page.locator('#quickCompilationPanel > summary').click();
  await page.locator('#workInfoPanel > summary').click();
  const originalTitle=await page.locator('#editor [name=title]').inputValue();
  if(!await page.locator('#workInfoPanel').evaluate(e=>e.open))await page.locator('#workInfoPanel > summary').click();await page.locator('#editor [name=title]').fill(originalTitle+' 모바일 편집');
- assert.match(await page.locator('#mobileDraftState').textContent(),/미저장/);
+ assert.match(await page.locator('#mobileDraftState').textContent(),/수정한 내용/);
  await page.locator('#studioNav [data-panel=links]').click();
  assert.ok(await dock.isVisible());
- assert.equal(await page.locator('#mobileSave').textContent(),'편집으로 이동');
- assert.ok(await page.locator('#mobilePublish').isDisabled());
- await page.locator('#mobileSave').click();
- assert.equal(await page.locator('#studioTitle').textContent(),'등록 작품');
+ assert.equal(await page.locator('#mobilePublish').textContent(),'수정하던 작품으로 이동');
+ await page.locator('#mobilePublish').click();
+ assert.equal(await page.locator('#studioTitle').textContent(),'작품');
  assert.equal(await page.locator('#editor [name=title]').inputValue(),originalTitle+' 모바일 편집');
- await page.locator('#mobileSave').click();
- await page.waitForFunction(()=>document.querySelector('#mobileDraftState').textContent==='공개 반영 대기');
+ await saveDraft();
+ await page.waitForFunction(()=>document.querySelector('#mobileDraftState').textContent==='아직 공개하지 않은 변경이 있습니다');
  const draftTitle=await page.evaluate(async()=>{const admin=await import('/admin/admin.js');return admin.getOnlineCatalog()[0].title});
  assert.equal(draftTitle,originalTitle+' 모바일 편집');
  // Mock only the actual publishing handler; never contact production.
@@ -155,7 +157,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.markCatalogPublished()});
  if(!await page.locator('#workInfoPanel').evaluate(e=>e.open))await page.locator('#workInfoPanel > summary').click();
  await page.locator('#editor [name=title]').fill(originalTitle+' 한번에 저장');
- assert.equal(await page.locator('#mobilePublish').textContent(),'저장·공개');
+ assert.equal(await page.locator('#mobilePublish').textContent(),'저장하고 공개');
  await page.locator('#mobilePublish').click();
  assert.equal(await page.evaluate(()=>window.testPublishCount),2);
  assert.equal(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog()[0].title}),originalTitle+' 한번에 저장');
@@ -172,10 +174,6 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  assert.ok(await episode.locator('[data-field=title]').isHidden());
  await episode.locator('summary').click();
  assert.equal(await episode.locator('[data-field=title]').inputValue(),'모바일 테스트 회차');
- await page.locator('#studioMore').click();
- assert.ok(await page.locator('#studioMoreMenu').isVisible());
- await page.keyboard.press('Escape');
- assert.ok(await page.locator('#studioMoreMenu').isHidden());
  await page.evaluate(()=>{document.activeElement.blur();window.scrollTo(0,document.documentElement.scrollHeight)});
  const nav=await page.locator('.studio-sidebar').evaluate(el=>({bottom:el.getBoundingClientRect().bottom,viewport:innerHeight,position:getComputedStyle(el).position}));
  assert.equal(nav.position,'fixed');assert.ok(Math.abs(nav.bottom-nav.viewport)<=2);
@@ -202,14 +200,14 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  assert.equal(await page.locator('#episodes article').count(),3);
  assert.equal(await page.locator('#trackEnabled').count(),0);
  assert.equal(await page.locator('#trackAuto').count(),0);
- await page.locator('#mobileSave').click();
- await page.waitForFunction(()=>document.querySelector('#mobileDraftState').textContent==='공개 반영 대기');
+ await saveDraft();
+ await page.waitForFunction(()=>document.querySelector('#mobileDraftState').textContent==='아직 공개하지 않은 변경이 있습니다');
 
  await page.evaluate(async()=>{(await import('/admin/admin.js')).markCatalogPublished()});
  await page.setViewportSize({width:1280,height:800});
  await page.locator('#studioNav [data-panel=links]').click();
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');const channel='UC'+'c'.repeat(22),items=[2,1].map(n=>({title:'AI 드라마 강철주먹 '+n+'화',creator:'테스트 제작자',channelId:channel,videoId:'ccccccc000'+n,duration:'PT8M',publishedAt:'2026-11-20',source:'https://youtu.be/ccccccc000'+n,aiEvidence:true,verifiedPublic:true,autoKind:'드라마',typeHint:'review'}));items.push({...items[0],videoId:'ccccccc0003',title:'일반 드라마 줄거리 요약',nonOriginal:true,aiEvidence:false,duration:'PT45S',typeHint:'trailer'},{...items[0],videoId:'ccccccc0004',title:'강철주먹 1~2화 몰아보기',duration:'PT4M',typeHint:'compilation',aiEvidence:true});a.setOnlineLookupResult({verified:true,items,rejected:[],channels:[channel],playlists:[]})});
- assert.ok(await page.locator('#creatorOnlyEpisodes').isChecked());assert.equal(await page.locator('#creatorVideoList article').count(),2);assert.match(await page.locator('#creatorVideoCount').textContent(),/회차 외 2개 숨김/);await page.locator('#creatorOnlyEpisodes').uncheck();assert.equal(await page.locator('#creatorVideoList article').count(),4);const flagged=page.locator('#creatorVideoList article').filter({hasText:'일반 드라마 줄거리 요약'});assert.ok(await flagged.getByRole('button',{name:'회차 선택',exact:true}).isEnabled());assert.match(await flagged.textContent(),/검토 참고/);await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.setRegisteredLookupIds(new Set(['ccccccc0003']));document.querySelector('#creatorVideoSearch').dispatchEvent(new Event('input'))});assert.equal(await page.locator('#creatorVideoList article').count(),3);assert.equal(await page.locator('#creatorVideoList article').filter({hasText:'일반 드라마 줄거리 요약'}).count(),0);assert.ok(await page.locator('#creatorChannelManage').isVisible());assert.match(await page.locator('#creatorChannelManage').getAttribute('href'),/\/admin\/creators\/\?tab=channels&channel=UC/);assert.ok(await page.locator('#creatorRegister').isVisible());assert.equal(await page.locator('#creatorRegister').textContent(),'선택 작품 공개');assert.ok(await page.locator('#creatorVideoManager').isVisible());assert.ok(await page.locator('#standardRegistration').isHidden());
+ assert.ok(await page.locator('#creatorOnlyEpisodes').isChecked());assert.equal(await page.locator('#creatorVideoList article').count(),2);assert.match(await page.locator('#creatorVideoCount').textContent(),/회차 외 2개 숨김/);await page.locator('#creatorOnlyEpisodes').uncheck();assert.equal(await page.locator('#creatorVideoList article').count(),4);const flagged=page.locator('#creatorVideoList article').filter({hasText:'일반 드라마 줄거리 요약'});assert.ok(await flagged.getByRole('button',{name:'회차 선택',exact:true}).isEnabled());assert.match(await flagged.textContent(),/검토 참고/);await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.setRegisteredLookupIds(new Set(['ccccccc0003']));document.querySelector('#creatorVideoSearch').dispatchEvent(new Event('input'))});assert.equal(await page.locator('#creatorVideoList article').count(),3);assert.equal(await page.locator('#creatorVideoList article').filter({hasText:'일반 드라마 줄거리 요약'}).count(),0);assert.ok(await page.locator('#creatorChannelManage').isVisible());assert.match(await page.locator('#creatorChannelManage').getAttribute('href'),/\/admin\/creators\/\?tab=channels&channel=UC/);assert.ok(await page.locator('#creatorRegister').isVisible());assert.equal(await page.locator('#creatorRegister').textContent(),'새 작품으로 등록하고 공개');assert.ok(await page.locator('#creatorVideoManager').isVisible());assert.ok(await page.locator('#standardRegistration').isHidden());
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.connectCuration(async(kind,ids,add)=>{if(kind!=='excluded'||add||ids.join()!=='ccccccc0001')throw Error('unexpected exclusion write');window.releasedVideo=ids[0];return {excluded:[],held:[],trusted:[]}});a.setCuration({excluded:['ccccccc0001']})});
  const blocked=page.locator('#creatorVideoList article').filter({hasText:'AI 드라마 강철주먹 1화'});assert.ok(await blocked.getByRole('button',{name:'회차 선택',exact:true}).isDisabled());assert.match(await blocked.textContent(),/제외/);page.once('dialog',d=>d.dismiss());await blocked.getByRole('button',{name:'재등록 허용 (제외 해제)',exact:true}).click();assert.ok(await blocked.getByRole('button',{name:'회차 선택',exact:true}).isDisabled());page.once('dialog',d=>d.accept());await blocked.getByRole('button',{name:'재등록 허용 (제외 해제)',exact:true}).click();await page.waitForFunction(()=>window.releasedVideo==='ccccccc0001');await blocked.getByRole('button',{name:'회차 선택',exact:true}).waitFor();assert.ok(await blocked.getByRole('button',{name:'회차 선택',exact:true}).isEnabled());
  await page.locator('#creatorFilterOptions > summary').click();await page.locator('#creatorOnlyAI').check();
@@ -224,8 +222,8 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  assert.equal(await page.locator('#editor [name=title]').inputValue(),'강철주먹');
  assert.equal(await page.locator('#episodes article').count(),2);
  assert.equal(await page.locator('#trackAuto').count(),0);
- await page.locator('#mobileSave').click();
- await page.waitForFunction(()=>document.querySelector('#mobileDraftState').textContent==='공개 반영 대기');
+ await saveDraft();
+ await page.waitForFunction(()=>document.querySelector('#mobileDraftState').textContent==='아직 공개하지 않은 변경이 있습니다');
  const created=await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(w=>w.id==='yt-ccccccc0001')});
  assert.ok(created,'newly saved creator work must exist by its unique ID');
  assert.equal(created.title,'강철주먹');
@@ -257,31 +255,15 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.locator('#middleEpisodePanel > summary').click();await page.locator('#externalEpisodeLink').fill('https://youtu.be/midcomp0001');page.once('dialog',d=>d.accept());await page.locator('#externalEpisodeAdd').click();await page.locator('#externalEpisodeStatus').filter({hasText:'회차 삽입 및 공개 완료'}).waitFor();
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.getOnlineCatalog().find(w=>w.id==='yt-direct00001');const c=w.compilations.find(x=>x.videoId==='midcomp0001');if(JSON.stringify(w.episodes)!==JSON.stringify(window.beforeMiddleCompilation)||c?.from!==3||c?.to!==5)throw Error('middle compilation range or original episodes lost')});
  await page.locator('#middleEpisodePanel > summary').click();
-await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.getOnlineCatalog().find(w=>w.id==='yt-direct00001');a.connectOnlineLookup(async(input,options)=>{if(input!=='repair00001'||!options.directOnly)throw Error('expected direct replacement lookup');return {verified:true,items:[{videoId:'repair00001',title:'수정된 2화',creator:w.creator,channelId:w.sourceChannelId,duration:'PT90S',publishedAt:'2026-11-30T00:00:00Z',verifiedPublic:true,typeHint:'review'}]}})});const repairRow=page.locator('#episodes > article').nth(1);await repairRow.locator('summary').click();await repairRow.locator('[data-field=displayTitle]').fill('이전 표시 제목');await repairRow.locator('[data-replacement-link]').fill('https://youtu.be/repair00001');await page.locator('#mobileSave').click();assert.match(await page.locator('#editorMessage').textContent(),/확인하지 않은 회차 링크/);page.once('dialog',d=>d.accept());await repairRow.getByRole('button',{name:'새 링크 확인 및 교체'}).click();await repairRow.getByRole('status').filter({hasText:'교체 확인 완료'}).waitFor();assert.equal(await repairRow.locator('[data-field=videoId]').inputValue(),'repair00001');assert.equal(await repairRow.locator('[data-field=duration]').inputValue(),'90');assert.equal(await repairRow.locator('[data-field=title]').inputValue(),'수정된 2화');assert.equal(await repairRow.locator('[data-field=displayTitle]').inputValue(),'');assert.equal(await repairRow.locator('[data-field=publishedAt]').inputValue(),'2026-11-30');assert.match(await repairRow.locator('a').first().getAttribute('href'),/repair00001/);assert.equal(await repairRow.locator('[data-field=start]').inputValue(),'0');await page.locator('#mobileSave').click();await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.getOnlineCatalog().find(w=>w.id==='yt-direct00001');if(w.episodes[1].videoId!=='repair00001'||w.episodes[1].number!==2||w.episodes[1].title!=='수정된 2화'||w.episodes[1].displayTitle||w.episodes[1].duration!==90||w.episodes[1].publishedAt!=='2026-11-30'||!a.publicationEvidence().some(x=>x.videoId==='repair00001'))throw Error('replacement draft not retained');a.markCatalogPublished()});await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.getOnlineCatalog().find(w=>w.id==='yt-direct00001');window.beforeMode=w.episodes[1];a.connectOnlineLookup(async(input,options)=>{if(input!=='repair00001'||!options.directOnly)throw Error('expected current original lookup');return {verified:true,items:[{videoId:input,title:'공식 제목',creator:w.creator,channelId:w.sourceChannelId,verifiedPublic:true,externalOnly:true}]}})});await repairRow.locator('summary').click();page.once('dialog',d=>d.accept());await repairRow.getByRole('button',{name:'재생 상태 확인 · YouTube 전환'}).click();await repairRow.getByRole('status').filter({hasText:'YouTube 전용 전환 완료'}).waitFor();assert.equal(await repairRow.locator('[data-field=externalOnly]').inputValue(),'true');await page.locator('#mobileSave').click();await page.evaluate(async()=>{const a=await import('/admin/admin.js');const e=a.getOnlineCatalog().find(w=>w.id==='yt-direct00001').episodes[1];if(JSON.stringify({...window.beforeMode,externalOnly:true})!==JSON.stringify(e)){const {externalOnly,...rest}=e;if(externalOnly!==true||Object.keys(window.beforeMode).some(k=>window.beforeMode[k]!==rest[k]))throw Error('playback switch changed episode metadata')}a.markCatalogPublished()});if(!await page.locator('#workInfoPanel').evaluate(e=>e.open))await page.locator('#workInfoPanel > summary').click();while(await page.locator('#editorClassification .class-selected button').count())await page.locator('#editorClassification .class-selected button').first().click();const genreAddEditor=page.locator('#editorClassification .class-new');await genreAddEditor.locator('input').fill('액션');await genreAddEditor.locator('button').click();await genreAddEditor.locator('input').fill('판타지');await genreAddEditor.locator('button').click();await page.locator('#mobileSave').click();await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.getOnlineCatalog().find(w=>w.id==='yt-direct00001');if(w.type!=='액션'||w.genre!=='판타지')throw Error('multi-classification save failed');a.markCatalogPublished();a.selectWorkForEditing(null)});assert.ok(await page.locator('#editorClassification select option[value="액션"]').count());assert.ok(await page.locator('#editorClassification select option[value="판타지"]').count());if(!await page.locator('#workInfoPanel').evaluate(e=>e.open))await page.locator('#workInfoPanel > summary').click();await page.locator('#editorClassification select').selectOption('액션');if(!await page.locator('#workInfoPanel').evaluate(e=>e.open))await page.locator('#workInfoPanel > summary').click();await page.locator('#editorClassification select').selectOption('판타지');assert.deepEqual(await page.locator('#editorClassification .class-selected button').evaluateAll(list=>list.map(b=>b.dataset.label)),['액션','판타지']);if(!await page.locator('#workInfoPanel').evaluate(e=>e.open))await page.locator('#workInfoPanel > summary').click();while(await page.locator('#editorClassification .class-selected button').count())await page.locator('#editorClassification .class-selected button').first().click();await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.selectWorkForEditing('yt-direct00001')});await page.locator('#studioNav [data-panel=links]').click();await page.evaluate(async()=>{const a=await import('/admin/admin.js');const channel='UC'+'f'.repeat(22);a.setOnlineLookupResult({verified:true,channels:[channel],playlists:[],rejected:[],items:[{videoId:'single00001',title:'단독 작품 전편 몰아보기',creator:'단독 테스트 제작자',channelId:channel,duration:'PT3M',verifiedPublic:true,typeHint:'compilation',autoKind:'드라마'}]});a.connectDirectPublish(async()=>{window.singlePublication=a.getOnlineCatalog().find(w=>w.id==='yt-single00001');a.markCatalogPublished();return true})});await page.locator('#creatorOnlyEpisodes').check();assert.equal(await page.locator('#creatorVideoList article').count(),0);await page.locator('#creatorVideoList').getByRole('button',{name:'전체 영상 보기',exact:true}).click();await page.locator('#creatorVideoList').getByRole('button',{name:'몰아보기 선택'}).click();assert.ok(await page.locator('#creatorRegister').isEnabled());assert.match(await page.locator('#creatorPublishHint').textContent(),/독립 작품/);await page.locator('#creatorConfirm').check();page.once('dialog',d=>d.accept());await page.locator('#creatorRegister').click();await page.waitForFunction(()=>!!window.singlePublication);const single=await page.evaluate(()=>window.singlePublication);assert.equal(single.episodes.length,1);assert.equal(single.episodes[0].videoId,'single00001');assert.equal(single.status,'완결');
+await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.getOnlineCatalog().find(w=>w.id==='yt-direct00001');a.connectOnlineLookup(async(input,options)=>{if(input!=='repair00001'||!options.directOnly)throw Error('expected direct replacement lookup');return {verified:true,items:[{videoId:'repair00001',title:'수정된 2화',creator:w.creator,channelId:w.sourceChannelId,duration:'PT90S',publishedAt:'2026-11-30T00:00:00Z',verifiedPublic:true,typeHint:'review'}]}})});const repairRow=page.locator('#episodes > article').nth(1);await repairRow.locator('summary').click();await repairRow.locator('[data-field=displayTitle]').fill('이전 표시 제목');await repairRow.locator('[data-replacement-link]').fill('https://youtu.be/repair00001');await saveDraft();assert.match(await page.locator('#editorMessage').textContent(),/확인하지 않은 회차 링크/);page.once('dialog',d=>d.accept());await repairRow.getByRole('button',{name:'새 링크 확인 및 교체'}).click();await repairRow.getByRole('status').filter({hasText:'교체 확인 완료'}).waitFor();assert.equal(await repairRow.locator('[data-field=videoId]').inputValue(),'repair00001');assert.equal(await repairRow.locator('[data-field=duration]').inputValue(),'90');assert.equal(await repairRow.locator('[data-field=title]').inputValue(),'수정된 2화');assert.equal(await repairRow.locator('[data-field=displayTitle]').inputValue(),'');assert.equal(await repairRow.locator('[data-field=publishedAt]').inputValue(),'2026-11-30');assert.match(await repairRow.locator('a').first().getAttribute('href'),/repair00001/);assert.equal(await repairRow.locator('[data-field=start]').inputValue(),'0');await saveDraft();await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.getOnlineCatalog().find(w=>w.id==='yt-direct00001');if(w.episodes[1].videoId!=='repair00001'||w.episodes[1].number!==2||w.episodes[1].title!=='수정된 2화'||w.episodes[1].displayTitle||w.episodes[1].duration!==90||w.episodes[1].publishedAt!=='2026-11-30'||!a.publicationEvidence().some(x=>x.videoId==='repair00001'))throw Error('replacement draft not retained');a.markCatalogPublished()});await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.getOnlineCatalog().find(w=>w.id==='yt-direct00001');window.beforeMode=w.episodes[1];a.connectOnlineLookup(async(input,options)=>{if(input!=='repair00001'||!options.directOnly)throw Error('expected current original lookup');return {verified:true,items:[{videoId:input,title:'공식 제목',creator:w.creator,channelId:w.sourceChannelId,verifiedPublic:true,externalOnly:true}]}})});await repairRow.locator('summary').click();page.once('dialog',d=>d.accept());await repairRow.getByRole('button',{name:'재생 상태 확인 · YouTube 전환'}).click();await repairRow.getByRole('status').filter({hasText:'YouTube 전용 전환 완료'}).waitFor();assert.equal(await repairRow.locator('[data-field=externalOnly]').inputValue(),'true');await saveDraft();await page.evaluate(async()=>{const a=await import('/admin/admin.js');const e=a.getOnlineCatalog().find(w=>w.id==='yt-direct00001').episodes[1];if(JSON.stringify({...window.beforeMode,externalOnly:true})!==JSON.stringify(e)){const {externalOnly,...rest}=e;if(externalOnly!==true||Object.keys(window.beforeMode).some(k=>window.beforeMode[k]!==rest[k]))throw Error('playback switch changed episode metadata')}a.markCatalogPublished()});if(!await page.locator('#workInfoPanel').evaluate(e=>e.open))await page.locator('#workInfoPanel > summary').click();while(await page.locator('#editorClassification .class-selected button').count())await page.locator('#editorClassification .class-selected button').first().click();const genreAddEditor=page.locator('#editorClassification .class-new');await genreAddEditor.locator('input').fill('액션');await genreAddEditor.locator('button').click();await genreAddEditor.locator('input').fill('판타지');await genreAddEditor.locator('button').click();await saveDraft();await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.getOnlineCatalog().find(w=>w.id==='yt-direct00001');if(w.type!=='액션'||w.genre!=='판타지')throw Error('multi-classification save failed');a.markCatalogPublished()});await openPanel('works');await page.locator('#newWork').click();assert.ok(await page.locator('#editor').isVisible(),'a blank work opens the editor');assert.ok(await page.locator('#editorClassification select option[value="액션"]').count());assert.ok(await page.locator('#editorClassification select option[value="판타지"]').count());if(!await page.locator('#workInfoPanel').evaluate(e=>e.open))await page.locator('#workInfoPanel > summary').click();await page.locator('#editorClassification select').selectOption('액션');if(!await page.locator('#workInfoPanel').evaluate(e=>e.open))await page.locator('#workInfoPanel > summary').click();await page.locator('#editorClassification select').selectOption('판타지');assert.deepEqual(await page.locator('#editorClassification .class-selected button').evaluateAll(list=>list.map(b=>b.dataset.label)),['액션','판타지']);if(!await page.locator('#workInfoPanel').evaluate(e=>e.open))await page.locator('#workInfoPanel > summary').click();while(await page.locator('#editorClassification .class-selected button').count())await page.locator('#editorClassification .class-selected button').first().click();await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.selectWorkForEditing('yt-direct00001')});await page.locator('#studioNav [data-panel=links]').click();await page.evaluate(async()=>{const a=await import('/admin/admin.js');const channel='UC'+'f'.repeat(22);a.setOnlineLookupResult({verified:true,channels:[channel],playlists:[],rejected:[],items:[{videoId:'single00001',title:'단독 작품 전편 몰아보기',creator:'단독 테스트 제작자',channelId:channel,duration:'PT3M',verifiedPublic:true,typeHint:'compilation',autoKind:'드라마'}]});a.connectDirectPublish(async()=>{window.singlePublication=a.getOnlineCatalog().find(w=>w.id==='yt-single00001');a.markCatalogPublished();return true})});await page.locator('#creatorOnlyEpisodes').check();assert.equal(await page.locator('#creatorVideoList article').count(),0);await page.locator('#creatorVideoList').getByRole('button',{name:'전체 영상 보기',exact:true}).click();await page.locator('#creatorVideoList').getByRole('button',{name:'몰아보기 선택'}).click();assert.ok(await page.locator('#creatorRegister').isEnabled());assert.match(await page.locator('#creatorPublishHint').textContent(),/독립 작품/);await page.locator('#creatorConfirm').check();page.once('dialog',d=>d.accept());await page.locator('#creatorRegister').click();await page.waitForFunction(()=>!!window.singlePublication);const single=await page.evaluate(()=>window.singlePublication);assert.equal(single.episodes.length,1);assert.equal(single.episodes[0].videoId,'single00001');assert.equal(single.status,'완결');
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');const channel='UC'+'g'.repeat(22);a.setOnlineLookupResult({verified:true,channels:[channel],playlists:[],rejected:[],items:[{videoId:'mixed000001',title:'첫 번째 부제 1화',creator:'동일 제작자',channelId:channel,duration:'PT2M',verifiedPublic:true,typeHint:'review',autoKind:'드라마'},{videoId:'mixed000002',title:'두 번째 부제 2화',creator:'동일 제작자',channelId:channel,duration:'PT2M',verifiedPublic:true,typeHint:'review',autoKind:'드라마'}]});a.connectDirectPublish(async()=>{window.mixedPublication=a.getOnlineCatalog().find(w=>w.id==='yt-mixed000001');a.markCatalogPublished();return true})});await page.locator('#creatorVideoList article').first().getByRole('button',{name:'회차 선택'}).click();await page.locator('#creatorVideoList article').nth(1).getByRole('button',{name:'회차 선택'}).click();assert.match(await page.locator('#creatorTitleWarning').textContent(),/서로 다른 작품명/);await page.locator('#creatorConfirm').check();page.once('dialog',d=>{assert.match(d.message(),/서로 다른 작품명/);return d.dismiss()});await page.locator('#creatorRegister').click();assert.equal(await page.locator('#creatorEpisodeDrop article').count(),2);assert.match(await page.locator('#creatorBoardStatus').textContent(),/취소/);page.once('dialog',d=>d.accept());await page.locator('#creatorRegister').click();await page.waitForFunction(()=>!!window.mixedPublication);assert.deepEqual(await page.evaluate(()=>window.mixedPublication.episodes.map(e=>[e.number,e.videoId])),[[1,'mixed000001'],[2,'mixed000002']]);
  await dock.waitFor({state:'hidden'});
  assert.ok(await dock.isHidden());
-  // At desktop widths the complete sidebar replaces the overflow button.
-  assert.ok(await page.locator('#studioMore').isVisible());
-  for(const panel of ['overview','updates','moderation'])assert.ok(await page.locator('#studioNav [data-panel='+panel+']').isVisible());
-  for(const panel of ['stats','review','ops','backup'])assert.ok(await page.locator('#studioNav [data-panel='+panel+']').isHidden());
-  await page.locator('#studioMore').click();
-  for(const panel of ['stats','review','ops','backup'])assert.ok(await page.locator('#studioNav [data-panel='+panel+']').isVisible());
-  await page.keyboard.press('Escape');assert.equal(await page.locator('#studioPlannerNav').count(),0);
-  // The same destinations stay reachable through the compact mobile menu.
-  await page.setViewportSize({width:390,height:844});
-  assert.equal(await page.locator('#studioPlannerNav').count(),0);
-  assert.ok(await page.locator('#studioMore').isVisible());
-  assert.ok(await page.locator('#studioNav [data-panel=backup]').isHidden());
-  await page.locator('#studioMore').click();
-  for(const panel of ['overview','stats','updates','moderation','review','ops','backup'])assert.ok(await page.locator('#studioNav [data-panel='+panel+']').isVisible(),'mobile menu must expose '+panel);
-  await page.keyboard.press('Escape');
-  assert.ok(await page.locator('#studioMoreMenu').isHidden());
   await page.setViewportSize({width:1280,height:800});
  // Desktop keeps the same actions available for long episode lists.
  await page.locator('#studioNav [data-panel=works]').click();
  await page.evaluate(async()=>{const admin=await import('/admin/admin.js');const items=await(await fetch('/catalog.json')).json();admin.setOnlineCatalog(items);admin.selectWorkForEditing(items[0].id)});
- assert.ok(await dock.isVisible());assert.ok(await page.locator('#mobileSave').isDisabled());
+ assert.ok(await dock.isHidden());
  assert.equal(await page.locator('#episodes details[open]').count(),0);
  await page.locator('#expandEpisodes').click();
  assert.equal(await page.locator('#episodes details[open]').count(),await page.locator('#episodes article').count());
@@ -371,16 +353,15 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  const firstTitle=page.locator('#episodes article').first().locator('[data-field=title]');
  await page.locator('#episodes article summary').first().click();
  const episodeTitle=await firstTitle.inputValue();await firstTitle.fill('');
- await page.locator('#collapseEpisodes').click();await page.locator('#mobileSave').click();
+ await page.locator('#collapseEpisodes').click();await saveDraft();
  assert.ok(await firstTitle.isVisible(),'required invalid input must expand its episode');
  await firstTitle.fill(episodeTitle);
  // Hidden required work information must expand on validation; no data is lost by folding.
  if(!await page.locator('#workInfoPanel').evaluate(e=>e.open))await page.locator('#workInfoPanel > summary').click();
- const titleField=page.locator('#editor [name=title]'),savedTitle=await titleField.inputValue();await titleField.fill('');await page.locator('#workInfoPanel > summary').click();await page.locator('#mobileSave').click();assert.ok(await titleField.isVisible());await titleField.fill(savedTitle);
- if(!await page.locator('#workInfoPanel').evaluate(e=>e.open))await page.locator('#workInfoPanel > summary').click();await page.locator('#editor [name=title]').fill('초안 보존 검증');await page.locator('#mobileSave').click();
- assert.match(await page.locator('#workflowHint').textContent(),/공개 반영/);
+ const titleField=page.locator('#editor [name=title]'),savedTitle=await titleField.inputValue();await titleField.fill('');await page.locator('#workInfoPanel > summary').click();await saveDraft();assert.ok(await titleField.isVisible());await titleField.fill(savedTitle);
+ if(!await page.locator('#workInfoPanel').evaluate(e=>e.open))await page.locator('#workInfoPanel > summary').click();await page.locator('#editor [name=title]').fill('초안 보존 검증');await saveDraft();
  assert.ok(await page.locator('#mobilePublish').isEnabled());
- await page.locator('#studioMore').click();await page.locator('#studioNav [data-panel=backup]').click();
+ await openPanel('backup');
  page.once('dialog',d=>d.dismiss());
  await page.locator('#catalogFile').setInputFiles({name:'empty-catalog.json',mimeType:'application/json',buffer:Buffer.from('[]')});
  await page.waitForFunction(()=>document.querySelector('#catalogFile').value==='');
@@ -396,10 +377,10 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  await page.locator('#confirmFinal').click();
  assert.equal(await page.locator('#editor [name=status]').inputValue(),'완결');
  assert.ok(await page.locator('#finalConfirmed').isChecked());
- await page.locator('#mobileSave').click();
+ await saveDraft();
  assert.ok(await page.evaluate(async(id)=>{const w=(await import('/admin/admin.js')).getOnlineCatalog().find(w=>w.id===id);return w.finalEpisode===w.episodes.length},checkId));
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.setOnlineCatalog(await(await fetch('/catalog.json')).json());a.selectWorkForEditing(a.getOnlineCatalog()[0].id)});
- await page.locator('#studioNav [data-panel=moderation]').click();assert.ok(await page.locator('#catalogReviewPanel').isVisible());
+ await openPanel('moderation');assert.ok(await page.locator('#catalogReviewPanel').isVisible());
  await page.locator('#catalogReviewFilter').selectOption('all');
  assert.ok(await page.locator('#catalogReviewList article').count()>0);
  await page.locator('#catalogReviewList article').first().getByRole('button',{name:'검토 완료',exact:true}).click();
@@ -407,12 +388,12 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.setOnlineCatalog(await(await fetch('/catalog.json')).json());a.selectWorkForEditing(a.getOnlineCatalog()[0].id)});
  await page.locator('#studioNav [data-panel=works]').click();const deleteId=await page.locator('#works').inputValue();
  page.once('dialog',d=>d.accept());
- await page.locator('#removeWork').click();
+ await page.evaluate(()=>{document.querySelector('#workToolsPanel').open=true});await page.locator('#removeWork').click();
  await page.waitForFunction(()=>document.querySelector('#message').textContent.includes('삭제 완료'));
  assert.deepEqual(await page.evaluate(()=>window.deletedWorks),[deleteId]);
  assert.ok(await page.evaluate(async()=>!(await import('/admin/admin.js')).getOnlineCatalog().some(w=>w.id===window.deletedWorks[0])));
  // Final compact style keeps square controls and accessible touch targets.
- assert.ok(await page.locator('#mobileSave').evaluate(e=>parseFloat(getComputedStyle(e).borderTopLeftRadius)<=6));
+ assert.ok(await page.locator('#mobilePublish').evaluate(e=>parseFloat(getComputedStyle(e).borderTopLeftRadius)<=6));
  // Selecting or deselecting a lower mobile upload preserves both nested and page scroll offsets.
  await page.setViewportSize({width:390,height:844});await page.locator('#studioNav [data-panel=links]').click();
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');const channel='UC'+'m'.repeat(22);const rows=Array.from({length:28},(_,i)=>({videoId:'mob'+String(i).padStart(8,'0'),title:'스크롤 검증 '+(i+1)+'화',creator:'모바일 검증 제작자',channelId:channel,duration:'PT8M',publishedAt:'2026-11-20',verifiedPublic:true,aiEvidence:true,autoKind:'드라마',typeHint:'review'}));a.setRegisteredLookupIds([]);a.setCuration({});a.setOnlineLookupResult({verified:true,items:rows,channels:[channel],playlists:[],rejected:[]})});
@@ -432,7 +413,7 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  assert.equal(await page.locator('#studioNav [data-panel=genres]').count(),0);
 
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.markCatalogPublished();window.classificationBefore=a.getOnlineCatalog()});
- await page.locator('#workToolsPanel > summary').click();assert.ok(await page.locator('#workGenrePanel').isVisible());assert.ok(await page.locator('#resetClassifications').isHidden());
+ await openPanel('genres');assert.ok(await page.locator('#workGenrePanel').isVisible());assert.ok(await page.locator('#resetClassifications').isHidden());
  await page.locator('#workGenrePanel>summary').click();
  for(const width of [320,390,760,901,1280,1440]){
   await page.setViewportSize({width,height:900});
@@ -456,7 +437,7 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  assert.ok(await page.locator('#forgetClass').isDisabled());
  await page.locator('#classDestination').fill('테스트 새 분류');
  page.once('dialog',d=>d.accept());await page.locator('#renameClass').click();
- assert.match(await page.locator('#classManageStatus').textContent(),/공개 반영 필요/);
+ assert.match(await page.locator('#classManageStatus').textContent(),/아직 공개 전/);
  assert.ok(await page.evaluate(async()=>{
   const a=await import('/admin/admin.js');
   return JSON.stringify(a.getPublishedCatalog())===JSON.stringify(window.classificationBefore)&&a.hasCatalogChanges()&&a.getOnlineCatalog().some(w=>[w.type,...w.genre.split('·')].includes('테스트 새 분류'));
@@ -464,12 +445,12 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  page.once('dialog',d=>d.accept());
  await page.evaluate(async()=>{document.getElementById('publish').disabled=false;(await import('/admin/admin.js')).cancelCurrentEdit()});
  assert.ok(await page.evaluate(async()=>JSON.stringify((await import('/admin/admin.js')).getOnlineCatalog())===JSON.stringify(window.classificationBefore)));
- await page.evaluate(()=>{for(const id of ['workToolsPanel','workGenrePanel'])document.getElementById(id).open=true});
+ await openPanel('genres');await page.evaluate(()=>{document.getElementById('workGenrePanel').open=true});
  page.once('dialog',d=>d.dismiss());await page.locator('#resetClassifications').click();
  assert.ok(await page.evaluate(async()=>JSON.stringify((await import('/admin/admin.js')).getOnlineCatalog())===JSON.stringify(window.classificationBefore)));
  page.once('dialog',d=>d.accept());await page.locator('#resetClassifications').click();
- assert.match(await page.locator('#classificationResetStatus').textContent(),/공개 반영 필요/);
- assert.ok(await page.locator('#unclassifiedOnly').isChecked());
+ assert.match(await page.locator('#classificationResetStatus').textContent(),/아직 공개 전/);
+ assert.equal(await page.locator('#workStatusFilter').inputValue(),'unclassified');
  assert.ok(await page.evaluate(async()=>{const a=await import('/admin/admin.js');const next=a.getOnlineCatalog();return JSON.stringify(next)===JSON.stringify(window.classificationBefore.map(w=>({...w,type:'미분류',genre:'미분류'})))&&JSON.stringify(a.getPublishedCatalog())===JSON.stringify(window.classificationBefore)}));
  // Shared settings fixture: existing works change immediately, without a catalog draft.
  await page.evaluate(async()=>{
@@ -477,7 +458,7 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
   a.setOnlineCatalog(window.classificationBefore);let settings=null;
   a.connectGenreManagement(async action=>{const result=c.planGenreChange(a.getPublishedCatalog(),settings,action);settings=result.rows;a.acceptQuickCatalog(result.items);return result});
  });
- await page.evaluate(()=>{for(const id of ['workToolsPanel','workGenrePanel'])document.getElementById(id).open=true});
+ await openPanel('genres');await page.evaluate(()=>{document.getElementById('workGenrePanel').open=true});
  await page.locator('#classSource').selectOption(used);
  assert.ok(await page.locator('#forgetClass').isEnabled());
  page.once('dialog',d=>d.accept());await page.locator('#forgetClass').click();
@@ -490,17 +471,40 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  await page.evaluate(async()=>{(await import('/admin/admin.js')).connectGenreManagement(null)});
  // Review-only update list: same work/channel, no publication or lookup until explicit approval.
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');const fixture={id:'yt-direct00001',title:'후속 검증 작품',displayTitle:'후속 검증 작품',creator:'후속 검증 제작자',genre:'기타',language:'한국어',type:'드라마',status:'연재 중',description:'후속 회차 후보 회귀 검사용 작품',addedAt:'2026-12-01',sourceChannelId:'UC'+'d'.repeat(22),adminReviewed:true,automationLocked:true,tracking:{enabled:false,autoPublish:false,matchTitle:'후속 검증 작품'},episodes:[{number:1,title:'후속 검증 작품 1화',videoId:'direct00001',start:0,duration:90}]};a.setOnlineCatalog([fixture]);a.setEpisodeUpdates([{workId:fixture.id,videoId:'newupdate01',title:'후속 검증 작품 2화',episode:2,channelId:fixture.sourceChannelId,externalOnly:true,publishedAt:'2026-12-01',checkedAt:Date.now()}],{eligible:1,state:{used:1}})});
- await page.locator('#studioNav [data-panel=links]').click();assert.match(await page.locator('#episodeUpdatesShortcut').textContent(),/후보 1개/);await page.locator('#episodeUpdatesShortcut').click();assert.match(await page.locator('#episodeUpdatesList').textContent(),/YouTube 전용/);await page.locator('#episodeUpdatesList').getByRole('button',{name:'회차 추가 준비'}).click();assert.equal(await page.locator('#quickEpisodeLinks').inputValue(),'https://www.youtube.com/watch?v=newupdate01');assert.equal(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(x=>x.id==='yt-direct00001').episodes.length}),1);
+ await openPanel('updates');assert.equal(await page.locator('#studioTabs [data-panel=updates] .candidate-count').textContent(),'1');assert.match(await page.locator('#episodeUpdatesList').textContent(),/YouTube 전용/);await page.locator('#episodeUpdatesList').getByRole('button',{name:'회차 추가'}).click();assert.equal(await page.locator('#quickEpisodeLinks').inputValue(),'https://www.youtube.com/watch?v=newupdate01');assert.equal(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.getOnlineCatalog().find(x=>x.id==='yt-direct00001').episodes.length}),1);
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.setCuration({excluded:['newupdate01']})});assert.match(await page.locator('#episodeUpdatesStatus').textContent(),/후보 0개/);
- await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.getOnlineCatalog()[0];a.connectOnlineLookup(async(input,options)=>{if(input!=='https://www.youtube.com/channel/'+w.sourceChannelId||!options.directOnly)throw Error('expected direct channel lookup');return {verified:true,channels:[w.sourceChannelId],items:[{videoId:'newupdate02',title:'후속 검증 작품 2화',creator:w.creator,channelId:w.sourceChannelId,verifiedPublic:true,typeHint:'review',duration:'PT90S',publishedAt:'2026-12-01'}]}})});await page.locator('#scanWorkUpdates').click();await page.locator('#episodeUpdatesList').getByText('2화 · 후속 검증 작품 2화',{exact:true}).waitFor();await page.locator('#episodeUpdatesList').getByRole('button',{name:'회차 추가 준비'}).click();assert.equal(await page.locator('#quickEpisodeLinks').inputValue(),'https://www.youtube.com/watch?v=newupdate02');assert.match(await page.locator('#workScanStatus').textContent(),/후보 1개/);
+ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.getOnlineCatalog()[0];a.connectOnlineLookup(async(input,options)=>{if(input!=='https://www.youtube.com/channel/'+w.sourceChannelId||!options.directOnly)throw Error('expected direct channel lookup');return {verified:true,channels:[w.sourceChannelId],items:[{videoId:'newupdate02',title:'후속 검증 작품 2화',creator:w.creator,channelId:w.sourceChannelId,verifiedPublic:true,typeHint:'review',duration:'PT90S',publishedAt:'2026-12-01'}]}})});await page.locator('#scanWorkUpdates').click();await page.locator('#workUpdateCandidates').getByText('2화 · 후속 검증 작품 2화',{exact:true}).waitFor();await page.locator('#workUpdateCandidates').getByRole('button',{name:'회차 추가'}).click();assert.equal(await page.locator('#quickEpisodeLinks').inputValue(),'https://www.youtube.com/watch?v=newupdate02');assert.match(await page.locator('#workScanStatus').textContent(),/후보 1개/);
+ // One press checks the original and asks; declining keeps the catalogue, accepting adds and publishes.
+ await page.evaluate(async()=>{
+  const a=await import('/admin/admin.js'),w=a.getOnlineCatalog()[0];window.updatePublished=0;
+  a.connectOnlineLookup(async()=>({verified:true,channels:[],playlists:[],rejected:[],items:[{videoId:'newupdate02',title:w.title+' 2화',creator:w.creator,channelId:w.sourceChannelId,verifiedPublic:true,typeHint:'review',duration:'PT90S',publishedAt:'2026-12-01'}]}));
+  a.connectDirectPublish(async()=>{window.updatePublished++;a.markCatalogPublished();return true});
+ });
+ assert.match(await page.locator('#workMasterList .candidate-count').textContent(),/새 회차 1/);
+ page.once('dialog',d=>d.dismiss());await page.locator('#workUpdateCandidates').getByRole('button',{name:'회차 추가'}).click();
+ await page.locator('#quickEpisodeStatus').filter({hasText:'취소'}).waitFor();assert.equal(await page.evaluate(()=>window.updatePublished),0);
+ page.once('dialog',d=>d.accept());await page.locator('#workUpdateCandidates').getByRole('button',{name:'회차 추가'}).click();
+ await page.locator('#quickEpisodeStatus').filter({hasText:'공개 완료'}).waitFor();
+ assert.deepEqual(await page.evaluate(async()=>[(await import('/admin/admin.js')).getPublishedCatalog()[0].episodes.map(e=>e.videoId),window.updatePublished]),[['direct00001','newupdate02'],1]);
+ assert.ok(await page.locator('#workUpdateCandidates').isHidden());assert.equal(await page.locator('#workMasterList .candidate-count').count(),0);
+ // A follow-up found through the channel lookup is offered to its registered work, and stays changeable.
+ await page.evaluate(async()=>{
+  const a=await import('/admin/admin.js'),w=a.getOnlineCatalog()[0];
+  document.dispatchEvent(new CustomEvent('studio-panel',{detail:'links'}));
+  a.setOnlineLookupResult({verified:true,channels:[w.sourceChannelId],playlists:[],rejected:[],items:[{videoId:'followup003',title:w.title+' 3화',creator:w.creator,channelId:w.sourceChannelId,verifiedPublic:true,typeHint:'review',duration:'PT90S',publishedAt:'2026-12-02'}]});
+ });
+ await page.locator('#creatorVideoList').getByRole('button',{name:'회차 선택'}).click();
+ assert.equal(await page.locator('#creatorTarget').inputValue(),'yt-direct00001');
+ assert.equal(await page.locator('#creatorRegister').textContent(),'기존 작품에 회차 추가하고 공개');
+ await page.locator('#creatorTarget').selectOption('');assert.equal(await page.locator('#creatorRegister').textContent(),'새 작품으로 등록하고 공개');
+ await page.evaluate(async()=>{const a=await import('/admin/admin.js'),w=a.getOnlineCatalog()[0];a.setOnlineCatalog([{...w,episodes:w.episodes.slice(0,1)}])});
  // A batch must start at the next episode, stop at the first gap and never publish on preparation.
  await page.evaluate(async()=>{
   const a=await import('/admin/admin.js'),w=a.getOnlineCatalog()[0];
   a.setOnlineCatalog([w]);a.setCuration({});
   a.setEpisodeUpdates([5,3,2].map(n=>({workId:w.id,channelId:w.sourceChannelId,videoId:'batchtest0'+n,episode:n,title:w.title+' '+n+'화',checkedAt:Date.now()})));
  });
- await page.locator('#studioNav [data-panel=links]').click();
- await page.locator('#episodeUpdatesShortcut').click();
+ await openPanel('updates');
  await page.locator('#episodeUpdatesList .batch-prepare').click({timeout:5000});
  assert.equal(await page.locator('#quickEpisodeLinks').inputValue(),'https://www.youtube.com/watch?v=batchtest02\nhttps://www.youtube.com/watch?v=batchtest03');
  assert.equal(await page.evaluate(async()=>(await import('/admin/admin.js')).getOnlineCatalog()[0].episodes.length),1);
@@ -513,10 +517,10 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
   a.connectOnlineLookup(async()=>({verified:true,channels:[w.sourceChannelId],truncated:true,items:[2,6].map(n=>({...row(n),verifiedPublic:true,typeHint:'review',duration:'PT90S'})),rejected:[{videoId:row(3).videoId}]}));
  });
  await page.locator('#scanWorkUpdates').click();
- await page.locator('#episodeUpdatesList').getByText(/4화 ·/).waitFor();
- assert.equal(await page.locator('#episodeUpdatesList .episode-update-row').count(),3);
- assert.doesNotMatch(await page.locator('#episodeUpdatesList').textContent(),/3화 ·/);
- await page.locator('#episodeUpdatesList').getByRole('button',{name:'회차 추가 준비'}).click();
+ await page.locator('#workUpdateCandidates').getByText(/4화 ·/).waitFor();
+ assert.equal(await page.locator('#workUpdateCandidates .episode-update-row').count(),3);
+ assert.doesNotMatch(await page.locator('#workUpdateCandidates').textContent(),/3화 ·/);
+ await page.locator('#workUpdateCandidates').getByRole('button',{name:'회차 추가'}).click();
  assert.match(await page.locator('#workScanStatus').textContent(),/후보 3개 · 최근 영상 일부 확인/);
  const reportTime=await page.evaluate(async()=>{
   const a=await import('/admin/admin.js'),w=a.getOnlineCatalog()[0],at=Date.now();
@@ -552,17 +556,17 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  await page.locator('#operatorNote textarea').fill('다시 확인');
  await page.locator('#operatorNote button').click();
  assert.equal(await page.evaluate(()=>window.noteFixture.text),'다시 확인');
- await page.evaluate(()=>{for(const id of ['workToolsPanel','bulkDeleteWorks'])document.getElementById(id).open=true});
+ await openPanel('genres');
  await page.locator('#deleteWorkList input').first().check();
  await page.locator('.batch-tools select[aria-label="일괄 분류 처리"]').selectOption('replace');
  await page.locator('#batchClassification [data-form-type="단편"]').click();
  page.once('dialog',d=>d.accept());
  await page.locator('.batch-tools > button').click();
  assert.ok(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return a.hasCatalogChanges()&&a.getOnlineCatalog()[0].workForm==='단편'&&a.getPublishedCatalog()[0].workForm!=='단편'}));
- await page.locator('#studioNav [data-panel=updates]').click();
+ await openPanel('updates');
  await page.locator('#trackingBoard summary').click();
  await page.locator('#trackingBoard article').first().waitFor({timeout:5000});
  await page.evaluate(()=>window.unmountOps());
  assert.equal(errors.length,0,errors.join('; '));
- console.log('Admin workspace responsive layout passed for ten panels at ten viewport widths');
+ console.log('Admin workspace responsive layout passed for eleven panels at ten viewport widths');
  }finally{await browser?.close();server.close()}

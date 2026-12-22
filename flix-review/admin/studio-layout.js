@@ -1,70 +1,166 @@
 const $=id=>document.getElementById(id);
-let ready=false,panels=new Map(),active='overview',draftState={editing:false,draft:false};
-const titles={overview:'운영 현황',works:'등록 작품',links:'영상 등록',updates:'신규 회차',moderation:'작품 검토·숨김',review:'오늘의 추천·제외 관리',stats:'시청 통계',intake:'공개 해제 요청',ops:'운영 비용',backup:'데이터 관리'};
-const morePanels=['overview','updates','moderation','review','stats','ops','backup'];
-const mobile=matchMedia('(max-width:900px)');
-const icons={overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',works:'M4 5h16v14H4z M4 9h16 M9 5v4 M15 5v4',links:'M12 5v14 M5 12h14',review:'M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5',more:'M4 12h1 M11 12h1 M18 12h1'};
+// Five destinations. Related screens are tabs inside one destination, never extra menus.
+const groups=[
+ {key:'todo',label:'할 일',icon:'overview',panels:{overview:'할 일',intake:'신고·신청'}},
+ {key:'links',label:'영상 등록',icon:'links',panels:{links:'영상 등록'}},
+ {key:'works',label:'작품',icon:'works',panels:{works:'작품 목록',updates:'새 회차',moderation:'검토·숨김',genres:'분류',review:'추천 후보'}},
+ {key:'creators',label:'제작자',icon:'review',href:'/admin/creators/'},
+ {key:'more',label:'더보기',icon:'more',panels:{stats:'통계',backup:'백업',ops:'점검·알림·비용'}}
+];
+const groupOf=name=>groups.find(g=>g.panels&&Object.hasOwn(g.panels,name));
+export const studioPanels=groups.flatMap(g=>Object.keys(g.panels||{}));
+let ready=false,panels=new Map(),active='overview',draftState={editing:false,draft:false},openedWork='';
+const icons={overview:'M9 5h11 M9 12h11 M9 19h11 M3 5l1 1 2-2 M3 12l1 1 2-2 M3 19l1 1 2-2',works:'M4 5h16v14H4z M4 9h16 M9 5v4 M15 5v4',links:'M12 5v14 M5 12h14',review:'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M4 21c0-4 4-6 8-6s8 2 8 6',more:'M4 12h1 M11 12h1 M18 12h1'};
 function icon(name){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width',name==='more'?'3':'1.8');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',icons[name]);svg.append(path);return svg}
-function makeButton(id,label){const b=document.createElement('button');b.type='button';b.id=id;b.textContent=label;return b}
-function setMore(open,returnFocus=false){const nav=$('studioNav'),button=$('studioMore');if(!button)return;nav.dataset.moreOpen=String(open);button.setAttribute('aria-expanded',String(open));if(returnFocus)button.focus({preventScroll:true})}
-function syncDock(){const dock=$('studioMobileDock');if(!dock)return;const {editing,draft}=draftState;const show=active==='works'||editing||draft;dock.hidden=!show;$('workspace').dataset.dock=String(show);$('mobileDraftState').textContent=editing?'편집 미저장':draft?'공개 반영 대기':'변경사항 없음';dock.dataset.state=editing?'editing':draft?'draft':'clean';$('mobileSave').textContent=active==='works'?'작품 저장':'편집으로 이동';$('mobileSave').disabled=!editing;$('mobilePublish').textContent=editing?'저장·공개':'공개 반영';$('mobilePublish').disabled=(editing&&active!=='works')||(!editing&&!draft)||$('publish').disabled;const workflow=$('studioWorkflow');if(workflow){workflow.hidden=active!=='works'||(!editing&&!draft);workflow.dataset.state=editing?'editing':draft?'draft':'clean';$('workflowHint').textContent=editing?'편집 중입니다. 저장·공개를 누르면 한 번에 반영됩니다.':draft?'작품 저장 완료. 공개 반영을 누르면 시청 사이트에 적용됩니다.':'작품을 편집하고 저장한 뒤 공개 반영하세요.';workflow.querySelectorAll('[data-step]').forEach((step,i)=>{if((editing&&i===0)||(draft&&!editing&&i===1))step.setAttribute('aria-current','step');else step.removeAttribute('aria-current')})}}
-export function showStudio(name){const showGenre=name==='genres';if(showGenre)name='works';if(!ready||!Object.hasOwn(titles,name))return;active=name;$('workspace').dataset.activePanel=name;for(const [section,panel] of panels)section.hidden=panel!==name;for(const b of $('studioNav').querySelectorAll('[data-panel]'))b.setAttribute('aria-pressed',String(b.dataset.panel===name));$('studioApprovalNav').setAttribute('aria-pressed',String(name==='intake'));$('studioMore').classList.toggle('is-active',morePanels.includes(name));$('studioActions').hidden=!['works','overview','moderation','backup'].includes(name);if(name==='updates'){$('episodeUpdatesPanel').hidden=false;$('episodeUpdatesPanel').open=true;}$('studioCreatorNav').hidden=name!=='overview';$('studioTitle').textContent=titles[name];for(const b of document.querySelectorAll('.studio-workbar button'))b.setAttribute('aria-pressed',String(b.dataset.shortcut===name));setMore(false);if(name==='intake'&&!$('intakeList').children.length&&$('intakeStatus').textContent==='조회 대기')$('intakeReload').click();$('studioSummary').hidden=name!=='overview';$('studioMessage').textContent=$('message').textContent||'';if(showGenre){$('workToolsPanel').open=true;$('workGenrePanel').open=true;}syncDock()}
+function el(tag,text='',id=''){const n=document.createElement(tag);if(text)n.textContent=text;if(id)n.id=id;return n}
+function makeButton(id,label,action){const b=el('button',label,id);b.type='button';if(action)b.onclick=action;return b}
+
+// The dock is the only place to save. It appears only while something is unpublished.
+function syncDock(){
+ const dock=$('studioMobileDock');if(!dock)return;
+ const {editing,draft}=draftState,show=editing||draft,away=editing&&active!=='works';
+ dock.hidden=!show;$('workspace').dataset.dock=String(show);
+ dock.dataset.state=editing?'editing':draft?'draft':'clean';
+ $('mobileDraftState').textContent=editing?'수정한 내용이 있습니다':draft?'아직 공개하지 않은 변경이 있습니다':'변경사항 없음';
+ $('mobilePublish').textContent=away?'수정하던 작품으로 이동':'저장하고 공개';
+ $('mobilePublish').disabled=!show||(!away&&$('publish').disabled);
+}
+function setWorkView(view){$('workspace').dataset.workView=view}
+export function showStudio(name){
+ if(!ready)return;
+ const group=groupOf(name);if(!group)return;
+ active=name;$('workspace').dataset.activePanel=name;
+ for(const [section,panel] of panels)section.hidden=panel!==name;
+ for(const b of $('studioNav').querySelectorAll('[data-group]'))b.setAttribute('aria-pressed',String(b.dataset.group===group.key));
+ for(const b of $('studioTabs').children){b.hidden=b.dataset.group!==group.key;b.setAttribute('aria-pressed',String(b.dataset.panel===name))}
+ $('studioTabs').hidden=Object.keys(group.panels).length<2;
+ $('studioTitle').textContent=group.label;
+ $('studioSummary').hidden=name!=='overview';
+ $('studioMessage').textContent=$('message').textContent||'';
+ if(name==='updates'){$('episodeUpdatesPanel').hidden=false;$('episodeUpdatesPanel').open=true}
+ if(name==='genres'){$('bulkDeleteWorks').open=true;$('bulkWorkSearch').value=$('workSearch').value}
+ if(name==='intake'&&!$('intakeList').children.length&&$('intakeStatus').textContent==='조회 대기')$('intakeReload').click();
+ if(name==='works')setWorkView($('works').value||draftState.editing?'detail':'list');
+ syncDock();
+}
 function goPanel(name){showStudio(name);window.scrollTo({top:0,behavior:'instant'});$('studioTitle').focus({preventScroll:true})}
-function initMobile(){
- const nav=$('studioNav');
- for(const name of morePanels)if(!nav.querySelector('[data-panel="'+name+'"]')){const b=makeButton('',titles[name]);b.removeAttribute('id');b.dataset.panel=name;nav.append(b)}
- const secondary=document.createElement('div');secondary.id='studioMoreMenu';secondary.className='studio-more-menu';secondary.setAttribute('role','group');secondary.setAttribute('aria-label','추가 관리 메뉴');
- for(const name of ['links','works']){const b=nav.querySelector('[data-panel="'+name+'"]'),full=document.createElement('span'),compact=document.createElement('span');full.className='nav-full-label';full.textContent=b.textContent;compact.className='nav-compact-label';compact.textContent={links:'영상 등록',works:'등록 작품'}[name];b.setAttribute('aria-label',b.textContent);b.replaceChildren(icon(name),full,compact)}
- const approval=document.createElement('a');approval.id='studioApprovalNav';approval.href='/admin/?panel=intake';approval.onclick=e=>{e.preventDefault();goPanel('intake')};approval.className='studio-primary-nav';approval.append(icon('review'),document.createTextNode('해제 요청'));nav.querySelector('[data-panel="intake"]').remove();nav.append(approval);const creators=document.createElement('a');creators.id='studioCreatorsNav';creators.href='/admin/creators/';creators.className='studio-primary-nav';creators.append(icon('review'),document.createTextNode('제작자 관리'));nav.append(creators);for(const name of morePanels)secondary.append(nav.querySelector('[data-panel="'+name+'"]')); const more=makeButton('studioMore','운영 설정');more.prepend(icon('more'));more.setAttribute('aria-controls',secondary.id);more.setAttribute('aria-expanded','false');nav.append(more,secondary);setMore(false);
- const groups=[['일상 업무',['overview','links','works','updates','review']],['검토 및 권리',['moderation','creators','intake']],['고급 관리',['stats','ops','backup']]];
- let order=0;for(const [title,names] of groups){const label=document.createElement('span');label.className='studio-nav-group-label';label.textContent=title;label.style.setProperty('--menu-order',String(order++));if(title==='고급 관리')label.classList.add('studio-advanced-label');nav.append(label);for(const name of names){const target=name==='creators'?creators:name==='intake'?approval:nav.querySelector('[data-panel="'+name+'"]');if(target){target.style.setProperty('--menu-order',String(order++));if(!target.querySelector('svg'))target.prepend(icon(name==='overview'||name==='stats'?'overview':name==='updates'||name==='moderation'||name==='review'?'works':'review'));}}}
- more.textContent='기타 관리';more.style.setProperty('--menu-order','99');more.prepend(icon('more'));
- more.onclick=()=>setMore(nav.dataset.moreOpen!=='true');
- document.addEventListener('click',e=>{if(nav.dataset.moreOpen==='true'&&!nav.contains(e.target))setMore(false)});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.dataset.moreOpen==='true'){e.preventDefault();setMore(false,true)}});
- mobile.addEventListener('change',()=>setMore(false));
+function initNavigation(){
+ const nav=$('studioNav');nav.replaceChildren();
+ const tabs=el('nav','','studioTabs');tabs.className='studio-tabs';tabs.setAttribute('aria-label','세부 메뉴');$('studioTitle').closest('.studio-title').after(tabs);
+ for(const g of groups){
+  const item=g.href?el('a'):makeButton('','');
+  item.append(icon(g.icon),el('span',g.label));
+  if(g.href){item.href=g.href;item.id='studioCreatorsNav'}
+  else{
+   const names=Object.keys(g.panels);item.dataset.group=g.key;item.dataset.panel=names[0];
+   item.onclick=()=>{goPanel(names[0]);if(g.key==='works'&&!draftState.editing)setWorkView('list')};
+   for(const [name,label] of Object.entries(g.panels)){const tab=makeButton('',label,()=>goPanel(name));tab.dataset.panel=name;tab.dataset.group=g.key;tabs.append(tab)}
+  }
+  nav.append(item);
+ }
  const sidebar=nav.closest('.studio-sidebar');new ResizeObserver(()=>{$('workspace').style.setProperty('--studio-nav-height',Math.ceil(sidebar.getBoundingClientRect().height)+'px')}).observe(sidebar);
- const dock=document.createElement('div');dock.id='studioMobileDock';dock.hidden=true;dock.setAttribute('aria-label','작품 편집 작업');dock.setAttribute('role','region');const state=document.createElement('span');state.id='mobileDraftState';state.setAttribute('role','status');const save=makeButton('mobileSave','작품 저장'),publish=makeButton('mobilePublish','공개 반영');dock.append(state,save,publish);$('workspace').append(dock);
- save.onclick=()=>{if(active!=='works'){goPanel('works');return}$('editor').requestSubmit();if(!draftState.editing&&draftState.draft&&!publish.disabled)publish.focus({preventScroll:true})};
- publish.onclick=()=>{if(publish.disabled)return;if(draftState.editing){$('editor').requestSubmit();if(draftState.editing)return}if(draftState.draft&&!$('publish').disabled)$('publish').click()};
+ document.addEventListener('operator-total',e=>{
+  const home=nav.querySelector('[data-group=todo]');home.querySelector('.nav-count')?.remove();
+  if(e.detail>0){const n=el('b',e.detail>99?'99+':String(e.detail));n.className='nav-count';n.setAttribute('aria-label','남은 할 일 '+e.detail+'건');home.append(n)}
+ });
+}
+function initDock(){
+ const dock=el('div','','studioMobileDock');dock.hidden=true;dock.setAttribute('aria-label','작품 저장');dock.setAttribute('role','region');
+ const state=el('span','','mobileDraftState');state.setAttribute('role','status');
+ const cancel=makeButton('cancelWorkEdit','되돌리기',()=>document.dispatchEvent(new CustomEvent('studio-cancel-edit')));cancel.disabled=true;
+ const publish=makeButton('mobilePublish','저장하고 공개',()=>{
+  if(draftState.editing&&active!=='works'){goPanel('works');return}
+  // A field that needs attention must be visible, also on narrow screens showing the list.
+  if(draftState.editing){setWorkView('detail');$('editor').requestSubmit();if(draftState.editing)return}
+  if(draftState.draft&&!$('publish').disabled)$('publish').click();
+ });
+ dock.append(state,cancel,publish);$('workspace').append(dock);
  document.addEventListener('studio-draft-state',e=>{draftState=e.detail;syncDock()});
  new MutationObserver(syncDock).observe($('publish'),{attributes:true,attributeFilter:['disabled']});
- const account=$('accountInfo'),info=document.createElement('details');info.id='studioAccountDetails';const summary=document.createElement('summary');summary.textContent='계정 정보';account.before(info);info.append(summary,account);info.open=!mobile.matches;mobile.addEventListener('change',()=>{info.open=!mobile.matches});
 }
-export function initStudio(){if(ready)return;const passwordToggle=$('passwordToggle');if(passwordToggle)passwordToggle.onclick=()=>{const visible=$('password').type==='password';$('password').type=visible?'text':'password';passwordToggle.textContent=visible?'비밀번호 숨기기':'비밀번호 표시';passwordToggle.setAttribute('aria-pressed',String(visible))};const root=$('workspace'),content=root.querySelector('.studio-content');for(const section of content.querySelectorAll(':scope > section')){const name=section.querySelector('h2')?.textContent||'';const panel=section.id==='intakeAdmin'?'intake':section.id==='opsAdmin'?'ops':section.id==='viewerDashboard'||name==='운영 상태'?'overview':name==='작품 및 회차 관리'?'works':name==='유튜브 링크 직접 등록'?'links':name==='수집 후보 검토'?'review':'backup';panels.set(section,panel);section.dataset.studioPanel=panel;if(!name&&section.querySelector('#catalogFile')){const h=document.createElement('h2');h.textContent='백업 불러오기';section.prepend(h)}}const actions=$('studioActions');actions.append($('reloadCloud'),$('publish'));$('publish').textContent='저장·공개';$('reloadCloud').textContent='목록 새로고침';$('studioSummary').append($('summary'));initWorkflow();initWorkWorkspace(content);const viewer=$('viewerDashboard');panels.set(viewer,'stats');viewer.dataset.studioPanel='stats';const observer=new MutationObserver(()=>{$('studioMessage').textContent=$('message').textContent});observer.observe($('message'),{childList:true,subtree:true,characterData:true});initMobile();$('studioNav').addEventListener('click',e=>{const button=e.target.closest('[data-panel]');if(button){const wasMore=morePanels.includes(button.dataset.panel);goPanel(button.dataset.panel);if(wasMore&&matchMedia('(max-width:900px)').matches)$('studioMore').focus({preventScroll:true})}});document.addEventListener('studio-panel',e=>goPanel(e.detail));ready=true;showStudio('overview')}
-
-function initWorkflow(){
- const workflow=document.createElement('section');workflow.id='studioWorkflow';workflow.setAttribute('aria-label','작품 공개 순서');
- workflow.innerHTML='<ol><li data-step="edit">1. 작품 편집</li><li data-step="save">2. 저장·공개</li></ol><p id="workflowHint"></p>';
- $('studioDraft').after(workflow);
- const shortcuts=document.createElement('div');shortcuts.className='studio-shortcuts';const creatorNav=document.createElement('div');creatorNav.id='studioCreatorNav';const creatorLink=document.createElement('a');creatorLink.href='/admin/creators/';creatorLink.textContent='제작자 관리';creatorLink.className='studio-creator-link primary';creatorNav.append(creatorLink);$('studioTitle').closest('.studio-title').after(creatorNav);
- for(const [panel,label] of [['links','새 작품 등록'],['review','오늘의 추천 3편'],['works','등록 작품 수정'],['updates','새 회차 확인']]){const b=makeButton('',label);b.removeAttribute('id');b.onclick=()=>goPanel(panel);shortcuts.append(b)}
- $('studioSummary').append(shortcuts);const workbar=document.createElement('nav');workbar.className='studio-workbar';workbar.setAttribute('aria-label','주요 운영 업무');for(const [key,label,glyph] of [['updates','신규 회차','works'],['moderation','작품 검토','review'],['overview','운영 현황','overview']]){const b=makeButton('',label);b.removeAttribute('id');b.prepend(icon(glyph));b.dataset.shortcut=key;b.onclick=()=>goPanel(key);workbar.append(b)}$('studioTitle').closest('.studio-title').after(workbar);const tasks=document.createElement('section');tasks.className='studio-tasks';tasks.innerHTML='<h2>처리할 운영 업무</h2><div class="studio-task-links"><a href="/admin/?panel=intake">공개 해제 요청</a><a href="/admin/creators/?tab=consent">동의 철회 확인</a><a href="/admin/creators/?tab=claims">인증 신청</a><a href="/admin/creators/?tab=feedback">제작자 요청사항</a><a href="/admin/creators/?tab=profiles">소개 신청</a></div>';tasks.querySelector('a[href="/admin/?panel=intake"]').onclick=e=>{e.preventDefault();goPanel('intake')}; $('studioSummary').prepend(tasks);
- const backup=$('download').closest('section'),files=$('catalogFile').closest('section');backup.querySelector('h2').textContent='카탈로그 백업';const backupHelp=document.createElement('p');backupHelp.textContent='작품 저장을 마친 목록을 파일로 보관합니다. 편집 중인 내용은 먼저 작품 저장을 눌러주세요.';backup.querySelector('h2').after(backupHelp);files.before(backup);const lastBackup=makeButton('downloadPreDeleteBackup','최근 삭제 전 백업 내려받기');const backupStatus=document.createElement('p');backupStatus.id='preDeleteBackupStatus';backupStatus.setAttribute('role','status');lastBackup.onclick=()=>{try{const raw=localStorage.getItem('sosoking.flix.admin.preDeleteBackup'),data=raw&&JSON.parse(raw);if(!Array.isArray(data?.items))throw Error('이 브라우저에 삭제 전 백업이 없습니다.');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data.items,null,2)],{type:'application/json'}));a.download='catalog-pre-delete-'+String(data.at).slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);backupStatus.textContent='삭제 전 백업 · '+new Date(data.at).toLocaleString('ko-KR')+' · 제외된 원본은 권리 확인 후 재등록 허용이 필요합니다.'}catch(e){backupStatus.textContent=e.message}};backup.append(lastBackup,backupStatus);
- const overview=$('viewerDashboard');if(overview){const p=overview.querySelector(':scope > p');p.className='stats-explainer';const help=document.createElement('details');help.className='studio-note';const title=document.createElement('summary');title.textContent='통계 집계 기준';help.append(title,p);const last=overview.querySelector(':scope > p:last-of-type');if(last&&last!==$('statsStatus'))help.append(last);overview.append(help)}
- const notes=[...document.querySelectorAll('section[data-studio-panel="overview"]')].find(s=>s!==overview);
- if(notes){const help=document.createElement('details');help.className='studio-note';const title=document.createElement('summary');title.textContent='후속 회차 검색 안내';help.append(title);for(const p of [...notes.querySelectorAll(':scope > p')])if(!p.id)help.append(p);notes.append(help);const children=[...notes.children];const advanced=document.createElement('details');advanced.className='studio-note';advanced.id='advancedOperations';const label=document.createElement('summary');label.textContent='검색 상세 현황 · 오류 및 복구';advanced.append(label);let move=false;for(const child of children){if(child.tagName==='H3'&&child.textContent==='후속 회차 확인 현황')move=true;if(move&&child!==help)advanced.append(child)}notes.insertBefore(advanced,help)}
-}
-
-function initWorkWorkspace(content){
- const editor=$('editor'),works=editor.closest('section');
- function createPanel(name,node){
-  const sec=document.createElement('section');sec.dataset.studioPanel=name;sec.hidden=true;
-  const h=document.createElement('h2');h.textContent=titles[name];sec.append(h,node);content.append(sec);panels.set(sec,name);
-  node.open=true;node.hidden=false;
+export function initStudio(){
+ if(ready)return;
+ const passwordToggle=$('passwordToggle');
+ if(passwordToggle)passwordToggle.onclick=()=>{const visible=$('password').type==='password';$('password').type=visible?'text':'password';passwordToggle.textContent=visible?'비밀번호 숨기기':'비밀번호 표시';passwordToggle.setAttribute('aria-pressed',String(visible))};
+ const content=$('workspace').querySelector('.studio-content');
+ for(const section of content.querySelectorAll(':scope > section')){
+  const heading=section.querySelector('h2'),name=heading?.textContent||'';
+  const panel=section.id==='intakeAdmin'?'intake':section.id==='viewerDashboard'?'stats':section.id==='opsAdmin'||name==='운영 상태'?'ops':name==='작품 및 회차 관리'?'works':name==='유튜브 링크 직접 등록'?'links':name==='수집 후보 검토'?'review':'backup';
+  panels.set(section,panel);section.dataset.studioPanel=panel;
+  if(!name&&section.querySelector('#catalogFile'))section.prepend(el('h2','백업 불러오기'));
+  if(panel==='links')heading.textContent='제작자 채널에서 영상 고르기';
+  if(panel==='review')heading.textContent='오늘의 추천 후보';
  }
- createPanel('updates',$('episodeUpdatesPanel'));
- const genre=works.querySelector('.genre-manage');genre.id='workGenrePanel';genre.open=false;genre.hidden=false;
- createPanel('moderation',$('catalogReviewPanel'));
- const grid=document.createElement('div');grid.className='work-master-detail';
- const master=document.createElement('div');master.className='work-master';
- const detail=document.createElement('div');detail.className='work-detail';
- const picker=works.querySelector('.work-picker'),actions=works.querySelector('.work-action-row'),state=$('editState');
- const list=document.createElement('div');list.id='workMasterList';list.setAttribute('aria-label','등록 작품 목록');list.className='work-master-list';
- const heading=document.createElement('h3');heading.id='workDetailTitle';heading.textContent='새 작품 / 작품 선택';
- master.append(picker,$('workSearchStatus'),$('operatorBatch'),actions,list);
- const cancel=makeButton('cancelWorkEdit','편집 취소');cancel.disabled=true;cancel.onclick=()=>document.dispatchEvent(new CustomEvent('studio-cancel-edit'));const editHead=document.createElement('div');editHead.className='work-edit-head';editHead.append(heading,cancel);detail.append(editHead,state,$('quickEpisodePanel'),editor,$('workToolsPanel'));
- works.querySelector('h2').after(grid);grid.append(master,detail);$('workToolsPanel').querySelector('.work-tools-body').prepend(genre);
+ $('studioActions').hidden=true;$('studioActions').append($('publish'));
+ $('studioSummary').append($('summary'));
+ initSystem(content);initWorks(content);initNavigation();initDock();
+ const account=$('accountInfo'),info=el('details','','studioAccountDetails');account.before(info);info.append(el('summary','계정 정보'),account);
+ new MutationObserver(()=>{$('studioMessage').textContent=$('message').textContent}).observe($('message'),{childList:true,subtree:true,characterData:true});
+ document.addEventListener('studio-panel',e=>goPanel(e.detail));
+ ready=true;showStudio('overview');
+}
+function addPanel(content,name,title,...nodes){
+ const section=el('section');section.dataset.studioPanel=name;section.hidden=true;if(title)section.append(el('h2',title));section.append(...nodes);content.append(section);panels.set(section,name);return section;
+}
+function initSystem(content){
+ const alerts=addPanel(content,'ops','알림 설정');alerts.id='alertSettings';
+ addPanel(content,'stats','').id='youtubeStats';
+ const backup=$('download').closest('section'),files=$('catalogFile').closest('section');
+ backup.querySelector('h2').textContent='백업 내려받기';
+ backup.querySelector('h2').after(el('p','현재 작품 목록을 파일로 보관합니다. 수정 중인 내용은 먼저 저장하세요.'));files.before(backup);
+ const status=el('p','','preDeleteBackupStatus');status.setAttribute('role','status');
+ backup.append(makeButton('downloadPreDeleteBackup','최근 삭제 전 백업 내려받기',()=>{
+  try{
+   const raw=localStorage.getItem('sosoking.flix.admin.preDeleteBackup'),data=raw&&JSON.parse(raw);if(!Array.isArray(data?.items))throw Error('이 브라우저에 삭제 전 백업이 없습니다.');
+   const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data.items,null,2)],{type:'application/json'}));a.download='catalog-pre-delete-'+String(data.at).slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+   status.textContent='삭제 전 백업 · '+new Date(data.at).toLocaleString('ko-KR')+' · 제외된 원본은 권리 확인 후 재등록 허용이 필요합니다.';
+  }catch(e){status.textContent=e.message}
+ }),status);
+ const fold=(title,id='')=>{const d=el('details','',id);d.className='studio-note';d.append(el('summary',title));return d};
+ const viewer=$('viewerDashboard');
+ if(viewer){const p=viewer.querySelector(':scope > p'),last=viewer.querySelector(':scope > p:last-of-type'),help=fold('통계 집계 기준');p.className='stats-explainer';help.append(p);if(last&&last!==p&&last!==$('statsStatus'))help.append(last);viewer.append(help)}
+ // Playback problems first; run history and explanations stay folded.
+ const system=[...panels].find(([s,p])=>p==='ops'&&s.querySelector('#healthReport'))?.[0];
+ if(!system)return;
+ system.querySelector('h2').textContent='재생 점검';
+ const guide=fold('자동 점검 안내'),advanced=fold('검색 상세 현황 · 오류 및 복구','advancedOperations');
+ const health=[$('healthReport'),$('healthList'),$('healthRefresh')],keep=new Set([system.querySelector('h2'),$('publish'),$('cloudStatus'),...health]);
+ for(const child of [...system.children])if(!keep.has(child))(child.tagName==='P'&&!child.id?guide:advanced).append(child);
+ system.append(...health,advanced,guide);$('opsAdmin').before(system,$('alertSettings'));
+}
+function initWorks(content){
+ const editor=$('editor'),works=editor.closest('section');
+ const updates=$('episodeUpdatesPanel'),review=$('catalogReviewPanel');
+ for(const [name,title,node] of [['updates','새로 올라온 회차',updates],['moderation','작품 검토·숨김',review]]){addPanel(content,name,title,node);node.open=true;node.hidden=false}
+ // Catalogue-wide tools.
+ const genre=works.querySelector('.genre-manage'),bulk=$('bulkDeleteWorks');genre.id='workGenrePanel';genre.open=false;genre.hidden=false;
+ const find=el('input','','bulkWorkSearch');find.type='search';find.placeholder='작품명 또는 제작자';find.autocomplete='off';
+ find.oninput=()=>{$('workSearch').value=find.value;$('workSearch').dispatchEvent(new Event('input',{bubbles:true}))};
+ const findLabel=el('label','작품 찾기');findLabel.append(find);
+ bulk.querySelector('summary').after(findLabel);addPanel(content,'genres','여러 작품 한꺼번에 수정 · 분류 관리',bulk,genre);
+ // One list, one opened work. Narrow screens show them one at a time.
+ const grid=el('div');grid.className='work-master-detail';
+ const master=el('div'),detail=el('div');master.className='work-master';detail.className='work-detail';
+ const list=el('div','','workMasterList');list.setAttribute('aria-label','등록 작품 목록');list.className='work-master-list';
+ const remove=$('removeWork'),manual=$('newWork'),actions=works.querySelector('.work-action-row'),add=makeButton('addFromChannel','새 작품 등록',()=>goPanel('links'));add.className='primary-action';
+ $('reloadCloud').textContent='목록 새로고침';actions.replaceChildren(add,$('reloadCloud'));
+ manual.textContent='직접 입력해서 작품 만들기';manual.className='quiet-action';
+ master.append(works.querySelector('.work-picker'),$('workSearchStatus'),actions,list,manual);
+ const back=makeButton('backToWorks','‹ 작품 목록',()=>{setWorkView('list');window.scrollTo({top:0,behavior:'instant'})});
+ const head=el('div');head.className='work-edit-head';head.append(back,el('h3','작품을 선택하세요','workDetailTitle'));
+ const facts=el('p','','workDetailFacts'),empty=el('p','왼쪽 목록에서 작품을 고르면 회차 추가와 수정을 할 수 있습니다.','workDetailEmpty');
+ const tools=$('workToolsPanel');remove.append(' 이 작품 삭제');tools.querySelector('.work-tools-body').append(remove);
+ detail.append(head,facts,empty,$('editState'),$('quickEpisodePanel'),editor,tools);
+ works.querySelector('h2').after(grid);grid.append(master,detail);
+ $('addEpisode').append(' 회차 직접 입력');
+ $('creatorOpenWork').onclick=()=>document.dispatchEvent(new Event('studio-open-published'));
+ document.addEventListener('operator-selection',()=>{
+  const id=$('works').value;detail.dataset.empty=String(!id);
+  if(!id)setWorkView('list');else if(id!==openedWork)setWorkView('detail');
+  openedWork=id;
+ });
+ // Explicit open, including the blank editor and a repeated click on the same work.
+ document.addEventListener('studio-open-work',()=>{setWorkView('detail');detail.dataset.empty='false';if(innerWidth<1120)window.scrollTo({top:0,behavior:'instant'})});
+ setWorkView('list');detail.dataset.empty='true';
  $('workSearch').dispatchEvent(new Event('input'));
- $('workToolsPanel').querySelector('summary').textContent='고급 관리 · 분류 / 분리 / 이동 / 삭제';
 }
