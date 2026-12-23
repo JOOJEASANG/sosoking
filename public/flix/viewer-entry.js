@@ -2,13 +2,24 @@ const KEY='sosoking.flix.policyConsent',VERSION='2026-11-30-v1';
 const dialog=document.getElementById('viewerConsent');
 const accept=document.getElementById('viewerConsentAccept');
 const status=document.getElementById('viewerConsentStatus');
+// Listed by scripts/build.mjs: every module the viewer needs.
+const MODULES=[];
 let agreed=false;
 try{agreed=localStorage.getItem(KEY)===VERSION}catch{}
 let started=false;
 
+// After consent, open the connections and fetch all modules together instead of one import level at a time.
+function prepare(){
+ const add=(rel,href,cors)=>{const link=document.createElement('link');link.rel=rel;link.href=href;if(cors)link.crossOrigin='';document.head.append(link)};
+ add('preconnect','https://firestore.googleapis.com',true);add('preconnect','https://i.ytimg.com');
+ for(const href of MODULES)add('modulepreload',href);
+ void import('/first-data.js').catch(()=>{});
+}
+
 async function start(){
  if(started)return;
  started=true;
+ prepare();
  try{
   await import('/flix.js?v=reviewadmin20261211');
  }catch{

@@ -2,15 +2,15 @@ import {genreDisplayText,distinctLabels,hasClassification,matchesAnyClassificati
 import {advancedMatch,sortWorks} from './advanced-discovery.js?v=format20261201';
 import {verticalVideoIds,youtubeStatsIndex,youtubeCountLabel,youtubeCountDisplay,sortYoutubeWorks,YOUTUBE_STATS_MAX_AGE} from './youtube-counts.js?v=vertical1';
 import {installMemberExperience,showWorkRating} from './member-experience-ui.js?v=personal20261203';
-import {cleanLibrary,mergeLibrary} from './experience-core.js?v=personal20261203';
+import {cleanLibrary,mergeLibrary,relatedWorks,creatorWorks,episodeCardTitle} from './experience-core.js';
 import {viewerTabPath,viewerEpisodePath,createPageViewTracker} from './viewer-route.js?v=personal20261203';
-import {relatedWorks,creatorWorks,episodeCardTitle} from './experience-core.js?v=round1';
-import {cachedRecord,CATALOG_CACHE,RECOMMENDATIONS_CACHE,RECOMMENDATIONS_TTL} from './data-cache.js?v=cost30';
+import {cachedRecord,CATALOG_CACHE,RECOMMENDATIONS_CACHE,RECOMMENDATIONS_TTL} from './data-cache.js';
+import {firstCatalog,firstRecommendations,firstGenreSettings} from './first-data.js';
 import {dayKey,timePicks,calendarEntries,episodeCoverage,newSavedEpisodes,episodeFingerprint,monthReport,preferencePicks,reconcileHistory} from './binge-core.js?v=essential37';
 import {submissionVideoId} from './intake-core.js?v=service17';
-import {shareUrl,sharedEpisodeIndex} from './discovery-core.js?v=episodes20261211';
+import {shareUrl,sharedEpisodeIndex} from './discovery-core.js';
 import {installQuickEditor} from './quick-admin.js?v=reviewadmin20261211';
-import {visibleCompilations,genreTags,displayedEpisodeNumber,episodeGapNumbers,episodeTimeline} from './curation-core.js?v=customoptions20261210';
+import {visibleCompilations,genreTags,displayedEpisodeNumber,episodeGapNumbers,episodeTimeline} from './curation-core.js';
 import {coverflowPositions} from './budget-coverflow.js?v=cinematic20261202';
 import {seasonGroupKey,seriesMembers,distinctSeries,seriesResume,nextSeriesSeason,expandSeriesFavorites,toggleSeriesFavorite} from './season-core.js?v=seasons20261203';
 const displayName=x=>x?.displayTitle?.trim()||x?.title||'';
@@ -39,7 +39,7 @@ function youtubeCountNode(e,detail=false,representative=false){const el=node('sp
 function refreshYoutubeCounts(){document.querySelectorAll('[data-youtube-video]').forEach(fillYoutubeCount);}
 function acceptRecommendations(data){recommendations=data;const next=youtubeStatsIndex(data?.youtubeStats);if(next.at>=youtubeIndex.at||!youtubeIndex.at||Date.now()-youtubeIndex.at>=YOUTUBE_STATS_MAX_AGE)youtubeIndex=next;refreshYoutubeCounts();if(data)verticalOriginals=new Set(verticalVideoIds(data.verticalVideos));if(current&&!hasPlayed)fitPlayer();}
 let recommendationToken=0,recommendationBusy=false,lastRecommendationCheck=0;
-function refreshRecommendations(force=false){if(recommendationBusy&&!force)return;const token=++recommendationToken;recommendationBusy=true;lastRecommendationCheck=Date.now();return cloudClient().then(m=>m.readRecommendations({force})).then(data=>{if(token!==recommendationToken||!data)return;acceptRecommendations(data);if(catalogReady&&!current)renderList()}).catch(()=>{}).finally(()=>{if(token===recommendationToken)recommendationBusy=false})}
+function refreshRecommendations(force=false,first=null){if(recommendationBusy&&!force)return;const token=++recommendationToken;recommendationBusy=true;lastRecommendationCheck=Date.now();return (first||cloudClient().then(m=>m.readRecommendations({force}))).then(data=>{if(token!==recommendationToken||!data)return;acceptRecommendations(data);if(catalogReady&&!current)renderList()}).catch(()=>{}).finally(()=>{if(token===recommendationToken)recommendationBusy=false})}
 function visibleSort(items,sort){return sort==='ytViews'||sort==='ytLikes'?sortYoutubeWorks(items,sort==='ytViews'?'views':'likes',youtubeIndex):sortWorks(items,sort);}
 let favoriteSeen=read('favoriteSeen',{}),watchDays=read('watchDays',{}),preferredGenres=read('preferredGenres',[]),calendarMonth=dayKey().slice(0,7),calendarSaved=false,timeBudget=30;if(!favoriteSeen||typeof favoriteSeen!=='object'||Array.isArray(favoriteSeen))favoriteSeen={};if(!watchDays||typeof watchDays!=='object'||Array.isArray(watchDays))watchDays={};preferredGenres=limitedClassifications(preferredGenres);for(const key of Object.keys(watchDays))if(key<dayKey(Date.now()-92*86400000)||!/^\d{4}-\d{2}-\d{2}$/.test(key)||!watchDays[key]||typeof watchDays[key]!=='object'||Array.isArray(watchDays[key]))delete watchDays[key];
 function saveFavorites(){const old=new Set(saved);saved=expandSeriesFavorites(catalog,saved);for(const id of saved)if(!old.has(id)&&!Array.isArray(favoriteSeen[id]))favoriteSeen[id]=[];for(const id of Object.keys(favoriteSeen))if(!saved.includes(id))delete favoriteSeen[id];for(const w of catalog)if(saved.includes(w.id)&&!Array.isArray(favoriteSeen[w.id]))favoriteSeen[w.id]=w.episodes.map(episodeFingerprint);write('saved',saved);write('favoriteSeen',favoriteSeen)}
@@ -135,10 +135,13 @@ const viewKey=(t,c='')=>t==='creator'?'creator:'+c:t;
 function listState(){
  return {sosoList:true,tab,creator:creatorFilter,classes:[...selectedClasses],expanded:showAllClasses,query:creatorQuery,filters:filterIds.map(id=>$(id).value),scroll:window.scrollY};
 }
+// index.html shows one placeholder shaped like the coming screen until the works arrive.
+function endLoading(){delete document.documentElement.dataset.loading}
 // Every screen has its own browser entry, so Back returns to the previous screen instead of
 // leaving the site. A screen chosen while watching takes over the player's entry.
 function go(t,options={}){
  const nextCreator=options.creator||'',watching=!!current;
+ endLoading();
  if(watching)closeWatch(true);
  viewStates.set(viewKey(tab,creatorFilter),listState());
  if(!watching&&!options.restore&&viewKey(t,nextCreator)!==viewKey(tab,creatorFilter)){
@@ -378,7 +381,7 @@ function applyCatalog(data,{authoritative=true}={}){
  const next=data.filter(w=>w&&w.hidden!==true&&typeof w.id==='string'&&typeof w.title==='string'&&typeof w.genre==='string'&&Array.isArray(w.episodes)&&w.episodes.length&&w.episodes.every(e=>e&&validId(e.videoId)&&Number.isInteger(e.number)&&typeof e.title==='string'));
  const signature=JSON.stringify(next);if(catalogReady&&signature===catalogSignature){if(authoritative){history=reconcileHistory(catalog,history);write('history',history);saveFavorites();}return true;}
  const playingWork=current?.id,playingEntry=current?episodeFingerprint(activeEntry()):null,playingCompilation=currentCompilation?.videoId,wasExternal=activeEntry()?.externalOnly===true;
- catalog=next;catalogSignature=signature;catalogReady=true;const yearSelect=$('yearFilter'),oldYear=yearSelect.value;const years=[...new Set(catalog.flatMap(w=>w.episodes.map(e=>e.publishedAt||'')).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).map(x=>x.slice(0,4)))].sort().reverse();yearSelect.replaceChildren(new Option('전체',''),...years.map(y=>new Option(y,y)));yearSelect.value=years.includes(oldYear)?oldYear:'';$('catalogLoading').hidden=true;
+ catalog=next;catalogSignature=signature;catalogReady=true;const yearSelect=$('yearFilter'),oldYear=yearSelect.value;const years=[...new Set(catalog.flatMap(w=>w.episodes.map(e=>e.publishedAt||'')).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).map(x=>x.slice(0,4)))].sort().reverse();yearSelect.replaceChildren(new Option('전체',''),...years.map(y=>new Option(y,y)));yearSelect.value=years.includes(oldYear)?oldYear:'';endLoading();$('catalogLoading').hidden=true;
  if($('notice').textContent.startsWith('작품 목록을 불러오지 못했습니다.'))$('notice').textContent='';
  if(authoritative){history=reconcileHistory(catalog,history);write('history',history);saveFavorites();}
  renderClassificationFilters();
@@ -431,42 +434,44 @@ const cachedCatalog=productionCatalog?null:cachedRecord(CATALOG_CACHE,24*3600000
 if(Array.isArray(cachedCatalog))applyCatalog(cachedCatalog,{authoritative:false});
 const bootToken=++catalogLoadToken;
 let genreSettingsSignature,genreSettingsRequest=0,lastGenreSettingsCheck=0;
-function refreshGenreSettings(force=false){
+function refreshGenreSettings(force=false,first=null){
  const token=++genreSettingsRequest;lastGenreSettingsCheck=Date.now();
- return cloudClient().then(m=>m.readGenreSettings?.({force})).then(rows=>{
+ return (first||cloudClient().then(m=>m.readGenreSettings?.({force}))).then(rows=>{
   if(token!==genreSettingsRequest||rows===undefined)return;
   const signature=JSON.stringify(rows);if(signature===genreSettingsSignature)return;
   setGenreSettings(rows);genreSettingsSignature=signature;renderClassificationFilters();
   if(catalogReady&&!current)renderList();
  }).catch(()=>{});
 }
-void refreshGenreSettings();
+// Live genre changes need the full database client, so only visitors who stay download it.
 let genreWatchStarted=false;
-void cloudClient().then(m=>{
- if(!productionCatalog||!m.watchGenreSettings)return;
- return m.watchGenreSettings(rows=>{
-  const signature=JSON.stringify(rows),changed=genreSettingsSignature!==signature;
-  genreSettingsRequest++;
+if(productionCatalog)setTimeout(()=>void cloudClient().then(m=>m.watchGenreSettings?.(rows=>{
+ const signature=JSON.stringify(rows),changed=genreSettingsSignature!==signature;
+ genreSettingsRequest++;
+ if(changed){
   setGenreSettings(rows);genreSettingsSignature=signature;renderClassificationFilters();
   if(catalogReady&&!current)renderList();
-  if(changed&&(genreWatchStarted||rows!==null)){
+  if(genreWatchStarted||rows!==null){
    const token=++catalogLoadToken;
    void m.readFreshGenreCatalog().then(data=>{if(token===catalogLoadToken&&Array.isArray(data))applyCatalog(data)}).catch(()=>{});
   }
-  genreWatchStarted=true;
- });
-}).catch(()=>{});
+ }
+ genreWatchStarted=true;
+})).catch(()=>{}),30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastGenreSettingsCheck>=300000)void refreshGenreSettings()});
-const onlineData=cloudClient().then(m=>m.readPublicCatalog()).catch(()=>null);
+// Draw the first screen once: statistics and genre names that arrive together with the list join it.
+const firstExtras=Promise.all([refreshRecommendations(false,firstRecommendations),refreshGenreSettings(false,firstGenreSettings)]);
+const onlineData=firstCatalog.then(async data=>{await Promise.race([firstExtras,new Promise(resolve=>setTimeout(resolve,400))]);return data});
+// A shared episode also needs the YouTube player; fetch it while the list is on its way.
+if(new URLSearchParams(location.search).has('work'))getApi().catch(()=>{});
 let liveApplied=false;
 onlineData.then(data=>{if(bootToken===catalogLoadToken&&Array.isArray(data)){liveApplied=true;applyCatalog(data)}});
-void refreshRecommendations();
 void (async()=>{try{
  const staticData=productionCatalog?Promise.resolve(null):fetch('/catalog.json',{cache:'no-cache',signal:AbortSignal.timeout(10000)}).then(r=>{if(!r.ok)throw Error('catalog');return r.json()}).catch(()=>null);
  let timer;await Promise.race([onlineData,new Promise(resolve=>{timer=setTimeout(resolve,productionCatalog?15000:3500)})]);clearTimeout(timer);
  if(!liveApplied&&!catalogReady&&bootToken===catalogLoadToken){const fallback=await staticData;if(!liveApplied&&!catalogReady&&bootToken===catalogLoadToken)applyCatalog(fallback,{authoritative:false});}
  if(!catalogReady)throw Error('catalog');
-}catch{if(!catalogReady){$('catalogLoading').replaceChildren(node('strong','작품을 불러오지 못했어요'),node('p','연결 상태를 확인한 뒤 다시 시도해주세요.'),btn('다시 시도',()=>$('refreshCatalog').click()));$('notice').textContent='작품 목록을 불러오지 못했습니다. 연결 상태를 확인해 주세요.';}}})();
+}catch{if(!catalogReady){endLoading();$('catalogLoading').replaceChildren(node('strong','작품을 불러오지 못했어요'),node('p','연결 상태를 확인한 뒤 다시 시도해주세요.'),btn('다시 시도',()=>$('refreshCatalog').click()));$('notice').textContent='작품 목록을 불러오지 못했습니다. 연결 상태를 확인해 주세요.';}}})();
 $('refreshCatalog').onclick=async()=>{
  const b=$('refreshCatalog'),status=$('catalogRefreshStatus');if(b.disabled)return;
  if(Date.now()-lastManualRefresh<60000){status.textContent='방금 확인한 목록입니다. 잠시 후 다시 확인해주세요.';return;}
