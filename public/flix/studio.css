@@ -514,3 +514,10 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
 }
 /* Upright originals: keep the whole video and the controls below it on one screen. */
 #cinema.vertical-video:not(:fullscreen):not(.cinema-fallback) #playerWrap:not(.external-video){aspect-ratio:9/16;height:auto;min-height:0;width:min(100%,calc((100vh - 275px)*9/16),440px);width:min(100%,calc((100dvh - 275px)*9/16),440px);min-width:min(100%,200px)}
+/* The player opened below an episode row keeps the list in one uninterrupted column. */
+.watch-layout.inline-player{grid-template-columns:minmax(0,1fr)}
+.inline-player .episode-panel{position:static}
+.inline-player .episode-panel :is(#episodes,#compilationList){max-height:none;overflow:visible}
+.inline-player #playerBox{margin:0 -12px 12px}
+.inline-player #playerBox>p{margin:8px 12px}
+.inline-player #playerBox>p:empty{display:none}
