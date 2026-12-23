@@ -11,6 +11,7 @@ html body :is(.seo-footer nav,.site-footer nav,#workspaceHeader,.studio-actions)
 html body .seo-episodes .seo-episode-copy a{justify-content:flex-start;text-align:left}
 html body :is(#body,.approval-list) a[href]{margin-inline-end:4px}
 html body #creatorWorkspaceNav a[href]{margin:0}
+@media(max-width:1000px){html body a[href]:not(:where(.brand,.public-brand,.footer-brand,.seo-footer-brand,.seo-card,.creator-cover,.skip-link,.seo-play,.public-header-cta,.secondary-action,.public-bottom-nav a,#mainNav a,.footer-links a)):not(:has(>img)){min-height:44px}}
 @media(max-width:760px){html body a[href]:not(:where(.brand,.public-brand,.footer-brand,.seo-footer-brand,.seo-card,.creator-cover,.skip-link,.seo-play,.public-header-cta,.secondary-action,.public-bottom-nav a,#mainNav a,.footer-links a)):not(:has(>img)){min-height:44px;font-size:12px;padding:7px 9px}html body .seo-breadcrumb{flex-wrap:wrap}html body .seo-episodes .original-link{white-space:normal}}
 /* Inline legal references remain compact buttons rather than expanding an entire paragraph. */
 html body main p a[href]:not(:where(.seo-play,.public-header-cta,.secondary-action,.skip-link)):not(:has(>img)){min-height:32px;padding:4px 8px;font-size:12px}

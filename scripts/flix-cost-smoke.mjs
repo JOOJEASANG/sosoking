@@ -72,6 +72,13 @@ try{
  await delayed.locator('#refreshCatalog').click();assert.match(await delayed.locator('#catalogRefreshStatus').textContent(),/방금 확인/);await delayed.close();
 
 
+ // The notice about a missing shared episode survives genre settings that arrive after the list.
+ const missing=await viewer();
+ await missing.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(items)+'}export async function readRecommendations(){return null}export function readGenreSettings(){return new Promise(r=>window.resolveGenres=r)}'}));
+ await missing.goto(base+'/?work='+first.id+'&ep=999');await missing.locator('.shared-link').filter({hasText:'요청한 회차는 현재 공개 목록에 없습니다'}).waitFor();
+ await missing.evaluate(()=>{document.querySelector('.shared-link').dataset.old='1';window.resolveGenres(null)});
+ await missing.waitForFunction(()=>!document.querySelector('.shared-link[data-old]'));assert.equal(await missing.locator('.shared-link').count(),1,'the shared-link notice must survive a list refresh');await missing.close();
+
  // Reuse the existing public recommendations response; no per-video network reads.
  const metricsPage=await viewer({viewport:{width:390,height:840}});
  const metricsVideoId=first.episodes[0].videoId;
