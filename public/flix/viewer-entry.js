@@ -22,6 +22,8 @@ async function start(){
   return;
  }
  if(dialog.open)dialog.close();
+ document.removeEventListener('click',keepPress,true);
+ pressed?.click();
  // Optional member UI must never prevent guest playback from starting.
  void import('/member-profile.js?v=reviewadmin20261211').catch(()=>{
   const account=document.getElementById('memberAccount');
@@ -38,4 +40,8 @@ accept.onclick=()=>{
  void start();
 };
 dialog.addEventListener('cancel',event=>event.preventDefault());
+// A menu pressed while the page is still loading opens as soon as it is ready.
+let pressed=null;
+const keepPress=event=>{pressed=event.target.closest('[data-tab]')||pressed};
+document.addEventListener('click',keepPress,true);
 if(agreed)void start();else dialog.showModal();
