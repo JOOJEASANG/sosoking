@@ -51,20 +51,60 @@ html[data-workspace=creator] .workspace-tabs{grid-template-columns:repeat(4,minm
 
 .outreach-dialog form input:not([type=checkbox]):not([type=radio]),.outreach-dialog form textarea{width:100%;box-sizing:border-box;border-radius:4px}.outreach-dialog .studio-actions{flex-wrap:wrap;gap:6px}.outreach-dialog form textarea{resize:vertical;min-height:180px}
 
-html[data-workspace=admin] .creator-admin-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
-html[data-workspace=admin] .creator-admin-sidebar,html[data-workspace=admin] .creator-admin-content{min-width:0;overflow-wrap:anywhere}
-html[data-workspace=admin] .creator-admin-sidebar{background:#171a22;border:1px solid var(--border);border-radius:6px;padding:10px}
-html[data-workspace=admin] .creator-admin-sidebar h3{font-size:14px;margin:0 0 8px}
-html[data-workspace=admin] .creator-admin-sidebar .approval-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-html[data-workspace=admin] .creator-admin-sidebar .approval-tabs button{text-align:left;width:100%;min-width:0;white-space:normal;min-height:44px;padding:8px}
-html[data-workspace=admin] .creator-admin-sidebar .workspace-extra{margin:8px 0 0;padding:5px;border:0}
-html[data-workspace=admin] .creator-admin-content .approval-list{margin:0;min-width:0}
-@media(min-width:901px){
- html[data-workspace=admin] .creator-admin-workspace{grid-template-columns:208px minmax(0,1fr);gap:20px}
- html[data-workspace=admin] .creator-admin-sidebar{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow:auto}
- html[data-workspace=admin] .creator-admin-sidebar .approval-tabs{grid-template-columns:minmax(0,1fr)}
- html[data-workspace=admin] .creator-admin-sidebar .workspace-extra>summary{font-size:12px;cursor:pointer;padding:6px}
+/* Operator list of creators: one row each, the same few icon buttons, and one coloured next step. */
+html[data-workspace=admin] .workspace-hero{padding:0;border:0;background:none;margin:4px 0 12px}
+html[data-workspace=admin] .workspace-hero :is(#modeLabel,#intro){display:none}
+html[data-workspace=admin] .workspace-hero h1{margin:0;font-size:24px}
+html[data-workspace=admin] #status:not(:empty){position:sticky;top:8px;z-index:5;margin:0 0 12px;padding:10px 12px;border-radius:6px;font-size:14px}
+.roster{min-width:0;margin-bottom:20px}
+.roster button{margin:0}
+.roster-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.roster-groups button{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;font-size:14px;text-align:left}
+.roster-groups button[aria-pressed=true]{background:#482632;border-color:#b9566d;color:#fff}
+.roster-groups span,.roster-answer p{word-break:keep-all}
+.roster-groups b,.roster-number{font-variant-numeric:tabular-nums}
+.roster-guide{margin:10px 0;font-size:14px;color:#c9cfda;word-break:keep-all}
+.roster-find{display:flex;gap:6px;margin-bottom:10px}
+.roster-find input{flex:1;min-width:0;min-height:44px;margin:0}
+.roster-find button{display:grid;place-items:center;flex:none;width:44px;padding:0}
+.roster-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 16px;margin:0 0 8px;padding:12px 14px}
+.roster-row-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0}
+.roster-row h3{margin:0;min-width:0;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+.roster-step{padding:2px 8px;border-radius:4px;background:#2a2f3b;color:#d3d8e2;font-size:12px;font-weight:700;line-height:1.6}
+.roster-step[data-turn=me]{background:#482632;color:#ffd1da}
+.roster-step[data-turn=done]{background:#213a32;color:#b9eed0}
+.roster-row-info{grid-column:1;display:grid;justify-items:start;gap:2px;min-width:0;color:#c0c6d2;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.roster-since{color:#f4c987;font-weight:650}
+/* A full touch height around the text without a tall gap in the card. */
+#body .roster-row a.roster-public{position:relative;min-height:0;margin:0;padding:0;border:0;background:none;color:#dfe5f0;font-size:13px;line-height:1.55;text-align:left}
+#body .roster-row a.roster-public::after{content:"";position:absolute;inset:-16px 0 -8px}
+#body .roster-row a.roster-public:hover{text-decoration:underline}
+.roster-public svg{width:15px;height:15px;flex:none}
+.roster-tools{grid-column:2;grid-row:1/3;display:grid;grid-auto-flow:column;grid-auto-columns:76px;gap:6px}
+#body .roster-tools .roster-tool{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:52px;margin:0;padding:5px 2px;font-size:12px;line-height:1.3;font-weight:650;text-align:center;white-space:nowrap}
+.roster-tool svg,.roster-find svg{width:20px;height:20px;flex:none}
+#body .roster-tools [data-next]{background:#a92d46;border-color:#e3647b;color:#fff}
+.roster-sent{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;padding:8px 10px;border-radius:4px;background:#2a2430;font-size:14px}
+.roster-sent button{background:#a92d46;border-color:#e3647b;color:#fff;scroll-margin-bottom:96px}
+@media(max-width:760px){
+ .roster-groups{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .roster-groups button{padding-inline:10px;font-size:13px}
+ .roster-row{grid-template-columns:minmax(0,1fr);padding:10px 12px}
+ .roster-tools{grid-column:1;grid-row:auto;grid-auto-columns:minmax(0,1fr);margin-top:4px}
 }
+/* The answer and the number are confirmed in a small dialog with everything on screen. */
+.roster-answer{width:min(480px,calc(100% - 28px))}
+.roster-answer-actions{display:grid;gap:8px;margin:14px 0}
+.roster-answer-actions button{margin:0;min-height:48px;font-size:15px}
+.roster-answer label:not(.outreach-check){margin:0 0 12px}
+.roster-answer label input:not([type=checkbox]){display:block;width:100%;margin-top:6px}
+.roster-answer-past{padding:10px 12px;border-radius:4px;background:#20242e;font-size:13px}
+.roster-answer-message{color:#ffbcc8}
+.roster-answer-message:empty{display:none}
+.roster-number{display:block;margin:12px 0;font-size:36px;letter-spacing:.14em;text-align:center}
+#creatorRecords>summary,#creatorManage>summary{padding:10px 4px;font-size:14px;font-weight:650;cursor:pointer}
+#creatorRecords .approval-list{margin:0;min-width:0}
+#creatorManage .admin-alert-grid{display:none}
 
 .channel-consent{border:1px solid #343b48;background:#171b23;border-radius:6px;padding:14px;margin:12px 0;overflow-wrap:anywhere}.channel-consent h2{font-size:18px;margin:0 0 8px}.channel-consent p,.channel-consent li{font-size:13px;line-height:1.65}.channel-consent ul{padding-left:20px;margin:8px 0 12px}.channel-consent-check{display:flex;align-items:flex-start;gap:8px;margin:10px 0;line-height:1.6;font-size:14px}.channel-consent-check input[type=checkbox]{flex:0 0 18px;width:18px;height:18px;margin:3px 0 0;min-height:0}.channel-consent button{min-height:44px}.channel-consent button:disabled{opacity:.5;cursor:not-allowed}.channel-consent [role=status]:empty{display:none}
 
@@ -171,9 +211,9 @@ html[data-workspace=creator] .creator-rights-access a:first-child:hover,.consent
 }
 
 /* Match the actual border boxes of the creator-management button and preview link. */
-html[data-workspace=admin] #body>.creator-admin-actions{align-items:center;gap:6px}
-html[data-workspace=admin] #body>.creator-admin-actions>:is(button,a[href]){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:44px;height:44px;min-width:0;padding:8px 12px;margin:0;line-height:1.35;font-size:13px;font-weight:600;border-width:1px;border-style:solid;border-radius:4px;text-align:center;white-space:normal}
-@media(max-width:600px){html[data-workspace=admin] #body>.creator-admin-actions>:is(button,a[href]){flex:1 1 130px}}
+html[data-workspace=admin] #body .creator-admin-actions{align-items:center;gap:6px}
+html[data-workspace=admin] #body .creator-admin-actions>:is(button,a[href]){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:44px;height:44px;min-width:0;padding:8px 12px;margin:0;line-height:1.35;font-size:13px;font-weight:600;border-width:1px;border-style:solid;border-radius:4px;text-align:center;white-space:normal}
+@media(max-width:600px){html[data-workspace=admin] #body .creator-admin-actions>:is(button,a[href]){flex:1 1 130px}}
 
 /* Keep the two rights paths prominent without repeating the page heading. */
 html[data-workspace=creator] .creator-rights-access a:first-child span{color:#fff;font-size:14px}

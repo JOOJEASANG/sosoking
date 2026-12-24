@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 // Five destinations. Related screens are tabs inside one destination, never extra menus.
 const groups=[
- {key:'todo',label:'할 일',icon:'overview',panels:{overview:'할 일',intake:'신고·신청'}},
+ {key:'todo',label:'할 일',icon:'overview',panels:{overview:'할 일',intake:'신고·추천'}},
  {key:'links',label:'영상 등록',icon:'links',panels:{links:'영상 등록'}},
  {key:'works',label:'작품',icon:'works',panels:{works:'작품 목록',updates:'새 회차',moderation:'검토·숨김',genres:'분류',review:'추천 후보'}},
  {key:'creators',label:'제작자',icon:'review',href:'/admin/creators/'},

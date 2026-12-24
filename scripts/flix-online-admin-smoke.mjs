@@ -78,6 +78,9 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  await page.evaluate(()=>window.removeMetrics());
  assert.equal(await metrics.count(),0);
  assert.match(await page.locator('#dailyBoard').textContent(),/공개 해제 신고2/);
+ // Two applications for a work and one for the studio are one task; the inbox no longer counts them.
+ await page.evaluate(()=>document.dispatchEvent(new CustomEvent('operator-counts',{detail:{claims:1}})));
+ assert.match(await page.locator('#dailyBoard').textContent(),/제작자 신청3/);assert.ok(await page.locator('#dailyBoard button').filter({hasText:'이용자 추천'}).isHidden());
  await page.evaluate(async()=>{
   const admin=await import('/admin/admin.js'),at=days=>new Date(Date.now()-days*86400000).toISOString().slice(0,10);
   const work=(id,days,status='연재 중')=>({id,title:id+' 작품',creator:'제작자',genre:'기타',type:'드라마',status,language:'한국어',description:'소개',episodes:[{number:1,title:'1화',videoId:'idle0000'+id,start:0,publishedAt:at(days)}]});
@@ -343,6 +346,8 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  assert.ok(listLayout.measured.every((r,i)=>r.shrink==='0'&&r.titleBottom<=r.metaTop&&r.metaBottom<=r.bottom&&(!i||listLayout.measured[i-1].bottom<=r.top)),'titles, metadata and rows must not overlap');
 
   const masterIds=await page.locator('#workMasterList .work-master-item').evaluateAll(rows=>rows.map(x=>x.dataset.workId));
+  const registered=await page.evaluate(async()=>{const a=await import('/admin/admin.js');return Object.fromEntries(a.getOnlineCatalog().map(w=>[w.id,w.addedAt||'']))});
+  assert.ok(masterIds.every((id,i)=>!i||registered[masterIds[i-1]]>=registered[id]),'the newest registration must be on top of the work list');
   assert.ok(masterIds.length>1);
   await page.locator('#workMasterList .work-master-item').nth(1).click();
   assert.equal(await page.locator('#works').inputValue(),masterIds[1]);
