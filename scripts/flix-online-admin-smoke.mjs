@@ -343,6 +343,8 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  assert.ok(listLayout.measured.every((r,i)=>r.shrink==='0'&&r.titleBottom<=r.metaTop&&r.metaBottom<=r.bottom&&(!i||listLayout.measured[i-1].bottom<=r.top)),'titles, metadata and rows must not overlap');
 
   const masterIds=await page.locator('#workMasterList .work-master-item').evaluateAll(rows=>rows.map(x=>x.dataset.workId));
+  const registered=await page.evaluate(async()=>{const a=await import('/admin/admin.js');return Object.fromEntries(a.getOnlineCatalog().map(w=>[w.id,w.addedAt||'']))});
+  assert.ok(masterIds.every((id,i)=>!i||registered[masterIds[i-1]]>=registered[id]),'the newest registration must be on top of the work list');
   assert.ok(masterIds.length>1);
   await page.locator('#workMasterList .work-master-item').nth(1).click();
   assert.equal(await page.locator('#works').inputValue(),masterIds[1]);

@@ -4,6 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import {build} from 'esbuild';
 const baseDir=path.resolve('dist-public');
 const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost'),p=path.resolve(baseDir,'.'+(u.pathname.endsWith('/')?u.pathname+'index.html':u.pathname));if(!p.startsWith(baseDir+path.sep)){res.statusCode=403;res.end();return}try{res.setHeader('Content-Type',p.endsWith('.js')?'text/javascript':p.endsWith('.json')?'application/json':p.endsWith('.css')?'text/css':p.endsWith('.webp')?'image/webp':'text/html');res.end(fs.readFileSync(p))}catch{res.statusCode=404;res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -145,6 +146,32 @@ try{
  await page.evaluate(async()=>{const {mountFeedback}=await import('/creator-studio/feedback.js');const root=document.querySelector('#body');root.replaceChildren();window.feedbackSubmission=null;mountFeedback(root,{submit:async data=>{window.feedbackSubmission=data;root.replaceChildren();mountFeedback(root,{record:{...data,state:'pending',reply:''}})}})});
  await page.getByLabel('요청 유형',{exact:true}).selectOption('bug');await page.getByLabel('제목',{exact:true}).fill('모바일 개선');await page.getByLabel('요청 내용',{exact:true}).fill('버튼 위치 개선 요청');await page.getByRole('button',{name:'요청사항 제출',exact:true}).click();assert.deepEqual(await page.evaluate(()=>window.feedbackSubmission),{category:'bug',title:'모바일 개선',body:'버튼 위치 개선 요청'});assert.match(await page.locator('.feedback-record').textContent(),/접수 완료/);assert.equal(await page.getByRole('button',{name:'요청사항 제출',exact:true}).count(),0);
  await page.evaluate(async()=>{const {mountFeedback}=await import('/creator-studio/feedback.js');const root=document.querySelector('#body');root.replaceChildren();mountFeedback(root,{preview:true,submit:()=>{throw Error('preview write')}})});assert.ok(await page.getByRole('button',{name:'요청사항 제출',exact:true}).isDisabled());for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'feedback overflow '+width)}
+
+ // Run the real creator administration with sample records: a registered channel is not yet a public work.
+ const stubs={
+  'firebase/auth':"module.exports={GoogleAuthProvider:class{},onAuthStateChanged:(auth,run)=>{run(auth.currentUser);return()=>{}}}",
+  'firebase/firestore':"const rows=name=>window.adminFixture.records[name]||[];module.exports={getFirestore:()=>({}),collection:(db,name)=>name,doc:(db,...path)=>path,query:name=>name,where(){},limit(){},orderBy(){},documentId(){},startAfter(){},getDocFromServer:async()=>({exists:()=>false,data:()=>undefined}),getDocsFromServer:async name=>{const docs=rows(name).map(([id,data])=>({id,data:()=>data}));return {docs,size:docs.length}}}",
+  './flix-firebase-client.mjs':"module.exports={firebaseApp:async()=>({})}",
+  './flix-admin-session.mjs':"module.exports={sharedSiteSession:async()=>({app:{},auth:{currentUser:{uid:'operator',getIdTokenResult:async()=>({})}}}),hasAdminAccess:async()=>true}",
+  './flix-admin-alert-ui.mjs':"module.exports={mountAdminAlerts:()=>()=>{},setAdminAlertBadge(){},totalAlertCount:()=>0}",
+  './flix-public-cloud.mjs':"module.exports={readPublicCatalog:async()=>{if(!window.adminFixture.catalog)throw Error('offline');return window.adminFixture.catalog},readRecommendations:async()=>null}"
+ };
+ const adminApp=await build({entryPoints:['scripts/flix-creator-approval.mjs'],bundle:true,format:'esm',platform:'browser',write:false,plugins:[{name:'sample-records',setup(b){b.onResolve({filter:/.*/},args=>stubs[args.path]?{path:args.path.replace('.mjs','.cjs'),namespace:'sample',pluginData:stubs[args.path]}:undefined);b.onLoad({filter:/.*/,namespace:'sample'},args=>({contents:args.pluginData,loader:'js'}))}}]});
+ const watched='UC'+'w'.repeat(22),waiting='UC'+'n'.repeat(22);
+ const channelCards=async catalog=>{
+  const admin=await browser.newPage({viewport:{width:390,height:844}});admin.on('pageerror',e=>errors.push(e.message));await admin.route('https://**/*',r=>r.abort());
+  await admin.route('**/creator-studio/approval/app.js*',r=>r.fulfill({contentType:'text/javascript',body:adminApp.outputFiles[0].text}));
+  await admin.addInitScript(fixture=>{window.adminFixture=fixture},{catalog,records:{flixCreatorChannels:[[watched,{name:'공개 제작자',url:'https://www.youtube.com/@watched'}],[waiting,{name:'새 제작자',url:'https://www.youtube.com/@waiting'}]]}});
+  await admin.goto(base+'/admin/creators/');await admin.locator('.channel-public-works').nth(1).waitFor();
+  assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'creator list overflow');
+  return admin;
+ };
+ const listed=await channelCards([{id:'public-work',title:'원제목',displayTitle:'공개 작품',sourceChannelId:watched,episodes:[]},{id:'hidden-work',title:'숨긴 작품',hidden:true,sourceChannelId:waiting,episodes:[]}]);
+ const shown=listed.locator('.approval-list article').filter({hasText:'공개 제작자'}).locator('.channel-public-works');
+ assert.match(await shown.textContent(),/공개 중인 작품 1개/);assert.equal(await shown.getByRole('link',{name:'공개 작품',exact:true}).getAttribute('href'),'/?work=public-work');assert.ok((await shown.locator('a').boundingBox()).height>=44);
+ const unpublished=listed.locator('.approval-list article').filter({hasText:'새 제작자'}).locator('.channel-public-works');
+ assert.match(await unpublished.textContent(),/공개 중인 작품 없음/);assert.equal(await unpublished.locator('a').count(),0);await listed.close();
+ const offline=await channelCards(null);assert.match(await offline.locator('.channel-public-works').first().textContent(),/확인하지 못했습니다/);await offline.close();
 
  // Removed planner files must not be present in the static hosting build.
  for(const path of ['planner/index.html','planner/app.js','planner-ui.js','planner-core.js','planner.css','production-calendar.js'])assert.equal(fs.existsSync(baseDir+'/creator-studio/'+path),false,path+' must not ship');
