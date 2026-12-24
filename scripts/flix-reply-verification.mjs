@@ -17,15 +17,30 @@ export async function copyCommentAndOpen(text,url,{writeText=t=>navigator.clipbo
  open(url);
  return '확인 댓글을 복사했습니다. 유튜브에서 댓글로 붙여넣고, 영상을 올린 채널 이름으로 달린 답글을 기다려 주세요.';
 }
+async function publicKey(fetcher){
+ const config=await fetcher('/youtube-config.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({}));
+ return typeof config.publicApiKey==='string'?config.publicApiKey.trim():'';
+}
+/** An application holds only a video ID. The official API names its title and channel; whatever it cannot find is left out. */
+export async function resolveApplicationVideos(ids,{fetcher=(...a)=>fetch(...a)}={}){
+ const wanted=[...new Set(ids)].filter(id=>/^[A-Za-z0-9_-]{11}$/.test(id)).slice(0,50),found=new Map(),key=wanted.length?await publicKey(fetcher):'';
+ if(!key)return found;
+ const url=new URL('https://www.googleapis.com/youtube/v3/videos');
+ url.search=new URLSearchParams({part:'snippet',id:wanted.join(','),fields:'items(id,snippet(title,channelId,channelTitle))',key}).toString();
+ const response=await fetcher(url).catch(()=>null),data=response?.ok?await response.json().catch(()=>null):null;
+ for(const {id,snippet} of data?.items||[])if(wanted.includes(id)&&/^UC[A-Za-z0-9_-]{22}$/.test(snippet?.channelId||''))
+  found.set(id,{channelId:snippet.channelId,name:String(snippet.channelTitle||'').trim().slice(0,120)||'제작자',title:String(snippet.title||'').trim()});
+ return found;
+}
 /** Resolve the applicant's channel address through the official API with the existing restricted browser key. */
 export async function resolveClaimChannel(claim,{fetcher=(...a)=>fetch(...a)}={}){
  const key=String(claim?.key||''),byId=/^UC[A-Za-z0-9_-]{22}$/.test(key);
  if(!byId&&!key.startsWith('@'))throw Error('신청한 채널 주소를 확인하세요.');
  const manual=' 추가 관리의 제작자 채널 사전 등록을 이용하세요.';
- const config=await fetcher('/youtube-config.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({}));
- if(typeof config.publicApiKey!=='string'||!config.publicApiKey.trim())throw Error('유튜브 조회 키가 설정되지 않았습니다.'+manual);
+ const publicApiKey=await publicKey(fetcher);
+ if(!publicApiKey)throw Error('유튜브 조회 키가 설정되지 않았습니다.'+manual);
  const url=new URL('https://www.googleapis.com/youtube/v3/channels');
- url.search=new URLSearchParams({part:'snippet',...(byId?{id:key}:{forHandle:key}),fields:'items(id,snippet(title))',key:config.publicApiKey}).toString();
+ url.search=new URLSearchParams({part:'snippet',...(byId?{id:key}:{forHandle:key}),fields:'items(id,snippet(title))',key:publicApiKey}).toString();
  const response=await fetcher(url).catch(()=>null);
  if(!response?.ok)throw Error('유튜브에서 채널을 조회하지 못했습니다. 잠시 후 다시 시도하거나'+manual);
  const item=(await response.json()).items?.[0],name=String(item?.snippet?.title||'').trim().slice(0,120);

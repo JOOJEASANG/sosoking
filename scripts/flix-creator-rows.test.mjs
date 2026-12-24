@@ -1,0 +1,89 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {APPLIED_NOTE,boardGroups,boardGuides,boardTab,claimAddress,consentOf,creatorRows,matchesCreator,videoOwners} from './flix-creator-rows.mjs';
+const channel=letter=>'UC'+letter.repeat(22);
+const work=(id,letter,extra={})=>({id,title:id+' 원제목',displayTitle:id,creator:letter+' 제작자',sourceChannelId:channel(letter),addedAt:'2026-12-01',episodes:[{videoId:(id+'-episode').padEnd(11,'0').slice(0,11)}],...extra});
+const registered=(letter,extra={})=>({id:channel(letter),name:letter+' 제작자',url:'https://www.youtube.com/@'+letter,ownerUid:'',at:1,...extra});
+const only=data=>{const {rows}=creatorRows(data);assert.equal(rows.length,1,JSON.stringify(rows.map(r=>r.key)));return rows[0]};
+const brief=row=>[row.step.group,row.step.next,row.step.turn];
+
+test('operator first: register, send the notice, record the answer, done',()=>{
+ const channels=[registered('a')],items=[work('one','a')],records=state=>new Map([[channel('a'),{state,note:''}]]);
+ assert.deepEqual(brief(only({channels})),['mine','video','me']);
+ assert.deepEqual(brief(only({channels,items})),['mine','ask','me']);
+ for(const state of ['sent','waiting','replied'])assert.deepEqual(brief(only({channels,items,manual:records(state)})),['mine','answer','them']);
+ for(const state of ['agreed','agreedPromo'])assert.deepEqual(brief(only({channels,items,manual:records(state)})),['done','','none']);
+ assert.deepEqual(brief(only({channels,items,manual:records('closed')})),['mine','','none']);
+});
+test('creator first: ask, confirm the reply, register the video, done',()=>{
+ const application={id:'app',videoId:'newvideo001',status:'pending',at:5},videos=new Map([['newvideo001',{channelId:channel('b'),name:'b 제작자',title:'새 영상'}]]);
+ const asked=only({applications:[application],videos});
+ assert.deepEqual(brief(asked),['applied','ask','me']);assert.equal(asked.channelId,channel('b'));assert.equal(asked.registered,false);assert.equal(asked.application.title,'새 영상');
+ assert.deepEqual(brief(only({applications:[application],videos,asked:{app:1}})),['applied','answer','them']);
+ // The consent is saved with the channel. The application stays until its own video is public.
+ const agreed={channels:[registered('b')],manual:new Map([[channel('b'),{state:'agreed',note:APPLIED_NOTE+' · 답글'}]]),applications:[application],videos};
+ assert.deepEqual(brief(only(agreed)),['applied','video','me']);
+ const published=creatorRows({...agreed,items:[work('two','b',{episodes:[{videoId:'newvideo001'}]})]});
+ assert.deepEqual(published.finished,['app']);assert.deepEqual(brief(published.rows[0]),['done','','none']);assert.equal(published.rows[0].applied,true);
+});
+test('a creator who applied is never listed as registered by the operator first',()=>{
+ const items=[work('one','a')],videoId=items[0].episodes[0].videoId,channels=[registered('a')];
+ for(const status of ['pending','reviewed']){
+  const row=only({items,channels,applications:[{id:'app',videoId,status,at:1}]});
+  assert.deepEqual(brief(row),['applied','answer','me'],status);assert.equal(row.step.label,'동의 확인할 차례');
+ }
+ assert.equal(only({items,channels,applications:[{id:'app',videoId,status:'declined',at:1}]}).step.group,'mine');
+ assert.equal(only({items,channels:[registered('a',{ownerUid:'member'})]}).step.group,'applied');
+ assert.equal(only({items,channels,manual:new Map([[channel('a'),{state:'agreed',note:APPLIED_NOTE+' · 답글'}]])}).applied,true);
+});
+test('one creator may have a new application while the rest is done',()=>{
+ const items=[work('one','a')],manual=new Map([[channel('a'),{state:'agreed'}]]),videos=new Map([['secondwork1',{channelId:channel('a'),name:'a 제작자',title:'두 번째'}]]);
+ const row=only({items,channels:[registered('a')],manual,videos,applications:[{id:'app',videoId:'secondwork1',status:'pending',at:1}]});
+ assert.deepEqual(brief(row),['applied','video','me']);assert.equal(row.works.length,1);
+});
+test('studio applications wait for the reply with the number and keep the creator row',()=>{
+ const claim={id:'member',key:'@a',url:'https://www.youtube.com/@a',code:'x',at:Date.parse('2026-12-20')},items=[work('one','a')],channels=[registered('a')];
+ const {rows}=creatorRows({items,channels,claims:[claim]});
+ assert.deepEqual(rows.map(r=>r.key),['studio:member',channel('a')]);assert.equal(rows[0].name,'a 제작자');assert.deepEqual(brief(rows[0]),['applied','ask','me']);
+ assert.deepEqual(brief(only({claims:[claim],asked:{member:1}})),['applied','verify','them']);
+ const unknown=only({claims:[{...claim,key:'@제작',url:'https://www.youtube.com/@%EC%A0%9C%EC%9E%91'}]});assert.equal(unknown.name,'@제작');assert.equal(unknown.channelId,'');
+ assert.equal(only({claims:[{...claim,key:channel('a'),url:'https://www.youtube.com/channel/'+channel('a')}]}).channelId,channel('a'));
+});
+test('an address that is not the applied channel is neither opened nor approved, and never breaks the list',()=>{
+ const claim={id:'member',key:'@a',url:'https://www.youtube.com/@a',code:'x',at:1};assert.equal(claimAddress(claim),claim.url);
+ for(const url of ['https://www.youtube.com/@b','https://example.com/@a','javascript:alert(1)','https://www.youtube.com/@%E0%A4%A','',undefined]){
+  const row=only({claims:[{...claim,url}]});assert.deepEqual([row.application.url,row.channelId,row.name,...brief(row)],['','','','applied','drop','me'],String(url));
+ }
+});
+test('a refusal on either record wins and is never offered for publication',()=>{
+ const pending={state:'withdrawn',processedAt:null},settled={state:'withdrawn',processedAt:{}};
+ assert.equal(consentOf({state:'agreed'},pending),'withdrawing');assert.equal(consentOf({state:'agreed'},settled),'stopped');
+ assert.equal(consentOf({state:'declined'},{state:'agreed'}),'stopped');assert.equal(consentOf({state:'withdrawn'}),'stopped');
+ assert.equal(consentOf(undefined,{state:'agreed'}),'agreed');assert.equal(consentOf(undefined,undefined),'none');assert.equal(consentOf({state:'ready'}),'none');
+ const channels=[registered('a')],items=[work('one','a')],id=channel('a');
+ assert.deepEqual(brief(only({channels,items,online:new Map([[id,pending]])})),['stopped','stop','me']);
+ assert.deepEqual(brief(only({channels,items:[work('one','a',{hidden:true})],manual:new Map([[id,{state:'declined',note:'x'}]])})),['stopped','','none']);
+});
+test('hidden works are not called public and can be reopened only after an agreement',()=>{
+ const channels=[registered('a')],items=[work('one','a',{hidden:true})],id=channel('a');
+ const row=only({channels,items});assert.deepEqual(brief(row),['mine','','none']);assert.equal(row.step.label,'공개 작품 없음');
+ const manual=new Map([[id,{state:'agreed'}]]),applied=new Map([[id,{state:'agreed',note:APPLIED_NOTE}]]);
+ assert.deepEqual(brief(only({channels,items,manual})),['mine','work','me']);assert.deepEqual(brief(only({channels,items,manual:applied})),['applied','work','me']);
+ assert.deepEqual(brief(only({channels,manual})),['mine','video','me']);assert.deepEqual(brief(only({channels,manual:applied})),['applied','video','me']);
+ assert.equal(videoOwners(items).get(items[0].episodes[0].videoId).live,false);
+});
+test('works without a registered channel are listed too, and the operator’s turn comes first',()=>{
+ const items=[work('old','a',{addedAt:'2026-01-01'}),work('new','b',{addedAt:'2026-12-20'}),work('sent','c',{addedAt:'2026-12-24'}),{...work('lost','d'),sourceChannelId:''}];
+ const {rows}=creatorRows({items,manual:new Map([[channel('c'),{state:'sent'}]])});
+ assert.deepEqual(rows.map(r=>r.name),['b 제작자','a 제작자','c 제작자']);assert.ok(rows.every(r=>!r.registered));
+ assert.deepEqual(creatorRows(),{rows:[],finished:[]});
+});
+test('old addresses open the matching group and every group explains its order',()=>{
+ assert.deepEqual(['applied','mine','done','stopped','claims','consent','channels','constructor','',null].map(boardTab),['applied','mine','done','stopped','applied','stopped','','','','']);
+ assert.deepEqual(Object.keys(boardGuides),Object.keys(boardGroups));
+});
+test('a creator is found by name, work or applied video',()=>{
+ const row=only({items:[work('북부의 작은 태양','a',{creator:'리엘온'})]});
+ for(const word of ['리엘','작은태양','북부의 작은','',' '])assert.ok(matchesCreator(row,word),word);
+ assert.ok(!matchesCreator(row,'없는 이름'));
+});

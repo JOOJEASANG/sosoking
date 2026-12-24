@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {verificationNumber,claimComment,submissionComment,copyCommentAndOpen,resolveClaimChannel} from './flix-reply-verification.mjs';
+import {verificationNumber,claimComment,submissionComment,copyCommentAndOpen,resolveClaimChannel,resolveApplicationVideos} from './flix-reply-verification.mjs';
 const id='UC'+'a'.repeat(22),json=(data,ok=true)=>({ok,json:async()=>data});
 const api=(items,calls=[],ok=true)=>async url=>{calls.push(String(url));return String(url)==='/youtube-config.json'?json({publicApiKey:'public'}):json({items},ok)};
 test('verification number is short, stable and only made from a real claim code',()=>{
@@ -27,4 +27,12 @@ test('missing key, API failure or a mismatched channel never yields a channel',a
  await assert.rejects(resolveClaimChannel({key:'@a'},{fetcher:api([])}),/찾을 수 없습니다/);
  await assert.rejects(resolveClaimChannel({key:id},{fetcher:api([{id:'UC'+'b'.repeat(22),snippet:{title:'B'}}])}),/찾을 수 없습니다/);
  await assert.rejects(resolveClaimChannel({key:'javascript:'}),/주소/);
+});
+test('applied videos are named in one request and unknown ones are left out',async()=>{
+ const calls=[],found=await resolveApplicationVideos(['aaaaaaaaaaa','aaaaaaaaaaa','bbbbbbbbbbb','bad id'],{fetcher:api([{id:'aaaaaaaaaaa',snippet:{title:' 첫 작품 ',channelId:id,channelTitle:' 제작자 '}},{id:'zzzzzzzzzzz',snippet:{title:'x',channelId:id}},{id:'bbbbbbbbbbb',snippet:{title:'y',channelId:'wrong'}}],calls)});
+ assert.deepEqual([...found],[['aaaaaaaaaaa',{channelId:id,name:'제작자',title:'첫 작품'}]]);
+ assert.equal(calls.length,2);assert.equal(new URL(calls[1]).searchParams.get('id'),'aaaaaaaaaaa,bbbbbbbbbbb');
+ const none=[];assert.equal((await resolveApplicationVideos([],{fetcher:api([],none)})).size,0);assert.equal(none.length,0);
+ assert.equal((await resolveApplicationVideos(['aaaaaaaaaaa'],{fetcher:api([],[],false)})).size,0);
+ assert.equal((await resolveApplicationVideos(['aaaaaaaaaaa'],{fetcher:async()=>{throw Error('offline')}})).size,0);
 });

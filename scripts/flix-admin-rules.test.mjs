@@ -57,6 +57,23 @@ test('work approval is private, bound to verified recipient, immutable and admin
 
 test('channel claims cannot self approve and channel work is not public',async()=>{const admin=env.authenticatedContext('owner').firestore(),user=env.authenticatedContext('claim-user',{email_verified:true,firebase:{sign_in_provider:'google.com'}}).firestore(),guest=env.unauthenticatedContext().firestore(),claim=db=>doc(db,'flixCreatorClaims','claim-user'),channel='UC'+'z'.repeat(22);const d={key:'@test',url:'https://www.youtube.com/@test',code:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',state:'pending',updatedAt:serverTimestamp()};await assertSucceeds(setDoc(claim(user),d));await assertFails(getDoc(claim(guest)));await assertFails(setDoc(claim(user),{...d,state:'approved'}));await assertFails(setDoc(doc(user,'flixCreatorRoles','claim-user'),{channelId:channel,name:'test',enabled:true,updatedAt:serverTimestamp()}));await assertSucceeds(setDoc(claim(admin),{state:'approved',updatedAt:serverTimestamp()},{merge:true}))});
 
+// The operator's list of creators adds no permission of its own: every query and record it sends must already be allowed.
+test('the creators list can read every group and save an agreement, a notice and a refusal',async()=>{
+ const admin=env.authenticatedContext('owner').firestore(),other=env.authenticatedContext('ordinary').firestore(),channel='UC'+'l'.repeat(22),ref=doc(admin,'flixCreatorOutreach',channel);
+ for(const [name,...filters] of [['flixCreatorChannels'],['flixCreatorOutreach'],['flixCreatorConsent'],['flixSubmissions',where('kind','==','creator')],['flixCreatorClaims',where('state','==','pending')]]){
+  const list=db=>getDocs(query(collection(db,name),...filters,orderBy(documentId()),limit(30)));
+  await assertSucceeds(list(admin));await assertFails(list(other));
+ }
+ const record=state=>({name:'제작자',state,method:'channel',note:state==='sent'?'':'제작자 신청 · 채널 이름으로 달린 답글에서 확인 · https://www.youtube.com/watch?v=abcdefghijk',promoPostedAt:null,sentAt:serverTimestamp(),updatedAt:serverTimestamp()});
+ await assertFails(setDoc(ref,record('agreed')));
+ const channelFirst=writeBatch(admin);channelFirst.set(doc(admin,'flixCreatorChannels',channel),{name:'제작자',url:'https://www.youtube.com/channel/'+channel,ownerUid:'',updatedAt:serverTimestamp()});channelFirst.set(doc(admin,'flixCreatorChannelKeys',channel),{channelId:channel});
+ await assertSucceeds(channelFirst.commit());await assertSucceeds(setDoc(ref,record('sent')));
+ const {sentAt}=(await getDoc(ref)).data();await assertSucceeds(setDoc(ref,{...record('agreed'),sentAt}));
+ // A refusal is saved together with the list that no longer shows the works.
+ const catalog=doc(admin,'flixPublic','catalog'),revision=((await getDoc(catalog)).data()?.revision||0)+1,refusal=writeBatch(admin);
+ refusal.set(catalog,{json:'[]',revision,updatedAt:serverTimestamp()});refusal.set(doc(admin,'flixAutomation','catalogSignal'),{revision,updatedAt:serverTimestamp()});refusal.set(ref,{...record('withdrawn'),sentAt});
+ await assertSucceeds(refusal.commit());assert.equal((await getDoc(ref)).data().state,'withdrawn');
+});
 test('creator outreach records are admin-only and tied to registered channel',async()=>{const admin=env.authenticatedContext('owner').firestore(),member=env.authenticatedContext('outreach-member',{email_verified:true,firebase:{sign_in_provider:'google.com'}}).firestore(),guest=env.unauthenticatedContext().firestore(),channel='UC'+'o'.repeat(22),ref=db=>doc(db,'flixCreatorOutreach',channel);const d={name:'제작자',state:'ready',method:'none',note:'',sentAt:null,updatedAt:serverTimestamp()};await assertFails(setDoc(ref(admin),d));await assertSucceeds(setDoc(doc(admin,'flixCreatorChannels',channel),{name:'제작자',url:'https://www.youtube.com/channel/'+channel,ownerUid:'',updatedAt:serverTimestamp()}));await assertFails(setDoc(ref(member),d));await assertSucceeds(setDoc(ref(admin),d));await assertFails(getDoc(ref(guest)));await assertFails(getDoc(ref(member)));await assertFails(setDoc(ref(admin),{...d,state:'sent'}));await assertSucceeds(setDoc(ref(admin),{...d,state:'sent',method:'email',sentAt:serverTimestamp()}));await assertSucceeds(getDoc(ref(admin)));await assertFails(setDoc(ref(admin),{...d,state:'sent',method:'none',sentAt:serverTimestamp()}));await assertSucceeds(deleteDoc(ref(admin)))});
 
 import {readApprovalPages} from './flix-admin-lookup.mjs';
