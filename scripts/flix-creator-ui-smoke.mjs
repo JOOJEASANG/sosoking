@@ -20,7 +20,8 @@ try{
   if(width>=700&&width<=1000){assert.equal(await page.locator('#profiles').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);assert.equal(await page.locator('.directory-tools').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2)}
   for(const id of ['creatorSearch','creatorSort'])assert.ok(await page.locator('#'+id).evaluate(el=>{const s=getComputedStyle(el),r=el.getBoundingClientRect();return parseFloat(s.borderTopLeftRadius)>=8&&s.boxSizing==='border-box'&&s.colorScheme==='dark'&&r.right<=innerWidth+1&&r.left>=-1}),'creator directory control '+id+' at '+width);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'directory overflow '+width);
-  for(const a of await page.locator('header nav a').all())assert.ok((await a.boundingBox()).height>=44);
+  if(width<=1000)assert.ok(await page.locator('#publicBottomNav').isVisible()&&await page.locator('.public-nav').isHidden(),'one menu on phones');else assert.ok(await page.locator('.public-nav').isVisible());
+  for(const a of await page.locator('header nav a:visible').all())assert.ok((await a.boundingBox()).height>=44);
   await page.evaluate(async()=>{
    const {appendInterview}=await import('/creator-display.js');
    const root=document.querySelector('#detail');

@@ -88,12 +88,12 @@ try{
  await metricsPage.getByRole('button',{name:'작품',exact:true}).click();
  const metricsCard=metricsPage.locator('#listing .work[data-work="'+first.id+'"]').first();
  await metricsCard.locator('.youtube-counts').filter({hasText:'조회 123,456회'}).waitFor();
- assert.match(await metricsCard.locator('.youtube-counts').textContent(),/좋아요 789/);
+ assert.match(await metricsCard.locator('.youtube-counts').textContent(),/^YouTube (?:대표 )?조회 123,456회$/,'cards show one short figure');
  await metricsPage.locator('#advancedFilters > summary').click();
  await metricsPage.locator('#sortFilter').selectOption('ytViews');
  assert.equal(await metricsPage.locator('#sortFilter').inputValue(),'ytViews');
  assert.equal(await metricsPage.locator('#listing .work').first().getAttribute('data-work'),first.id);
- await metricsPage.locator('#sortFilter').selectOption('ytLikes');
+ await metricsPage.locator('#sortFilter').selectOption('ytLikes');assert.match(await metricsCard.locator('.youtube-counts').textContent(),/좋아요 789$/,'sorting by likes shows likes');
  assert.equal(await metricsPage.locator('#listing .work').first().getAttribute('data-work'),first.id);
  await metricsCard.click();
  await metricsPage.locator('#youtubeOriginalStats').filter({hasText:'조회 123,456회'}).waitFor();
@@ -111,7 +111,7 @@ try{
  const geometry=await layoutPage.locator('#budgetResults .work').evaluateAll(rows=>rows.map(r=>({top:r.querySelector('.art').getBoundingClientRect().top,height:r.querySelector('.art').getBoundingClientRect().height,meta:r.querySelector('.episode-card-meta').textContent})));
  assert.ok(geometry.every(g=>g.height>0));assert.equal(await layoutPage.locator('#budgetResults .work[data-position="center"]').count(),1);const centered=await layoutPage.locator('#budgetResults .work[data-position="center"]').evaluate(e=>{const a=e.getBoundingClientRect(),b=e.parentElement.getBoundingClientRect();return Math.abs((a.left+a.right-b.left-b.right)/2)});assert.ok(centered<2);
  assert.ok(geometry.every(x=>!/장군님|북부대공/.test(x.meta)));
- assert.match(await layoutPage.locator('#budgetResults .youtube-counts').nth(1).textContent(),/좋아요 정보 없음/);
+ assert.match(await layoutPage.locator('#budgetResults .youtube-counts').nth(1).textContent(),/^YouTube 조회 2,000회$/);
  await layoutPage.setViewportSize({width:390,height:840});
  const activeId=await layoutPage.locator('#budgetResults .work[data-position="center"]').getAttribute('data-work');await layoutPage.locator('#budgetNext').click();assert.notEqual(await layoutPage.locator('#budgetResults .work[data-position="center"]').getAttribute('data-work'),activeId);await layoutPage.locator('#budgetPrev').click();assert.equal(await layoutPage.locator('#budgetResults .work[data-position="center"]').getAttribute('data-work'),activeId);const sideCard=layoutPage.locator('#budgetResults .work[data-position="right"]');await sideCard.scrollIntoViewIfNeeded();await layoutPage.waitForFunction(()=>{const e=document.querySelector('#budgetResults .work[data-position="right"]');if(!e)return false;const r=e.getBoundingClientRect();return e.getAnimations().every(a=>a.playState!=='running')&&e.contains(document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2))});await sideCard.click();assert.notEqual(await layoutPage.locator('#budgetResults .work[data-position="center"]').getAttribute('data-work'),activeId);assert.ok(await layoutPage.locator('#watch').isHidden());const checkBudgetBounds=async()=>{
   await layoutPage.waitForFunction(()=>[...document.querySelectorAll('#budgetResults .work')].every(e=>e.getAnimations().every(a=>a.playState!=='running')));

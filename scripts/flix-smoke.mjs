@@ -42,7 +42,7 @@ import {chromium} from 'playwright';import http from 'node:http';import fs from 
  await classButton('전체').click();
 
  // Compact tools and the unified filter remain accessible on phone screens.
- const quickGeometry=async(tab,width)=>{await page.setViewportSize({width,height:840});await page.locator('#mainNav [data-tab="'+tab+'"]').click();const items=await page.locator('#quickTools>button:not(#installApp):visible').evaluateAll(nodes=>nodes.map(b=>{const r=b.getBoundingClientRect(),icon=b.querySelector('.quick-icon'),short=b.querySelector('.quick-short');return {top:r.top,left:r.left,right:r.right,width:r.width,height:r.height,icon:getComputedStyle(icon).display,short:getComputedStyle(short).display}}));assert.equal(items.length,4);assert.ok(items.every(b=>Math.abs(b.top-items[0].top)<=1&&b.width>=44&&b.height>=44&&b.icon!=='none'&&b.short!=='none'));assert.ok(items.every((b,i)=>!i||items[i-1].right<=b.left));if(tab==='browse'||tab==='search'){const a=await page.locator('#statusFilter').boundingBox(),b=await page.locator('#timeFilter').boundingBox();assert.ok(a&&b&&Math.abs(a.y-b.y)<=1&&a.x+a.width<=b.x+1&&a.height>=44&&b.height>=44);assert.equal(await page.locator('#statusFilter option[value=""]').textContent(),'연재 상태');assert.equal(await page.locator('#timeFilter option[value=""]').textContent(),'회차 시청 시간');assert.equal(await page.locator('#statusFilter').inputValue(),'');assert.equal(await page.locator('#timeFilter').inputValue(),'')}};
+ const quickGeometry=async(tab,width)=>{await page.setViewportSize({width,height:840});await page.locator('#mainNav [data-tab="'+tab+'"]').click();if(tab!=='home')assert.ok(await page.locator('#quickTools').isHidden(),'quick menu stays on home');else{const items=await page.locator('#quickTools>button:not(#installApp):visible').evaluateAll(nodes=>nodes.map(b=>{const r=b.getBoundingClientRect(),icon=b.querySelector('.quick-icon'),short=b.querySelector('.quick-short');return {top:r.top,left:r.left,right:r.right,width:r.width,height:r.height,icon:getComputedStyle(icon).display,short:getComputedStyle(short).display}}));assert.equal(items.length,4);assert.ok(items.every(b=>Math.abs(b.top-items[0].top)<=1&&b.width>=44&&b.height>=44&&b.icon!=='none'&&b.short!=='none'));assert.ok(items.every((b,i)=>!i||items[i-1].right<=b.left))}if(tab==='browse'||tab==='search'){const a=await page.locator('#statusFilter').boundingBox(),b=await page.locator('#timeFilter').boundingBox();assert.ok(a&&b&&Math.abs(a.y-b.y)<=1&&a.x+a.width<=b.x+1&&a.height>=44&&b.height>=44);assert.equal(await page.locator('#statusFilter option[value=""]').textContent(),'연재 상태');assert.equal(await page.locator('#timeFilter option[value=""]').textContent(),'회차 시청 시간');assert.equal(await page.locator('#statusFilter').inputValue(),'');assert.equal(await page.locator('#timeFilter').inputValue(),'')}};
  for(const width of [320,360,412,600])for(const tab of ['home','browse','latest','search'])await quickGeometry(tab,width);
  await page.setViewportSize({width:1280,height:840});await page.locator('#mainNav [data-tab="home"]').click();assert.ok(await page.locator('#quickTools [data-tab="creator"] .quick-label').isVisible());assert.ok(await page.locator('#quickTools [data-tab="creator"] .quick-icon').isVisible());
  await page.setViewportSize({width:412,height:840});
@@ -86,8 +86,9 @@ assert.ok(await page.locator('#listing .work').count()>1);
 assert.ok(await page.locator('#resetFilters').isHidden());
 await page.locator('#search').fill('서초동');
 await page.locator('#listing .work').first().click();
-await page.locator('#jumpEpisodes').click();
-assert.equal(await page.evaluate(()=>document.activeElement.id),'episodePanel');
+{const top=async id=>(await page.locator('#'+id).boundingBox()).y;assert.ok(await top('playerBox')<await top('episodePanel')&&await top('episodePanel')<await top('watchExtra'),'phone order: video, episodes, details');}
+await page.locator('#jumpExtra').click();
+assert.equal(await page.evaluate(()=>document.activeElement.id),'watchExtra');
 await page.locator('#jumpPlayer').click();
 await page.goBack();
 await page.locator('#search').waitFor();
@@ -146,6 +147,7 @@ await page.getByRole('button',{name:'홈',exact:true}).click();await page.getByR
  for(const [width,height] of [[320,700],[360,800],[390,844],[412,840],[768,1024],[820,1180],[840,412],[1000,700],[1024,768],[1180,820],[1280,800],[1440,900]]){
    await page.setViewportSize({width,height});
    for(const name of tabs){
+     if(name==='creator')await page.locator('#mainNav [data-tab="home"]').click(); // The quick menu lives on home.
      await page.locator('button[data-tab="'+name+'"]').first().click();
      await audit(width+'x'+height+' '+name);
      if(name==='browse'&&width>=700&&width<=1000){const grid=page.locator('#listing .grid').first();if(await grid.isVisible())assert.equal(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),3,'tablet browse columns')}

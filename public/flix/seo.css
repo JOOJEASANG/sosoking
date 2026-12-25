@@ -128,3 +128,6 @@
 [data-live-story] strong{color:#94e6d3}
 [data-live-story] summary{cursor:pointer;font-weight:700;padding:12px 0}
 [data-live-story] p{white-space:pre-line;overflow-wrap:anywhere}
+
+/* The bottom menu already offers these links on phones. */
+@media(max-width:1000px){body:has(#publicBottomNav):not(.private-studio) .public-nav{display:none}}
