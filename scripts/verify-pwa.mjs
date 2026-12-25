@@ -42,6 +42,7 @@ const html=read('index.html');
 assert.match(html,/<link\b[^>]*rel="manifest"[^>]*href="\/manifest\.webmanifest(?:\?[^\"]*)?"/);
 assert.match(html,/<link\b[^>]*rel="apple-touch-icon"[^>]*href="\/icons\/ai-brand-180\.png(?:\?[^"]*)?"/);
 assert.match(html,/<script\b[^>]*src="\/viewer-entry\.js(?:\?[^\"]*)?"/);
+assert.match(read('viewer-entry.js'),/const MODULES=\["\/cloud-catalog\.js","\/flix\.js/,'The viewer must know which modules to fetch together');
 assert.match(read('register-sw.js'),/serviceWorker\.register\('\/sw\.js'\)/);
 // The current app deliberately drops legacy caches rather than serving stale
 // offline catalogs or authentication responses through a fetch handler.

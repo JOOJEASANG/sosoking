@@ -23,7 +23,7 @@ for(const address of urls){
  const url=new URL(address);
  assert.equal(url.origin,origin,'Incorrect canonical domain');
  assert.equal(url.search+url.hash,'');
- assert.ok(url.pathname==='/'||/^\/(?:works|creators|category|completed|series|binge|latest)\//.test(url.pathname),address);
+ assert.ok(url.pathname==='/'||/^\/(?:works|creators|category|completed|series|binge|latest|for-creators)\//.test(url.pathname),address);
  const html=read(path.join(url.pathname,'index.html'));
  assert.match(html,/<html\b[^>]*\slang="ko"(?=\s|>)[^>]*>/,address+" must declare its language");
  assert.match(html,/<meta name="description" content="[^"]+"/);
@@ -51,7 +51,9 @@ const routes=JSON.parse(home.match(/id="seoRoutes">([\s\S]*?)<\/script>/)?.[1]||
 assert.deepEqual(routes?.works,works.map(work=>work.id));
 assert.equal(routes?.creators&&Object.keys(routes.creators).length,creators.size);
 assert.ok(read('robots.txt').includes('Sitemap: '+origin+'/sitemap.xml'));
-assert.match(read('robots.txt'),/Disallow: \/admin\//);
+// One uninterrupted group: some crawlers end a group at the first blank line.
+assert.match(read('robots.txt'),/^User-agent: \*\nAllow: \/\nDisallow: \/admin\/\n/);
+for(const route of ['/terms/','/privacy/','/creator-studio/']){const html=read(route+'index.html');assert.ok(html.includes('<link rel="canonical" href="'+origin+route+'">'),'Missing canonical: '+route);assert.match(html,/<meta name="description" content="[^"]+"/)}
 assert.match(read('admin/index.html'),/noindex,nofollow/);
 assert.match(read('rights/index.html'),/noindex,follow/);
 // Check local links/assets and unique element IDs on every shipped HTML page.

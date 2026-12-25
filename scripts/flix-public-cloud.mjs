@@ -1,21 +1,21 @@
-import {getFirestore,doc,getDocFromServer,onSnapshot} from 'firebase/firestore';
-import {firebaseApp} from './flix-firebase-client.mjs';
 import {validateCatalog} from './flix-catalog-validation.mjs';
+import {documentReader} from './flix-public-documents.mjs';
+import {validateGenreSettings} from '../public/flix/classification.js';
 import {validYoutubeSnapshot,verticalVideoIds} from '../public/flix/youtube-counts.js';
 import {cachedRead,CATALOG_CACHE,RECOMMENDATIONS_CACHE,CATALOG_TTL,RECOMMENDATIONS_TTL} from '../public/flix/data-cache.js';
 
+// PUBLIC_PROJECT is set by scripts/build.mjs for published builds only, so local copies and tests never read live data.
+const client=()=>import('/cloud-live.js');
+const readDocument=documentReader({project:PUBLIC_PROJECT,client});
+const savedJson=data=>data?JSON.parse(data.json):null;
+
 export function readPublicCatalog({force=false}={}) {
-  return cachedRead(CATALOG_CACHE,async()=>{
-    const db=getFirestore(await firebaseApp()),snap=await getDocFromServer(doc(db,'flixPublic','catalog'));
-    return snap.exists()?JSON.parse(snap.data().json):null;
-  },{ttl:CATALOG_TTL,force,validate:value=>value===null?null:validateCatalog(value)});
+  return cachedRead(CATALOG_CACHE,async()=>savedJson(await readDocument('catalog')),{ttl:CATALOG_TTL,force,validate:value=>value===null?null:validateCatalog(value)});
 }
 
 export function readRecommendations({force=false}={}) {
   return cachedRead(RECOMMENDATIONS_CACHE,async()=>{
-    const db=getFirestore(await firebaseApp()),snap=await getDocFromServer(doc(db,'flixPublic','recommendations'));
-    if(!snap.exists())return null;
-    const d=snap.data();if(d.version!=='editorial-watch-v2')return null;
+    const d=await readDocument('recommendations');if(d?.version!=='editorial-watch-v2')return null;
     return {ranked:d.ranked,popular:d.popular,monthlyPopular:d.monthlyPopular,newWorks:d.newWorks,youtubeStats:validYoutubeSnapshot(d.youtubeStats),verticalVideos:verticalVideoIds(d.verticalVideos)};
   },{ttl:RECOMMENDATIONS_TTL,force,validate:d=>{
     if(d===null)return null;if(!d||typeof d!=='object')throw Error('Invalid recommendations');
@@ -24,17 +24,12 @@ export function readRecommendations({force=false}={}) {
   }});
 }
 
-import {validateGenreSettings} from '../public/flix/classification.js';
 export function readGenreSettings({force=false}={}){
- return cachedRead('sosoking.flix.genre-settings.v1',async()=>{
-  const db=getFirestore(await firebaseApp()),snap=await getDocFromServer(doc(db,'flixPublic','genreSettings'));
-  return snap.exists()?JSON.parse(snap.data().json):null;
- },{ttl:CATALOG_TTL,force,validate:validateGenreSettings});
+ return cachedRead('sosoking.flix.genre-settings.v1',async()=>savedJson(await readDocument('genreSettings')),{ttl:CATALOG_TTL,force,validate:validateGenreSettings});
 }
 
 export async function watchGenreSettings(onChange){
- const db=getFirestore(await firebaseApp());
- return onSnapshot(doc(db,'flixPublic','genreSettings'),snap=>{if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;try{onChange(validateGenreSettings(snap.exists()?JSON.parse(snap.data().json):null))}catch{}},()=>{});
+ return (await client()).watchDocument('genreSettings',data=>{try{onChange(validateGenreSettings(savedJson(data)))}catch{}});
 }
 
-export async function readFreshGenreCatalog(){const db=getFirestore(await firebaseApp()),snap=await getDocFromServer(doc(db,'flixPublic','catalog'));return snap.exists()?validateCatalog(JSON.parse(snap.data().json)):null}
+export async function readFreshGenreCatalog(){const value=savedJson(await readDocument('catalog'));return value?validateCatalog(value):null}

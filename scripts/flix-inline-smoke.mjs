@@ -26,6 +26,9 @@ async function check([width,height,touch,inline]){
   await page.evaluate(()=>window.mockPlayer.play());const loads=s.loads;
   for(const id of ['reverse','spoiler','reverse','spoiler'])await page.locator('#'+id).evaluate(el=>el.click());
   await page.waitForTimeout(80);s=await state();assert.equal(s.loads,loads,'frame untouched '+name);assert.equal(s.rows,total);assert.equal(s.order,2);
+  // Tapping the playing row again only brings its player back into view.
+  const count=await page.evaluate(()=>window.made.length);await page.evaluate(()=>window.scrollTo(0,0));await rows.nth(2).evaluate(b=>b.click());await page.waitForTimeout(80);
+  s=await state();assert.equal(await page.evaluate(()=>window.made.length),count,'the playing row is not reloaded '+name);assert.equal(s.loads,loads);assert.ok(s.wrap.top>=s.header-1&&s.wrap.top<s.floor,'its player is shown again '+name);
   await rows.nth(2).scrollIntoViewIfNeeded();
   // The next episode follows without leaving the full screen.
   await page.locator('#full').click();const full=()=>page.evaluate(()=>!!document.fullscreenElement||document.querySelector('#cinema').classList.contains('cinema-fallback'));await page.waitForFunction(()=>document.fullscreenElement||document.querySelector('#cinema').classList.contains('cinema-fallback'));
@@ -37,7 +40,7 @@ async function check([width,height,touch,inline]){
   if(shots)await page.screenshot({path:path.join(shots,'inline-upright-'+width+'.png')});
   await page.evaluate(()=>{window.mockPlayer.play();window.mockPlayer.end()});await made(5);await page.waitForTimeout(80);s=await state();visible('following episode');
   await page.locator('#jumpPlayer').click();s=await state();assert.ok(s.wrap.top>=s.header-1);
-  await page.locator('#prev').click();await made(4);assert.equal((await state()).inList,false,'top buttons use the top player '+name);
+  await page.locator('#prev').click();await made(4);s=await state();assert.equal(s.inList,false,'top buttons use the top player '+name);assert.ok(s.wrap.bottom>0&&s.wrap.top<s.floor,'the top player is shown '+name);
   await rows.nth(1).click();await made(1);await page.locator('#back').click();await page.waitForFunction(()=>document.querySelector('#watch').hidden);assert.equal((await state()).inList,false,'closing restores the page '+name);
  }
  assert.deepEqual(errors,[]);await context.close();

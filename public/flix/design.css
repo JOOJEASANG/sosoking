@@ -5,8 +5,8 @@
 
 /* Home hero: the artwork leads, selectors recede. Buttons keep a 44px touch target. */
 #hero.hero,#hero{border-radius:18px;border-color:var(--soft-line)}
-#hero .hero-copy h1[data-length=long]{font-size:clamp(22px,3vw,36px);letter-spacing:-.8px;line-height:1.3}
-#hero .hero-copy h1[data-length=xlong]{font-size:clamp(18px,2.2vw,27px);letter-spacing:-.4px;line-height:1.4}
+#hero .hero-copy h2[data-length=long]{font-size:clamp(22px,3vw,36px);letter-spacing:-.8px;line-height:1.3}
+#hero .hero-copy h2[data-length=xlong]{font-size:clamp(18px,2.2vw,27px);letter-spacing:-.4px;line-height:1.4}
 #mainContent #hero .hero-actions .primary{border-color:#fff}
 #mainContent #hero .hero-controls{margin-top:8px;align-items:center}
 #mainContent #hero .hero-controls button:not(.hero-pause){position:relative;background:none;border-color:transparent;font-size:0}
@@ -68,6 +68,34 @@ html body .public-header .public-nav a[href][aria-current=page]{background:#3a24
  html body.seo-page .seo-card-body{padding:10px 11px 13px}
  html body.seo-page .seo-card-body strong{font-size:14px}
  html body.seo-page .seo-card-action{display:none}
+}
+
+/* While the works load, only the heading and one placeholder shaped like the coming screen are shown,
+   so nothing jumps when they appear. index.html sets data-loading and flix.js removes it. */
+html[data-loading] .intro>:not(#brandIntro),html[data-loading]:not([data-loading=home]) .intro{display:none}
+html[data-loading] .catalog-loading{min-height:100vh;margin:0;padding:0;border:0;background:none}
+html[data-loading] .loading-main{display:grid;align-content:center;justify-items:center;width:100%;min-height:130px}
+html[data-loading=home] .loading-main{min-height:390px;aspect-ratio:2.8;border:1px solid var(--soft-line);border-radius:18px;background:#14161e}
+html[data-loading=watch] .loading-cards{grid-template-columns:minmax(0,1fr) 340px;gap:22px;margin-top:0}
+html[data-loading=watch] .loading-cards i:nth-child(2){aspect-ratio:auto}
+html[data-loading=watch] .loading-cards i:nth-child(n+3){display:none}
+@media(max-width:1000px){
+ html[data-loading=home] .loading-main{min-height:350px}
+ html[data-loading=watch] .loading-cards{grid-template-columns:1fr;gap:12px}
+ html[data-loading=watch] .loading-cards i:nth-child(n+2){display:block;aspect-ratio:auto;height:64px}
+}
+@media(max-width:600px){html[data-loading=home] .loading-main{min-height:360px;aspect-ratio:auto}}
+#mainContent .catalog-loading button{margin-top:16px}
+
+/* Phones and tablets: small links, check boxes and fold-outs also get a 44px touch area. */
+@media(max-width:1000px){
+ #mainContent :is(#watch .actions label,#episodePanel>label,#calendarPanel .binge-heading label){display:flex;align-items:center;gap:8px;min-height:44px;margin-block:0}
+ #mainContent input[type=checkbox]{flex:none;width:18px;height:18px}
+ #mainContent :is(#creator button,#ytLoad,#resetLocalReport,#classMore,#myTools button,#calendarPanel button,.budget-buttons button,.chips button){min-height:44px}
+ #mainContent .calendar-nav button{min-width:44px}
+ :is(#advancedFilters,#myTools details,#rightsVideoMode)>summary{padding-block:11px}
+ html body :is(.public-brand,.seo-footer-brand,.footer-brand){display:inline-flex;align-items:center;min-height:44px}
+ html body.seo-page main .seo-nav a[href]{min-height:44px}
 }
 
 .not-found{min-height:80vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px}

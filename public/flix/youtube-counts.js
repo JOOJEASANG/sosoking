@@ -31,6 +31,11 @@ export function youtubeCountDisplay(index,id,now=Date.now()){
  const parts=[s.views===null?'조회수 정보 없음':'조회 '+s.views.toLocaleString('ko-KR')+'회',s.likes===null?'좋아요 정보 없음':'좋아요 '+s.likes.toLocaleString('ko-KR')];
  return 'YouTube '+parts.join(' · ');
 }
+// Cards show one short figure; the watch page keeps the full statistics.
+export function youtubeCountCompact(index,id,{likes=false}={},now=Date.now()){
+ const s=youtubeValue(index,id,now),n=likes?s?.likes:s?.views;
+ return n===undefined||n===null?'':'YouTube '+(likes?'좋아요 ':'조회 ')+n.toLocaleString('ko-KR')+(likes?'':'회');
+}
 // Upright originals are stored apart from the counts, whose saved format is fixed by the database rules.
 export function verticalVideoIds(value){return Array.isArray(value)?[...new Set(value.filter(videoId))].slice(0,YOUTUBE_STATS_LIMIT):[]}
 export function verticalVideos(items,metadata,previous=[]){

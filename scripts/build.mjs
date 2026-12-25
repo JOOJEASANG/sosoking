@@ -2,11 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {Resvg} from '@resvg/resvg-js';
-import {build as bundle} from 'esbuild';
+import {build} from 'esbuild';
 import {generateSeo,publicHeader} from './flix-seo.mjs';
 import {publicCatalogSnapshot} from '../public/flix/publication-view.js';
 import {validateCatalog} from './flix-catalog-validation.mjs';
 const src='public/flix',dest='dist-public';
+// Published builds (FLIX_SEO_CATALOG) read the public lists directly; other copies never contact live data.
+const publicProject=process.env.FLIX_SEO_CATALOG?JSON.parse(fs.readFileSync('.firebaserc','utf8')).projects.default:'';
+const bundle=options=>build({...options,external:[...options.external||[],'/cloud-live.js'],define:{PUBLIC_PROJECT:JSON.stringify(publicProject)}});
 const asset=fs.readFileSync(path.join(src,'brand-icon-source.jpg'));
 const logo=fs.readFileSync(path.join(src,'brand-logo.webp'));
 function gitHash(bytes){return createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')}
@@ -48,6 +51,7 @@ fs.copyFileSync('scripts/flix-catalog-validation.mjs',path.join(adminDir,'valida
 await bundle({entryPoints:['flix-review/admin/online.js'],outfile:path.join(adminDir,'online.js'),bundle:true,format:'esm',platform:'browser',external:['./admin.js'],minify:true});
 await bundle({entryPoints:['scripts/flix-member-auth.mjs'],outfile:path.join(dest,'member-auth.js'),bundle:true,format:'esm',platform:'browser',minify:true});
 await bundle({entryPoints:['scripts/flix-public-cloud.mjs'],outfile:path.join(dest,'cloud-catalog.js'),bundle:true,format:'esm',platform:'browser',minify:true});
+await bundle({entryPoints:['scripts/flix-public-live.mjs'],outfile:path.join(dest,'cloud-live.js'),bundle:true,format:'esm',platform:'browser',minify:true});
 console.log('Online admin and public catalog client built');
 
 await bundle({entryPoints:['scripts/flix-analytics.mjs'],outfile:path.join(dest,'viewer-analytics.js'),bundle:true,format:'esm',platform:'browser',minify:true});
@@ -81,3 +85,15 @@ const creatorAdmin=path.join(dest,'admin','creators');fs.mkdirSync(creatorAdmin,
 // Load one shared link-button system after all page-specific styles, including generated SEO routes.
 function polishPageLinks(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())polishPageLinks(file);else if(entry.name.endsWith('.html')){let html=fs.readFileSync(file,'utf8');if(!/<head\b[^>]*>[\s\S]*?<\/head>/i.test(html))throw Error('Missing explicit HTML head: '+file);if(process.env.FLIX_SEO_CATALOG&&html.includes('id="seoWorkContent"')){html=html.replace('<html lang="ko">','<html lang="ko" data-live-catalog="required">');html=html.replace(/<a class="original-link" href="([^"]+)"/g,'<a class="original-link" data-verified-href="$1" aria-disabled="true"');}html=html.replace('</head>','<link rel="stylesheet" href="/link-buttons.css?v=footer20261203"></head>');if(!file.startsWith(path.join(dest,'admin')+path.sep))html=html.replace('</head>','<link rel="stylesheet" href="/design.css?v=20261222"></head>');if(file===path.join(dest,'admin','index.html')||file===path.join(dest,'admin','creators','index.html'))html=html.replace('</head>','<link rel="stylesheet" href="/admin-mobile-nav.css?v=uniform20261206b"></head>');fs.writeFileSync(file,html)}}}
 polishPageLinks(dest);
+
+// Tell the viewer's entry which modules to fetch together. The list follows the real imports, so it cannot go stale.
+const viewerEntry=path.join(dest,'viewer-entry.js'),entrySource=fs.readFileSync(viewerEntry,'utf8');
+const viewerModules=new Set(['/cloud-catalog.js']);
+(function collect(address){
+ if(viewerModules.has(address))return;viewerModules.add(address);
+ const source=fs.readFileSync(path.join(dest,address.split('?')[0]),'utf8');
+ for(const [,target] of source.matchAll(/\b(?:import|export)\s*(?:[\w$*{},\s]+?\bfrom\s*)?'(\.\/[^']+)'/g)){const url=new URL(target,'https://sosoking.co.kr'+address);collect(url.pathname+url.search)}
+})(entrySource.match(/import\('(\/flix\.js[^']*)'\)/)[1]);
+if(!entrySource.includes('const MODULES=[];'))throw Error('Viewer entry module list missing');
+fs.writeFileSync(viewerEntry,entrySource.replace('const MODULES=[];',()=>'const MODULES='+JSON.stringify([...viewerModules])+';'));
+console.log('Viewer modules fetched together:',viewerModules.size);

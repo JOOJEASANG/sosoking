@@ -109,6 +109,22 @@ test('a current lookup with a YouTube API failure still fails the worker',async(
  assert.equal(r.exitCode,1);
 });
 
+test('a wrong link is answered in the admin screen without failing the scheduled worker',async()=>{
+ const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0};
+ const video=title=>async url=>({ok:true,json:async()=>({items:url.pathname.endsWith('/videos')?[{id:'abcdefghijk',snippet:{title,channelTitle:'공식 채널',channelId:'UC'+'a'.repeat(22),publishedAt:'2026-11-30T00:00:00Z',description:'AI 제작'},status:{privacyStatus:'public',embeddable:true},contentDetails:{duration:'PT10M'},statistics:{}}]:[]})});
+ for(const [links,fetcher,notice] of [
+  ['series:abcdefghijk',video('별빛 여행 7화'),/본편 1화 링크/],
+  ['series:https://www.youtube.com/@official',video('별빛 여행 1화'),/1화 영상 링크 한 개만/],
+  ['https://example.com/video',video('별빛 여행 1화'),/유튜브 주소만/],
+  ['https://www.youtube.com/@missing',video('별빛 여행 1화'),/채널을 찾을 수 없습니다/],
+ ]){
+  const lookup={owner:'admin',id:'wrong-link-lookup',status:'pending',links,requestedAt:stamp(now)};
+  const r=await runWorker({'flixAutomation/scanState':state,'flixAutomation/lookup':lookup,'admins/admin':{enabled:true}},{YOUTUBE_API_KEY:'test-only'},async u=>fetcher(new URL(u)));
+  assert.equal(r.rows.get('flixAutomation/lookup').status,'error');assert.match(r.rows.get('flixAutomation/lookup').error,notice);
+  assert.equal(r.exitCode,0,links);
+ }
+});
+
 test('empty catalog performs no automatic discovery',async()=>{const r=await runWorker({'flixPublic/catalog':{json:'[]',revision:1}},{YOUTUBE_API_KEY:'test-only'},async()=>{throw Error('No discovery API calls expected')});assert.equal(r.exitCode,0);assert.equal(r.rows.get('flixAutomation/report').candidateCount,0);assert.equal(r.rows.get('flixAutomation/report').general,'[]')});
 
 test('manual catalog publication refreshes video counts even within six hours',async()=>{

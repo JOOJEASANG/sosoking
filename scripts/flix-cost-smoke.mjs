@@ -72,6 +72,13 @@ try{
  await delayed.locator('#refreshCatalog').click();assert.match(await delayed.locator('#catalogRefreshStatus').textContent(),/방금 확인/);await delayed.close();
 
 
+ // The notice about a missing shared episode survives genre settings that arrive after the list.
+ const missing=await viewer();
+ await missing.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(items)+'}export async function readRecommendations(){return null}export function readGenreSettings(){return new Promise(r=>window.resolveGenres=r)}'}));
+ await missing.goto(base+'/?work='+first.id+'&ep=999');await missing.locator('.shared-link').filter({hasText:'요청한 회차는 현재 공개 목록에 없습니다'}).waitFor();
+ await missing.evaluate(()=>{document.querySelector('.shared-link').dataset.old='1';window.resolveGenres(null)});
+ await missing.waitForFunction(()=>!document.querySelector('.shared-link[data-old]'));assert.equal(await missing.locator('.shared-link').count(),1,'the shared-link notice must survive a list refresh');await missing.close();
+
  // Reuse the existing public recommendations response; no per-video network reads.
  const metricsPage=await viewer({viewport:{width:390,height:840}});
  const metricsVideoId=first.episodes[0].videoId;
@@ -81,12 +88,12 @@ try{
  await metricsPage.getByRole('button',{name:'작품',exact:true}).click();
  const metricsCard=metricsPage.locator('#listing .work[data-work="'+first.id+'"]').first();
  await metricsCard.locator('.youtube-counts').filter({hasText:'조회 123,456회'}).waitFor();
- assert.match(await metricsCard.locator('.youtube-counts').textContent(),/좋아요 789/);
+ assert.match(await metricsCard.locator('.youtube-counts').textContent(),/^YouTube (?:대표 )?조회 123,456회$/,'cards show one short figure');
  await metricsPage.locator('#advancedFilters > summary').click();
  await metricsPage.locator('#sortFilter').selectOption('ytViews');
  assert.equal(await metricsPage.locator('#sortFilter').inputValue(),'ytViews');
  assert.equal(await metricsPage.locator('#listing .work').first().getAttribute('data-work'),first.id);
- await metricsPage.locator('#sortFilter').selectOption('ytLikes');
+ await metricsPage.locator('#sortFilter').selectOption('ytLikes');assert.match(await metricsCard.locator('.youtube-counts').textContent(),/좋아요 789$/,'sorting by likes shows likes');
  assert.equal(await metricsPage.locator('#listing .work').first().getAttribute('data-work'),first.id);
  await metricsCard.click();
  await metricsPage.locator('#youtubeOriginalStats').filter({hasText:'조회 123,456회'}).waitFor();
@@ -104,7 +111,7 @@ try{
  const geometry=await layoutPage.locator('#budgetResults .work').evaluateAll(rows=>rows.map(r=>({top:r.querySelector('.art').getBoundingClientRect().top,height:r.querySelector('.art').getBoundingClientRect().height,meta:r.querySelector('.episode-card-meta').textContent})));
  assert.ok(geometry.every(g=>g.height>0));assert.equal(await layoutPage.locator('#budgetResults .work[data-position="center"]').count(),1);const centered=await layoutPage.locator('#budgetResults .work[data-position="center"]').evaluate(e=>{const a=e.getBoundingClientRect(),b=e.parentElement.getBoundingClientRect();return Math.abs((a.left+a.right-b.left-b.right)/2)});assert.ok(centered<2);
  assert.ok(geometry.every(x=>!/장군님|북부대공/.test(x.meta)));
- assert.match(await layoutPage.locator('#budgetResults .youtube-counts').nth(1).textContent(),/좋아요 정보 없음/);
+ assert.match(await layoutPage.locator('#budgetResults .youtube-counts').nth(1).textContent(),/^YouTube 조회 2,000회$/);
  await layoutPage.setViewportSize({width:390,height:840});
  const activeId=await layoutPage.locator('#budgetResults .work[data-position="center"]').getAttribute('data-work');await layoutPage.locator('#budgetNext').click();assert.notEqual(await layoutPage.locator('#budgetResults .work[data-position="center"]').getAttribute('data-work'),activeId);await layoutPage.locator('#budgetPrev').click();assert.equal(await layoutPage.locator('#budgetResults .work[data-position="center"]').getAttribute('data-work'),activeId);const sideCard=layoutPage.locator('#budgetResults .work[data-position="right"]');await sideCard.scrollIntoViewIfNeeded();await layoutPage.waitForFunction(()=>{const e=document.querySelector('#budgetResults .work[data-position="right"]');if(!e)return false;const r=e.getBoundingClientRect();return e.getAnimations().every(a=>a.playState!=='running')&&e.contains(document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2))});await sideCard.click();assert.notEqual(await layoutPage.locator('#budgetResults .work[data-position="center"]').getAttribute('data-work'),activeId);assert.ok(await layoutPage.locator('#watch').isHidden());const checkBudgetBounds=async()=>{
   await layoutPage.waitForFunction(()=>[...document.querySelectorAll('#budgetResults .work')].every(e=>e.getAnimations().every(a=>a.playState!=='running')));
@@ -146,7 +153,7 @@ try{
  await liveDetail.filter({hasText:combined}).waitFor();
  assert.equal(await liveDetail.textContent(),combined);
  await genrePage.goto(base+'/works/');assert.equal(await genrePage.locator('[data-format],.seo-format-filter,#formats').count(),0);const searchBox=genrePage.locator('#discoverySearch');await searchBox.fill('판타지');await genrePage.locator('[data-work-id="'+first.id+'"]:not([hidden])').waitFor();assert.ok(await genrePage.locator('[data-discovery-card]:not([hidden])').count()>0);await searchBox.fill('없는검색어_zz987654');assert.equal(await genrePage.locator('[data-discovery-card]:not([hidden])').count(),0);await searchBox.fill('');assert.ok(await genrePage.locator('[data-discovery-card]:not([hidden])').count()>0);await genrePage.setViewportSize({width:1920,height:1000});assert.ok(Math.abs(await genrePage.locator('main').evaluate(e=>e.getBoundingClientRect().width)-1320)<=1);assert.ok(Math.abs(await genrePage.locator('.public-header-inner').evaluate(e=>e.getBoundingClientRect().width)-1320)<=1);await genrePage.close();
- const externalPage=await viewer();const externalWorks=items.map(w=>w.id===first.id?{...w,episodes:w.episodes.map((e,i)=>i===0?{...e,externalOnly:true}:e)}:w);await externalPage.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(externalWorks)+'}export async function readRecommendations(){return null}'}));await externalPage.goto(base+'/?work='+first.id+'&ep=1');const externalLink=externalPage.getByRole('link',{name:'YouTube에서 이 회차 시청'});await externalLink.waitFor();assert.match(await externalLink.getAttribute('href'),new RegExp(first.episodes[0].videoId));assert.equal(await externalPage.evaluate(()=>window.playerStarts||0),0);await externalPage.close();
+ const externalPage=await viewer();const externalWorks=items.map(w=>w.id===first.id?{...w,episodes:w.episodes.map((e,i)=>i===0?{...e,externalOnly:true}:e)}:w);await externalPage.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(externalWorks)+'}export async function readRecommendations(){return null}'}));await externalPage.goto(base+'/?work='+first.id+'&ep=1');const externalLink=externalPage.getByRole('link',{name:'유튜브에서 보기'});await externalLink.waitFor();assert.equal(await externalPage.locator('#watch a[href*="youtube.com"]:visible').count(),1,'blocked episode shows one YouTube button');assert.match(await externalLink.getAttribute('href'),new RegExp(first.episodes[0].videoId));assert.equal(await externalPage.evaluate(()=>window.playerStarts||0),0);await externalPage.close();
  // A delayed statistics response remains valid after a different tab publishes the catalog.
  const racePage=await viewer();await racePage.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(items)+'}export function readRecommendations(){return new Promise(r=>window.resolveMetrics=r)}'}));
  await racePage.goto(base);await racePage.waitForFunction(()=>typeof window.resolveMetrics==='function');
