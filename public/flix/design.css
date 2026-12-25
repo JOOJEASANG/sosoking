@@ -139,3 +139,4 @@ html[data-loading=watch] .loading-cards i:nth-child(n+3){display:none}
  #mainContent #bingeHub .budget-buttons button{flex:1}
 }
 .topbar #topSearch{width:44px;height:44px}
+#myTools>summary{display:flex;align-items:center;justify-content:space-between}#myTools>summary::after{content:'';width:8px;height:8px;margin-right:6px;border:solid #a6abb8;border-width:0 2px 2px 0;transform:rotate(45deg)}#myTools[open]>summary::after{transform:rotate(-135deg)}
