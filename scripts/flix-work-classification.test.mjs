@@ -19,9 +19,9 @@ test('all primary content types validate, separate genre and work format, and pr
  assert.equal(suggestedWorkType({title:'이름만 있는 영상'}),'');
  assert.equal(workFormat({...make(),status:'연재 중'}),'시리즈');
 });
-test('full editor, new work and quick editor expose one classification picker without hardcoded options',()=>{
+test('full editor and new work expose one classification picker without hardcoded options',()=>{
  const admin=fs.readFileSync('flix-review/admin/index.html','utf8'),home=fs.readFileSync('public/flix/index.html','utf8');
- for(const [source,id] of [[admin,'editorClassification'],[admin,'creatorClassification'],[home,'quickClassification']]){
+ for(const [source,id] of [[admin,'editorClassification'],[admin,'creatorClassification']]){
   assert.ok(source.includes('<div id="'+id+'"></div>'));
   assert.doesNotMatch(source,/<select name="type">|<input name="genre"|<select id="creatorWorkType">/);
  }

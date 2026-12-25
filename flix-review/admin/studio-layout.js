@@ -1,11 +1,16 @@
 const $=id=>document.getElementById(id);
-// Five destinations. Related screens are tabs inside one destination, never extra menus.
+// Five destinations. Everyday work needs no second menu; the rest is one plain list under 더보기.
 const groups=[
- {key:'todo',label:'할 일',icon:'overview',panels:{overview:'할 일',intake:'신고·추천'}},
+ {key:'todo',label:'할 일',icon:'overview',panels:{overview:'할 일',updates:'새 회차',intake:'신고·추천'}},
  {key:'links',label:'영상 등록',icon:'links',panels:{links:'영상 등록'}},
- {key:'works',label:'작품',icon:'works',panels:{works:'작품 목록',updates:'새 회차',moderation:'검토·숨김',genres:'분류',review:'추천 후보'}},
+ {key:'works',label:'작품',icon:'works',panels:{works:'작품'}},
  {key:'creators',label:'제작자',icon:'review',href:'/admin/creators/'},
- {key:'more',label:'더보기',icon:'more',panels:{stats:'통계',backup:'백업',ops:'점검·알림·비용'}}
+ {key:'more',label:'더보기',icon:'more',panels:{menu:'더보기',stats:'통계',review:'추천 후보',genres:'여러 작품 정리',ops:'점검·알림',backup:'백업'}}
+];
+const menuItems=[
+ ['updates','새 회차','연재 작품의 다음 회차와 검색 현황'],['intake','신고·추천','시청자가 보낸 신고와 작품 추천'],
+ ['review','추천 후보','시스템이 찾아 둔 새 작품'],['genres','여러 작품 정리','한꺼번에 수정·숨김·삭제, 장르 관리'],
+ ['stats','통계','방문과 시청 시간'],['ops','점검·알림','재생 안 되는 영상, 알림, 사용량'],['backup','백업','되돌리기와 파일 보관']
 ];
 const groupOf=name=>groups.find(g=>g.panels&&Object.hasOwn(g.panels,name));
 export const studioPanels=groups.flatMap(g=>Object.keys(g.panels||{}));
@@ -32,21 +37,23 @@ export function showStudio(name){
  active=name;$('workspace').dataset.activePanel=name;
  for(const [section,panel] of panels)section.hidden=panel!==name;
  for(const b of $('studioNav').querySelectorAll('[data-group]'))b.setAttribute('aria-pressed',String(b.dataset.group===group.key));
- for(const b of $('studioTabs').children){b.hidden=b.dataset.group!==group.key;b.setAttribute('aria-pressed',String(b.dataset.panel===name))}
- $('studioTabs').hidden=Object.keys(group.panels).length<2;
- $('studioTitle').textContent=group.label;
+ const first=Object.keys(group.panels)[0],sub=name!==first;
+ $('studioBack').hidden=!sub;$('studioTitle').textContent=group.panels[name];
  $('studioSummary').hidden=name!=='overview';
  $('studioMessage').textContent=$('message').textContent||'';
  if(name==='updates'){$('episodeUpdatesPanel').hidden=false;$('episodeUpdatesPanel').open=true}
  if(name==='genres'){$('bulkDeleteWorks').open=true;$('bulkWorkSearch').value=$('workSearch').value}
  if(name==='intake'&&!$('intakeList').children.length&&$('intakeStatus').textContent==='조회 대기')$('intakeReload').click();
+ if(name==='menu')$('studioAccount').textContent=$('accountInfo').textContent.split(' / UID')[0];
  if(name==='works')setWorkView($('works').value||draftState.editing?'detail':'list');
  syncDock();
 }
-function goPanel(name){showStudio(name);window.scrollTo({top:0,behavior:'instant'});$('studioTitle').focus({preventScroll:true})}
+// Back returns to the list the screen was opened from.
+let cameFrom='overview';
+function goPanel(name){if(['overview','menu'].includes(active))cameFrom=active;showStudio(name);window.scrollTo({top:0,behavior:'instant'});$('studioTitle').focus({preventScroll:true})}
 function initNavigation(){
  const nav=$('studioNav');nav.replaceChildren();
- const tabs=el('nav','','studioTabs');tabs.className='studio-tabs';tabs.setAttribute('aria-label','세부 메뉴');$('studioTitle').closest('.studio-title').after(tabs);
+ const back=makeButton('studioBack','‹ 뒤로',()=>goPanel(cameFrom));back.hidden=true;$('studioTitle').before(back);
  for(const g of groups){
   const item=g.href?el('a'):makeButton('','');
   item.append(icon(g.icon),el('span',g.label));
@@ -54,7 +61,6 @@ function initNavigation(){
   else{
    const names=Object.keys(g.panels);item.dataset.group=g.key;item.dataset.panel=names[0];
    item.onclick=()=>{goPanel(names[0]);if(g.key==='works'&&!draftState.editing)setWorkView('list')};
-   for(const [name,label] of Object.entries(g.panels)){const tab=makeButton('',label,()=>goPanel(name));tab.dataset.panel=name;tab.dataset.group=g.key;tabs.append(tab)}
   }
   nav.append(item);
  }
@@ -93,8 +99,7 @@ export function initStudio(){
  }
  $('studioActions').hidden=true;$('studioActions').append($('publish'));
  $('studioSummary').append($('summary'));
- initSystem(content);initWorks(content);initNavigation();initDock();
- const account=$('accountInfo'),info=el('details','','studioAccountDetails');account.before(info);info.append(el('summary','계정 정보'),account);
+ initSystem(content);initWorks(content);initMenu(content);initNavigation();initDock();
  new MutationObserver(()=>{$('studioMessage').textContent=$('message').textContent}).observe($('message'),{childList:true,subtree:true,characterData:true});
  document.addEventListener('studio-panel',e=>goPanel(e.detail));
  ready=true;showStudio('overview');
@@ -102,12 +107,20 @@ export function initStudio(){
 function addPanel(content,name,title,...nodes){
  const section=el('section');section.dataset.studioPanel=name;section.hidden=true;if(title)section.append(el('h2',title));section.append(...nodes);content.append(section);panels.set(section,name);return section;
 }
+function initMenu(content){
+ const list=el('div','','studioMenu');
+ for(const [name,label,note] of menuItems){const b=makeButton('','',()=>goPanel(name));b.dataset.panel=name;b.append(el('strong',label),el('small',note));list.append(b)}
+ const foot=el('div'),site=el('a','시청 사이트 보기');foot.className='studio-menu-foot';site.href='/';
+ foot.append(site,makeButton('menuLogout','로그아웃',()=>$('logout').click()),el('small','','studioAccount'));
+ addPanel(content,'menu','',list,foot);
+}
 function initSystem(content){
  const alerts=addPanel(content,'ops','알림 설정');alerts.id='alertSettings';
  addPanel(content,'stats','').id='youtubeStats';
  const backup=$('download').closest('section'),files=$('catalogFile').closest('section');
  backup.querySelector('h2').textContent='백업 내려받기';
- backup.querySelector('h2').after(el('p','현재 작품 목록을 파일로 보관합니다. 수정 중인 내용은 먼저 저장하세요.'));files.before(backup);
+ files.before(backup);for(const id of ['candidateFile','healthFile'])$(id).closest('label').remove();
+ $('reloadCloud').textContent='공개 목록 다시 불러오기';backup.append($('reloadCloud'));
  const status=el('p','','preDeleteBackupStatus');status.setAttribute('role','status');
  backup.append(makeButton('downloadPreDeleteBackup','최근 삭제 전 백업 내려받기',()=>{
   try{
@@ -118,7 +131,7 @@ function initSystem(content){
  }),status);
  const fold=(title,id='')=>{const d=el('details','',id);d.className='studio-note';d.append(el('summary',title));return d};
  const viewer=$('viewerDashboard');
- if(viewer){const p=viewer.querySelector(':scope > p'),last=viewer.querySelector(':scope > p:last-of-type'),help=fold('통계 집계 기준');p.className='stats-explainer';help.append(p);if(last&&last!==p&&last!==$('statsStatus'))help.append(last);viewer.append(help)}
+ if(viewer){const rest=el('details'),grid=el('div');rest.className='studio-note';grid.className='stats-grid';rest.append(el('summary','자세한 숫자'),grid);for(const id of ['statWatching','statNew','statReturning','statActive'])grid.append($(id).closest('article'));viewer.querySelector('.stats-grid').after(rest);const p=viewer.querySelector(':scope > p'),last=viewer.querySelector(':scope > p:last-of-type'),help=fold('통계 집계 기준');p.className='stats-explainer';help.append(p);if(last&&last!==p&&last!==$('statsStatus'))help.append(last);viewer.append(help)}
  // Playback problems first; run history and explanations stay folded.
  const system=[...panels].find(([s,p])=>p==='ops'&&s.querySelector('#healthReport'))?.[0];
  if(!system)return;
@@ -130,29 +143,32 @@ function initSystem(content){
 }
 function initWorks(content){
  const editor=$('editor'),works=editor.closest('section');
- const updates=$('episodeUpdatesPanel'),review=$('catalogReviewPanel');
- for(const [name,title,node] of [['updates','새로 올라온 회차',updates],['moderation','작품 검토·숨김',review]]){addPanel(content,name,title,node);node.open=true;node.hidden=false}
+ const updates=$('episodeUpdatesPanel');addPanel(content,'updates','',updates);updates.open=true;updates.hidden=false;
  // Catalogue-wide tools.
  const genre=works.querySelector('.genre-manage'),bulk=$('bulkDeleteWorks');genre.id='workGenrePanel';genre.open=false;genre.hidden=false;
  const find=el('input','','bulkWorkSearch');find.type='search';find.placeholder='작품명 또는 제작자';find.autocomplete='off';
  find.oninput=()=>{$('workSearch').value=find.value;$('workSearch').dispatchEvent(new Event('input',{bubbles:true}))};
  const findLabel=el('label','작품 찾기');findLabel.append(find);
- bulk.querySelector('summary').after(findLabel);addPanel(content,'genres','여러 작품 한꺼번에 수정 · 분류 관리',bulk,genre);
+ bulk.querySelector('summary').after(findLabel);addPanel(content,'genres','',bulk,genre);
  // One list, one opened work. Narrow screens show them one at a time.
  const grid=el('div');grid.className='work-master-detail';
  const master=el('div'),detail=el('div');master.className='work-master';detail.className='work-detail';
  const list=el('div','','workMasterList');list.setAttribute('aria-label','등록 작품 목록');list.className='work-master-list';
  const remove=$('removeWork'),manual=$('newWork'),actions=works.querySelector('.work-action-row'),add=makeButton('addFromChannel','새 작품 등록',()=>goPanel('links'));add.className='primary-action';
- $('reloadCloud').textContent='목록 새로고침';actions.replaceChildren(add,$('reloadCloud'));
+ actions.replaceChildren(add);
  manual.textContent='직접 입력해서 작품 만들기';manual.className='quiet-action';
  master.append(works.querySelector('.work-picker'),$('workSearchStatus'),actions,list,manual);
  const back=makeButton('backToWorks','‹ 작품 목록',()=>{setWorkView('list');window.scrollTo({top:0,behavior:'instant'})});
  const head=el('div');head.className='work-edit-head';head.append(back,el('h3','작품을 선택하세요','workDetailTitle'));
- const facts=el('p','','workDetailFacts'),empty=el('p','왼쪽 목록에서 작품을 고르면 회차 추가와 수정을 할 수 있습니다.','workDetailEmpty');
+ const facts=el('p','','workDetailFacts'),empty=el('p','작품을 고르면 여기에서 회차를 추가하고 수정합니다.','workDetailEmpty');
  const tools=$('workToolsPanel');remove.append(' 이 작품 삭제');tools.querySelector('.work-tools-body').append(remove);
  detail.append(head,facts,empty,$('editState'),$('quickEpisodePanel'),editor,tools);
  works.querySelector('h2').after(grid);grid.append(master,detail);
  $('addEpisode').append(' 회차 직접 입력');
+ // Moving and deleting episodes is rare, so the row buttons appear only on request.
+ for(const id of ['expandEpisodes','collapseEpisodes'])$(id).remove();
+ const arrange=makeButton('arrangeEpisodes','순서 · 삭제',()=>{const on=editor.dataset.arrange!=='true';editor.dataset.arrange=String(on);arrange.setAttribute('aria-pressed',String(on));arrange.textContent=on?'정리 마치기':'순서 · 삭제'});
+ arrange.setAttribute('aria-pressed','false');$('episodeCount').after(arrange);
  $('creatorOpenWork').onclick=()=>document.dispatchEvent(new Event('studio-open-published'));
  document.addEventListener('operator-selection',()=>{
   const id=$('works').value;detail.dataset.empty=String(!id);

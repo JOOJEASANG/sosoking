@@ -20,12 +20,12 @@
 .class-fields,.class-new,.class-manage-fields{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0}
 .class-fields{grid-template-columns:minmax(0,1fr)}
 @container (min-width:420px){.class-fields{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
-:is(#workspace,#quickEditor,body) .class-picker :is(select,input,button),:is(#workspace,body) .class-manage-fields :is(select,input,button){margin:0;min-height:42px;min-width:0;max-width:100%;box-sizing:border-box;border-radius:8px;font-size:14px;padding:8px 12px;line-height:1.35}
-:is(#workspace,#quickEditor,body) .class-picker :is(select,input),:is(#workspace,body) .class-manage-fields :is(select,input){width:100%;color:#f3f4fa;background:#11151e;border:1px solid #444b5b}
-:is(#workspace,#quickEditor,body) .class-picker button{color:#e2e6f0;background:#232835;border:1px solid #414959;width:auto;height:auto;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
-:is(#workspace,#quickEditor,body) .class-selected button{color:#ffe2e8;background:#44242f;border-color:#a8586b;font-weight:650}
-:is(#workspace,#quickEditor,body) .class-new button{background:#853048;border-color:#b35470;color:white;white-space:nowrap}
-:is(#workspace,#quickEditor,body) .class-suggestions button{font-size:13px;min-height:36px;padding:6px 10px}
+:is(#workspace,body) .class-picker :is(select,input,button),:is(#workspace,body) .class-manage-fields :is(select,input,button){margin:0;min-height:42px;min-width:0;max-width:100%;box-sizing:border-box;border-radius:8px;font-size:14px;padding:8px 12px;line-height:1.35}
+:is(#workspace,body) .class-picker :is(select,input),:is(#workspace,body) .class-manage-fields :is(select,input){width:100%;color:#f3f4fa;background:#11151e;border:1px solid #444b5b}
+:is(#workspace,body) .class-picker button{color:#e2e6f0;background:#232835;border:1px solid #414959;width:auto;height:auto;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+:is(#workspace,body) .class-selected button{color:#ffe2e8;background:#44242f;border-color:#a8586b;font-weight:650}
+:is(#workspace,body) .class-new button{background:#853048;border-color:#b35470;color:white;white-space:nowrap}
+:is(#workspace,body) .class-suggestions button{font-size:13px;min-height:36px;padding:6px 10px}
 .class-suggestions::before{content:"자주 쓰는 분류";font-size:12px;color:#bdc2d1;margin-right:3px}
 .class-manage-fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:10px}
 #workspace .class-manage-fields button:disabled{opacity:1;color:#adb3c0;background:#20232c;border:1px solid #343a48;cursor:not-allowed}
@@ -39,12 +39,12 @@
  #classificationFilters #classHint{font-size:12px}
  #classificationFilters #classMore{font-size:13px;min-height:44px}
  #classificationFilters #genres button,#genrePrefs.chips button{min-height:44px;padding:8px 13px}
- :is(#workspace,#quickEditor,body) .class-picker :is(input,button,select),:is(#workspace,body) .class-manage-fields :is(input,button,select){min-height:44px}
- :is(#workspace,#quickEditor,body) .class-picker :is(input,select),:is(#workspace,body) .class-manage-fields :is(input,select){font-size:16px}
+ :is(#workspace,body) .class-picker :is(input,button,select),:is(#workspace,body) .class-manage-fields :is(input,button,select){min-height:44px}
+ :is(#workspace,body) .class-picker :is(input,select),:is(#workspace,body) .class-manage-fields :is(input,select){font-size:16px}
 }
 
 /* Keep the chosen three visible and make the limit understandable. */
 #classificationFilters #genres button:disabled,#genrePrefs.chips button:disabled{opacity:.48;cursor:not-allowed}
 #genrePrefHint{margin:4px 0 8px;line-height:1.5}
 
-#classificationFilters #formFilters,.class-form-buttons{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 8px;min-width:0}#classificationFilters .class-heading h2{font-size:16px;line-height:1.4;margin:0;color:#fafafa}#formFilters button,.class-form-buttons button{min-height:44px;padding:8px 15px;white-space:normal;max-width:100%;overflow-wrap:anywhere}#formFilters button[aria-pressed=true],:is(#workspace,#quickEditor,body) .class-form-buttons button[aria-pressed=true]{background:#f9e4e9;border-color:#f9e4e9;color:#421722}
+#classificationFilters #formFilters,.class-form-buttons{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 8px;min-width:0}#classificationFilters .class-heading h2{font-size:16px;line-height:1.4;margin:0;color:#fafafa}#formFilters button,.class-form-buttons button{min-height:44px;padding:8px 15px;white-space:normal;max-width:100%;overflow-wrap:anywhere}#formFilters button[aria-pressed=true],:is(#workspace,body) .class-form-buttons button[aria-pressed=true]{background:#f9e4e9;border-color:#f9e4e9;color:#421722}
