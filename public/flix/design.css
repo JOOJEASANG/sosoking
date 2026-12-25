@@ -128,7 +128,7 @@ html[data-loading=watch] .loading-cards i:nth-child(n+3){display:none}
 #mainContent .my-actions[hidden]{display:none}
 #mainContent .admin-edit-link{display:inline-flex;align-items:center;min-height:44px;color:#ffb2bc}
 #mainContent .admin-edit-link[hidden]{display:none}
-.member-creator-link{display:flex;align-items:center;justify-content:center;min-height:46px;margin:8px 0;border:1px solid #ffffff26;border-radius:8px;color:#e9ebf2;text-decoration:none}
+#memberDialog .member-creator-link{width:100%;display:flex;align-items:center;justify-content:center;min-height:46px;margin:8px 0;border:1px solid #ffffff26;border-radius:8px;color:#e9ebf2;text-decoration:none}
 .site-footer .footer-links{display:flex;flex-wrap:wrap;gap:2px 18px;margin:8px 0}
 .site-footer .footer-links a{display:inline-flex;align-items:center;min-height:44px;color:#c3c8d4;font-size:14px}
 .site-footer .footer-copy{margin:4px 0 10px;color:#959cab;font-size:13px;line-height:1.6;word-break:keep-all}
@@ -138,3 +138,4 @@ html[data-loading=watch] .loading-cards i:nth-child(n+3){display:none}
  #mainContent #bingeHub .budget-buttons{width:100%}
  #mainContent #bingeHub .budget-buttons button{flex:1}
 }
+.topbar #topSearch{width:44px;height:44px}

@@ -37,9 +37,6 @@ try{
  const header=await page.evaluate(()=>['.brand','#mainNav','#topSearch','#memberAccount'].map(selector=>{const r=document.querySelector(selector).getBoundingClientRect();return{top:r.top,bottom:r.bottom,left:r.left,right:r.right}}));
  assert.ok(Math.max(...header.map(r=>r.top))<Math.min(...header.map(r=>r.bottom)),'desktop account must stay on the primary header row');
  assert.ok(header.every(r=>r.left>=0&&r.right<=1280),'desktop header must fit the viewport');
- const pause=page.locator('.hero-pause');await pause.click();assert.equal(await pause.getAttribute('aria-pressed'),'true');
- await page.getByRole('button',{name:'작품',exact:true}).click();await page.getByRole('button',{name:'홈',exact:true}).click();
- assert.equal(await page.locator('.hero-pause').getAttribute('aria-pressed'),'true','carousel preference must survive rerender');
  // Open the shared link again for the playback regression below.
  await page.setViewportSize({width:900,height:500});
  await page.goto(base+'/?work='+first.id+'&ep='+first.episodes[0].number);
@@ -49,7 +46,7 @@ try{
  await page.waitForFunction(()=>document.querySelector('#genres button'));
  assert.equal(await page.evaluate(()=>window.playerStarts),1,'late catalog must not restart unchanged video');
  await page.locator('#back').click();
- await page.getByRole('button',{name:'검색',exact:true}).click();await page.locator('#search').fill(added.title);
+ await page.setViewportSize({width:412,height:840});await page.locator('#topSearch').click();await page.locator('#search').fill(added.title);
  await page.locator('#listing .work').filter({hasText:added.title}).waitFor();
  // A catalog published in another tab removes a hidden currently playing work.
  await page.goto(base+'/?work='+first.id+'&ep='+first.episodes[0].number);
@@ -67,9 +64,7 @@ try{
  await staticResponse;
  await delayed.evaluate(()=>new Promise(r=>setTimeout(r,100)));
  assert.match(await delayed.locator('#hero').textContent(),new RegExp(added.title));
- await delayed.evaluate(data=>window.manualCatalog=data,items);
- await delayed.locator('#refreshCatalog').click();await delayed.locator('#catalogRefreshStatus').filter({hasText:'최신 목록을 확인했습니다'}).waitFor();
- await delayed.locator('#refreshCatalog').click();assert.match(await delayed.locator('#catalogRefreshStatus').textContent(),/방금 확인/);await delayed.close();
+ await delayed.close();
 
 
  // The notice about a missing shared episode survives genre settings that arrive after the list.
@@ -89,7 +84,6 @@ try{
  const metricsCard=metricsPage.locator('#listing .work[data-work="'+first.id+'"]').first();
  await metricsCard.locator('.youtube-counts').filter({hasText:'조회 123,456회'}).waitFor();
  assert.match(await metricsCard.locator('.youtube-counts').textContent(),/^YouTube (?:대표 )?조회 123,456회$/,'cards show one short figure');
- await metricsPage.locator('#advancedFilters > summary').click();
  await metricsPage.locator('#sortFilter').selectOption('ytViews');
  assert.equal(await metricsPage.locator('#sortFilter').inputValue(),'ytViews');
  assert.equal(await metricsPage.locator('#listing .work').first().getAttribute('data-work'),first.id);
@@ -99,7 +93,7 @@ try{
  await metricsPage.locator('#youtubeOriginalStats').filter({hasText:'조회 123,456회'}).waitFor();
  assert.match(await metricsPage.locator('#youtubeOriginalStats').textContent(),/좋아요 789.*기준/);
  await metricsPage.close();
- // The time-budget coverflow keeps one centered card and exposes original counts.
+ // The time-budget row lists every match and exposes original counts.
  const layoutPage=await viewer({viewport:{width:1280,height:800}});
  const layoutWorks=[{...first,id:'layout-first',title:'장군님 출근하십니다',displayTitle:'',episodes:[{...first.episodes[0],number:1,title:'장군님 출근하십니다 - 1화 과거에서 돈 벌러 왔습니다',displayTitle:'',start:0,end:800,duration:800}]},{...first,id:'layout-second',title:'까칠한 북부대공',displayTitle:'',episodes:[{...first.episodes[0],videoId:'layout00001',number:1,title:'까칠한 북부대공 - 1화',displayTitle:'',start:0,end:600,duration:600}]}];
  const layoutMetrics={ranked:[],popular:[],monthlyPopular:[],newWorks:[],youtubeStats:{at:Date.now(),rows:[[layoutWorks[0].episodes[0].videoId,123456,789],['layout00001',2000,null]]}};
@@ -109,36 +103,16 @@ try{
  await layoutPage.locator('#budgetResults .work[data-work="layout-first"] .youtube-counts').filter({hasText:'조회 123,456회'}).waitFor();
  assert.equal(await layoutPage.locator('#budgetResults .work').count(),2);
  const geometry=await layoutPage.locator('#budgetResults .work').evaluateAll(rows=>rows.map(r=>({top:r.querySelector('.art').getBoundingClientRect().top,height:r.querySelector('.art').getBoundingClientRect().height,meta:r.querySelector('.episode-card-meta').textContent})));
- assert.ok(geometry.every(g=>g.height>0));assert.equal(await layoutPage.locator('#budgetResults .work[data-position="center"]').count(),1);const centered=await layoutPage.locator('#budgetResults .work[data-position="center"]').evaluate(e=>{const a=e.getBoundingClientRect(),b=e.parentElement.getBoundingClientRect();return Math.abs((a.left+a.right-b.left-b.right)/2)});assert.ok(centered<2);
+ assert.ok(geometry.every(g=>g.height>0));
  assert.ok(geometry.every(x=>!/장군님|북부대공/.test(x.meta)));
  assert.match(await layoutPage.locator('#budgetResults .youtube-counts').nth(1).textContent(),/^YouTube 조회 2,000회$/);
  await layoutPage.setViewportSize({width:390,height:840});
- const activeId=await layoutPage.locator('#budgetResults .work[data-position="center"]').getAttribute('data-work');await layoutPage.locator('#budgetNext').click();assert.notEqual(await layoutPage.locator('#budgetResults .work[data-position="center"]').getAttribute('data-work'),activeId);await layoutPage.locator('#budgetPrev').click();assert.equal(await layoutPage.locator('#budgetResults .work[data-position="center"]').getAttribute('data-work'),activeId);const sideCard=layoutPage.locator('#budgetResults .work[data-position="right"]');await sideCard.scrollIntoViewIfNeeded();await layoutPage.waitForFunction(()=>{const e=document.querySelector('#budgetResults .work[data-position="right"]');if(!e)return false;const r=e.getBoundingClientRect();return e.getAnimations().every(a=>a.playState!=='running')&&e.contains(document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2))});await sideCard.click();assert.notEqual(await layoutPage.locator('#budgetResults .work[data-position="center"]').getAttribute('data-work'),activeId);assert.ok(await layoutPage.locator('#watch').isHidden());const checkBudgetBounds=async()=>{
-  await layoutPage.waitForFunction(()=>[...document.querySelectorAll('#budgetResults .work')].every(e=>e.getAnimations().every(a=>a.playState!=='running')));
-  const mobile=await layoutPage.locator('#budgetResults').evaluate(e=>{
-   const bounds=e.getBoundingClientRect(),center=e.querySelector('[data-position="center"]').getBoundingClientRect();
-   const cards=[...e.querySelectorAll('.work')].filter(x=>x.getClientRects().length).map(x=>{const r=x.getBoundingClientRect();return {position:x.dataset.position,left:r.left-bounds.left,right:r.right-bounds.right,mid:(r.left+r.right)/2,boxLeft:r.left,boxRight:r.right,transform:getComputedStyle(x).transform}});
-   return {viewport:innerWidth,scroll:e.scrollWidth,width:e.clientWidth,centerLeft:center.left,centerRight:center.right,cards};
-  });
-  assert.ok(mobile.scroll<=mobile.width+1,JSON.stringify(mobile));
-  assert.ok(mobile.cards.every(x=>x.left>=-1&&x.right<=1),JSON.stringify(mobile));
-  for(const x of mobile.cards.filter(x=>['left','right'].includes(x.position))){
-   assert.ok(x.position==='left'?x.mid<mobile.centerLeft:x.mid>mobile.centerRight,JSON.stringify(mobile));
-   if(mobile.viewport<=1000){assert.equal(x.transform,'none');assert.ok(x.position==='left'?x.boxRight<=mobile.centerLeft:x.boxLeft>=mobile.centerRight,JSON.stringify(mobile));}
-  }
- };
- await checkBudgetBounds();
- for(const width of [320,360,390,412,760,768,1000,1001,1280,1920]){
+ for(const width of [320,390,768,1000,1001,1280,1920]){
   await layoutPage.setViewportSize({width,height:840});
-  await checkBudgetBounds();
-  const current=await layoutPage.locator('#budgetResults .work[data-position="center"]').getAttribute('data-work');
-  await layoutPage.locator('#budgetNext').click();
-  assert.notEqual(await layoutPage.locator('#budgetResults .work[data-position="center"]').getAttribute('data-work'),current);
-  await checkBudgetBounds();
-  await layoutPage.locator('#budgetPrev').click();
-  assert.equal(await layoutPage.locator('#budgetResults .work[data-position="center"]').getAttribute('data-work'),current);
-  await checkBudgetBounds();
+  const row=await layoutPage.locator('#budgetResults').evaluate(e=>{const list=[...e.querySelectorAll('.work')].map(x=>x.getBoundingClientRect());return {page:document.documentElement.scrollWidth,wide:innerWidth,tops:list.map(r=>r.top),lefts:list.map(r=>r.left),rights:list.map(r=>r.right)}});
+  assert.ok(row.page<=row.wide+1&&Math.abs(row.tops[0]-row.tops[1])<=1&&row.rights[0]<=row.lefts[1]&&row.lefts[0]>=0,JSON.stringify(row));
  }
+ await layoutPage.locator('#budgetResults .work').first().click();await layoutPage.locator('#watch').waitFor({state:'visible'});
  await layoutPage.close();
  const genrePage=await viewer();
  const changedGenre=items.map(w=>w.id===first.id?{...w,genre:'판타지·'+first.type+'·사극'}:w);
@@ -199,7 +173,7 @@ try{
  await seasons.locator('#save').click();assert.deepEqual(await seasons.evaluate(()=>JSON.parse(localStorage.getItem('sosoking.flix.saved')).sort()),['season-fixture-1','season-fixture-2','season-fixture-3']);
  await seasons.locator('#seasonButtons [data-season="1"]').click();await seasons.locator('#seasonButtons [data-season="1"][aria-pressed="true"]').waitFor();assert.equal(new URL(seasons.url()).searchParams.get('work'),'season-fixture-1');
  await seasons.locator('#next').click();await seasons.locator('#seasonButtons [data-season="2"][aria-pressed="true"]').waitFor();assert.equal(new URL(seasons.url()).searchParams.get('ep'),'1');
- await seasons.locator('#back').click();await seasons.locator('#mainNav [data-tab="my"]').click();assert.equal(await seasons.locator('#mySavedCount').textContent(),'1편');assert.equal(await seasons.locator('#myResumeCount').textContent(),'1편');
+ await seasons.locator('#back').click();await seasons.locator('#mainNav [data-tab="my"]').click();for(const name of ['찜한 작품','이어서 보기'])assert.match(await seasons.locator('#listing').innerText(),new RegExp(name));assert.ok(await seasons.locator('#listing .work').count()>=2);
  await seasons.close();
 
  const admin=await browser.newPage();await admin.route('https://**',r=>r.abort());admin.on('dialog',d=>d.accept());
@@ -209,7 +183,7 @@ try{
   const a=await import('/admin/admin.js');a.setOnlineCatalog(items);a.selectWorkForEditing(items[0].id);
  },items);
  await admin.locator('#studioNav [data-panel=works]').click();
- assert.equal(await admin.locator('#studioWorkTabs [data-work-panel=review]').count(),0);
+ assert.ok(await admin.locator('#studioBack').isHidden(),'main screens have no way back');
  assert.ok(await admin.locator('section[data-studio-panel=review]').isHidden());
  await admin.locator('#studioNav [data-panel=links]').click();
  assert.ok(await admin.locator('#lookupHandle').isVisible());

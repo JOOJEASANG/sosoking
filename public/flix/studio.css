@@ -20,7 +20,7 @@ body{letter-spacing:-.2px}header.topbar{backdrop-filter:blur(18px);border-color:
 #submitWorkForm{display:grid;gap:10px;max-width:650px}#submitWorkForm label{font-size:14px}#submitLink,#submitKind{width:100%;max-width:none;padding:12px;border-radius:8px;background:#101218;color:var(--ink);border:1px solid #393d49;font:inherit}.intake-consent{line-height:1.7;color:var(--muted)}#submitWorkButton{justify-self:start;background:#b72d48;border-color:#e45b73}
 
 /* Final responsive navigation: secondary tools remain reachable from every browsing tab. */
-.binge-hub{margin-top:12px}.budget-buttons button,.hero-controls button{min-height:44px}.watch-heading>div{min-width:0}.episode-copy{overflow-wrap:anywhere}#playbackFallback{font-size:13px;overflow-wrap:anywhere}.calendar-row button{min-height:44px} @media(max-width:1000px){header.topbar #topSearch{display:none}.topbar .brand{max-width:100%}.hero-controls button{min-width:38px}#watch .actions button{flex:1 1 auto;min-width:0;white-space:normal}.watch-heading{gap:8px}#cinemaBar{gap:5px}#cinemaBar button{padding-inline:9px}} @media(max-width:360px){.hero-copy h2{font-size:27px}.hero-actions button{min-width:0}.episode{gap:6px}.episode img{width:74px}}
+.binge-hub{margin-top:12px}.budget-buttons button,.hero-controls button{min-height:44px}.watch-heading>div{min-width:0}.episode-copy{overflow-wrap:anywhere}#playbackFallback{font-size:13px;overflow-wrap:anywhere}.calendar-row button{min-height:44px} @media(max-width:1000px){.topbar .brand{max-width:calc(100% - 150px)}.hero-controls button{min-width:38px}#watch .actions button{flex:1 1 auto;min-width:0;white-space:normal}.watch-heading{gap:8px}#cinemaBar{gap:5px}#cinemaBar button{padding-inline:9px}} @media(max-width:360px){.hero-copy h2{font-size:27px}.hero-actions button{min-width:0}.episode{gap:6px}.episode img{width:74px}}
 
 /* A filtered ancestor creates a containing block for fixed descendants. Keep mobile/PWA navigation anchored to the viewport, not the sticky header. */
 @media (max-width:1000px), (display-mode:standalone){
@@ -28,7 +28,7 @@ body{letter-spacing:-.2px}header.topbar{backdrop-filter:blur(18px);border-color:
  .site-chrome #mainNav{position:fixed;top:auto;bottom:0;left:0;right:0;width:100%;max-width:100%;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:#14151a;border-top:1px solid #ffffff20;padding:4px 4px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom));z-index:30;backdrop-filter:none;-webkit-backdrop-filter:none}
  .site-chrome #mainNav button{flex-direction:column;justify-content:center;gap:3px;min-height:52px;min-width:0;padding:5px 0;font-size:11px;white-space:nowrap}
  .site-chrome #mainNav button[aria-pressed=true]{color:#ff6e7e;background:none}
- .topbar #topSearch{display:none}.topbar .brand{max-width:100%}
+ .topbar .brand{max-width:calc(100% - 150px)}
  body{padding-bottom:67px;padding-bottom:calc(67px + env(safe-area-inset-bottom))}
 }
 @media(max-width:360px){.site-chrome #mainNav button{font-size:10px}}
@@ -44,7 +44,7 @@ body{letter-spacing:-.2px}header.topbar{backdrop-filter:blur(18px);border-color:
  .site-chrome{display:block;padding:0;min-height:0}.site-chrome header.topbar{display:flex;justify-content:space-between;min-height:62px;padding:10px 16px;background:#0b0c10}
  .site-chrome #mainNav{position:fixed;inset:auto 0 0 0;width:100%;max-width:100%;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:#14151a;border-top:1px solid #ffffff20;padding:4px 4px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom));z-index:40;filter:none;backdrop-filter:none;transform:none}
  .site-chrome #mainNav button{flex-direction:column;justify-content:center;gap:3px;min-height:52px;min-width:0;padding:5px 0;font-size:11px;white-space:nowrap}
- .site-chrome #mainNav button[aria-pressed=true]{color:#ff6e7e;background:none}.site-chrome #topSearch{display:none}.site-chrome .brand{max-width:100%}
+ .site-chrome #mainNav button[aria-pressed=true]{color:#ff6e7e;background:none}.site-chrome .brand{max-width:calc(100% - 150px)}.site-chrome #topSearch{margin-left:auto}
  body{padding-bottom:67px;padding-bottom:calc(67px + env(safe-area-inset-bottom))}
 }
 @media(max-width:360px){.site-chrome #mainNav button{font-size:10px}}
@@ -151,7 +151,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #search::-webkit-search-cancel-button{display:none}
 
 /* Administrator-only editor in the viewer. */
-#quickEditWork{margin:4px 0 12px;border-color:#e58b99;background:#38212b}#quickDelete{border-color:#e58b99}#originalVideoTitle,#quickEditStatus{overflow-wrap:anywhere}
+#quickDelete{border-color:#e58b99}#originalVideoTitle{overflow-wrap:anywhere}
 
 #sourceSynopsis{margin:12px 0;padding:12px;border:1px solid #41434f;border-radius:10px}#sourceSynopsisText{white-space:pre-line;overflow-wrap:anywhere}#relatedPanel{margin-top:22px}#relatedWorks{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#relatedWorks .work{min-width:0}#seasonLabel:empty{display:none}
 
@@ -348,7 +348,7 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
 #watchActionsRow #original{box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin:0;white-space:normal;text-align:center;overflow-wrap:anywhere}
 #watchActionsRow #original .nav-action-icon{flex-shrink:0}
 #watchActionsRow #workRating[hidden]+#original{grid-column:1/-1;justify-self:end;width:auto}
-#quickEditWork[hidden],#quickEditWork:not([data-admin-verified="true"]){display:none!important}
+
 @container watch-actions (max-width:540px){#watchActionsRow{grid-template-columns:minmax(0,1fr);gap:8px}#watchActionsRow #workRating[hidden]+#original{width:100%}}
 
 /* Keep the original compact home slogan with a semantic heading. */
