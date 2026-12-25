@@ -97,7 +97,7 @@ try{
   await page.evaluate(()=>window.changeGenres(null));assert.equal(await page.locator('#listing .work[data-kept]').count(),1);
   const genre=await page.locator('#genres button').nth(1).textContent();
   await page.evaluate(label=>window.changeGenres({json:JSON.stringify([{label,name:'새 이름',state:'active'}])}),genre);
-  await page.locator('#genres button').filter({hasText:/^새 이름$/}).waitFor();
+  await page.locator('#mainNav [data-tab=browse]').click();await page.locator('#genres button').filter({hasText:/^새 이름$/}).waitFor();
   while(state.reads.filter(name=>name==='catalog').length<2)await wait(50);
   assert.deepEqual(state.errors,[]);await state.context.close();
  });

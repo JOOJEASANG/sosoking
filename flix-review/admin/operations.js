@@ -15,7 +15,7 @@ export function mountOperations(db,uid,valid,version){
  const controller=new AbortController(),options={signal:controller.signal};
  const live=()=>valid()&&!controller.signal.aborted;
  const board=node('section');board.className='daily-board';board.id='dailyBoard';
- const title=node('h2','오늘 할 일'),grid=node('div'),stamp=node('small'),refresh=button('새로고침',()=>{counts();document.querySelector('#alertSettings .admin-alert-head button')?.click()});
+ const title=node('h2','처리할 것'),grid=node('div'),stamp=node('small'),refresh=button('새로고침',()=>{counts();document.querySelector('#alertSettings .admin-alert-head button')?.click()});
  grid.className='daily-grid';
  const later=node('details'),laterTitle=node('summary'),laterGrid=node('div');later.id='dailyLater';later.className='studio-note';laterGrid.className='daily-grid';later.append(laterTitle,laterGrid);
  const head=node('div');head.className='daily-head';head.append(title,refresh);

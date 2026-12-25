@@ -9,17 +9,14 @@
 #hero .hero-copy h2[data-length=xlong]{font-size:clamp(18px,2.2vw,27px);letter-spacing:-.4px;line-height:1.4}
 #mainContent #hero .hero-actions .primary{border-color:#fff}
 #mainContent #hero .hero-controls{margin-top:8px;align-items:center}
-#mainContent #hero .hero-controls button:not(.hero-pause){position:relative;background:none;border-color:transparent;font-size:0}
-#hero .hero-controls button:not(.hero-pause)::after{content:'';position:absolute;inset:50% 4px auto;height:4px;margin-top:-2px;border-radius:4px;background:#ffffff4d;transition:background .15s}
-#hero .hero-controls button:not(.hero-pause):hover::after{background:#ffffff99}
-#hero .hero-controls button[aria-pressed=true]:not(.hero-pause)::after{background:#fff}
-#mainContent #hero .hero-controls .hero-pause{background:none;border-color:transparent;color:#d3d8e4;font-weight:500}
-#mainContent #hero .hero-controls .hero-pause:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}
+#mainContent #hero .hero-controls button{position:relative;background:none;border-color:transparent;font-size:0}
+#hero .hero-controls button::after{content:'';position:absolute;inset:50% 4px auto;height:4px;margin-top:-2px;border-radius:4px;background:#ffffff4d;transition:background .15s}
+#hero .hero-controls button:hover::after{background:#ffffff99}
+#hero .hero-controls button[aria-pressed=true]::after{background:#fff}
 
 /* Quick menu, filters and panels */
-#mainContent #quickTools button{background:var(--soft-panel);border-color:var(--soft-line)}
-#mainContent #quickTools button[aria-pressed=true]{background:#3a2430;border-color:#c65a71}
-#mainContent :is(#bingeHub,.binge-panel,#calendarPanel,#personalPanel,#submitPanel,#myTools,.personal-hero,.episode-panel,.social-panel){border-radius:var(--soft-radius);border-color:var(--soft-line)}
+
+#mainContent :is(#bingeHub,.binge-panel,#calendarPanel,#personalPanel,#submitPanel,#myTools,.episode-panel,.social-panel){border-radius:var(--soft-radius);border-color:var(--soft-line)}
 
 /* Work cards: larger artwork corners, tighter rhythm, no placeholder statistics. */
 #mainContent .work .art,#mainContent .work .art img{border-radius:12px}
@@ -91,9 +88,9 @@ html[data-loading=watch] .loading-cards i:nth-child(n+3){display:none}
 @media(max-width:1000px){
  #mainContent :is(#watch .actions label,#episodePanel>label,#calendarPanel .binge-heading label){display:flex;align-items:center;gap:8px;min-height:44px;margin-block:0}
  #mainContent input[type=checkbox]{flex:none;width:18px;height:18px}
- #mainContent :is(#creator button,#ytLoad,#resetLocalReport,#classMore,#myTools button,#calendarPanel button,.budget-buttons button,.chips button){min-height:44px}
+ #mainContent :is(#creator button,#ytLoad,#classMore,#myTools button,#calendarPanel button,.budget-buttons button,.chips button){min-height:44px}
  #mainContent .calendar-nav button{min-width:44px}
- :is(#advancedFilters,#myTools details,#rightsVideoMode)>summary{padding-block:11px}
+ :is(#myTools details,#rightsVideoMode)>summary{padding-block:11px}
  html body :is(.public-brand,.seo-footer-brand,.footer-brand){display:inline-flex;align-items:center;min-height:44px}
  html body.seo-page main .seo-nav a[href]{min-height:44px}
 }
@@ -104,3 +101,42 @@ html[data-loading=watch] .loading-cards i:nth-child(n+3){display:none}
 .not-found-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .not-found-actions a{display:inline-flex;align-items:center;min-height:46px;padding:10px 18px}
 .not-found-actions .secondary-action{border:1px solid #ffffff26;color:#e9ebf2;text-decoration:none}
+
+/* 작품: one page to search, browse, rank and meet the creators. */
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#mainContent .work-views{display:flex;gap:4px;margin:4px 0 14px;border-bottom:1px solid var(--soft-line)}
+#mainContent .work-views[hidden]{display:none}
+#mainContent .work-views button{min-height:44px;padding:8px 16px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:#a9afbd;font-size:15px;font-weight:600}
+#mainContent .work-views button:hover{color:#fff}
+#mainContent .work-views button[aria-pressed=true]{color:#fff;border-bottom-color:#ff6e7e}
+#mainContent #filters{grid-template-columns:repeat(3,minmax(0,200px));gap:8px}
+#mainContent #filters[hidden]{display:none}
+#mainContent #filters>select{width:100%;min-width:0;max-width:100%}
+/* 시간에 맞춰 보기 */
+#mainContent #bingeHub{padding:0;border:0;background:none;margin:22px 0}
+#mainContent #bingeHub .budget-buttons{display:flex;gap:6px;margin:0}
+/* 마이페이지 */
+#mainContent #personalPanel{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 14px;margin:8px 0 18px;border:0;border-bottom:1px solid var(--soft-line);border-radius:0;background:none}
+#mainContent #personalPanel[hidden]{display:none}
+#personalPanel h2,#personalPanel p{margin:0}
+#mainContent #myTools{margin:28px 0;padding:0 16px}
+#mainContent #myTools>summary{min-height:52px;display:flex;align-items:center;font-size:15px;font-weight:600;cursor:pointer}
+#mainContent #myTools>section{padding:14px 0;border-top:1px solid var(--soft-line)}
+#mainContent #myTools h3{margin:0 0 4px;font-size:15px}
+#mainContent #myTools .meta{margin:0 0 8px}
+#mainContent .my-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+#mainContent .my-actions[hidden]{display:none}
+#mainContent .admin-edit-link{display:inline-flex;align-items:center;min-height:44px;color:#ffb2bc}
+#mainContent .admin-edit-link[hidden]{display:none}
+#memberDialog .member-creator-link{width:100%;display:flex;align-items:center;justify-content:center;min-height:46px;margin:8px 0;border:1px solid #ffffff26;border-radius:8px;color:#e9ebf2;text-decoration:none}
+.site-footer .footer-links{display:flex;flex-wrap:wrap;gap:2px 18px;margin:8px 0}
+.site-footer .footer-links a{display:inline-flex;align-items:center;min-height:44px;color:#c3c8d4;font-size:14px}
+.site-footer .footer-copy{margin:4px 0 10px;color:#959cab;font-size:13px;line-height:1.6;word-break:keep-all}
+@media(max-width:600px){
+ #mainContent #filters{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #mainContent #filters>select{padding-inline:6px;font-size:16px}
+ #mainContent #bingeHub .budget-buttons{width:100%}
+ #mainContent #bingeHub .budget-buttons button{flex:1}
+}
+.topbar #topSearch{width:44px;height:44px}
+#myTools>summary{display:flex;align-items:center;justify-content:space-between}#myTools>summary::after{content:'';width:8px;height:8px;margin-right:6px;border:solid #a6abb8;border-width:0 2px 2px 0;transform:rotate(45deg)}#myTools[open]>summary::after{transform:rotate(-135deg)}
