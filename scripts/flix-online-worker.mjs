@@ -16,23 +16,27 @@ import {autoJournal} from './flix-auto-journal.mjs';
 import {verticalVideos,verticalVideoIds,youtubeSnapshot,chooseYoutubeSnapshot,publicVideoSignature,YOUTUBE_STATS_REFRESH} from '../public/flix/youtube-counts.js';
 const key=process.env.YOUTUBE_API_KEY;initializeApp({credential:applicationDefault(),projectId:'sosoking-481e6'});const db=getFirestore(),lookupRef=db.doc('flixAutomation/lookup'),catalogRef=db.doc('flixPublic/catalog'),reportRef=db.doc('flixAutomation/report'),refreshRef=db.doc('flixAutomation/refresh'),recommendRef=db.doc('flixPublic/recommendations'),curationRef=db.doc('flixAutomation/curation');const timestamp=()=>FieldValue.serverTimestamp();const quotaRef=db.doc('flixAutomation/searchQuota');let quota=null;const scanStateRef=db.doc('flixAutomation/scanState'),signalRef=db.doc('flixAutomation/catalogSignal');let latestScan=null,operationFailed=false;async function saveScanState(report,signalRevision,attempted){const summary=compactScan(report,signalRevision);await scanStateRef.set(summary);latestScan={...summary,attempted};return latestScan;}async function meteredSearch(url){quota=await db.runTransaction(async tx=>{const next=reserveSearch((await tx.get(quotaRef)).data());tx.set(quotaRef,{...next,updatedAt:timestamp()});return searchBudget(next)});return fetch(url,{signal:AbortSignal.timeout(20000)})}
 async function authorizedOwner(uid){if(typeof uid!=='string'||!uid||uid.includes('/'))return false;const ok=s=>s.exists&&s.data().enabled!==false;const user=await getAuth().getUser(uid);if(user.disabled)return false;const markers=await Promise.all([db.doc('admins/'+uid).get(),db.doc('flixAdmins/'+uid).get()]);if(markers.some(ok))return true;if(!user.emailVerified||!user.email||user.email.includes('/'))return false;return ok(await db.doc('admins/'+user.email).get())}
+// A wrong link is answered in the admin screen; only service problems fail the scheduled run.
+const wrongLink=message=>Object.assign(Error(message),{input:true});
+const checkLink=fn=>{try{return fn()}catch(e){e.input=true;throw e}};
 async function processLookup(){
  const d=await readLookupRequest(db,lookupRef);if(!d)return;
- let result,error,expired=false;
+ let result,error,expired=false,input=false;
  try{
   if(!await authorizedOwner(d.owner))throw Error('관리자 권한 없음');
   if(Date.now()-d.requestedAt.toMillis()>3600000){expired=true;throw Error('조회 요청 만료. 다시 요청하세요.');}
   if(!key)throw Error('YOUTUBE_API_KEY 설정 필요');
   if(d.links.startsWith('series:')){
-   const input=d.links.slice(7),refs=parseYouTubeLinks(input);
-   if(refs.length!==1||refs[0].type!=='video')throw Error('1화 영상 링크 한 개만 입력하세요.');
-   const first=await lookupLinks(input,{key}),seed=first.items[0];
-   if(!seed)throw Error(first.rejected[0]?.reason||'1화 영상 조회 실패');
+   const link=d.links.slice(7),refs=checkLink(()=>parseYouTubeLinks(link));
+   if(refs.length!==1||refs[0].type!=='video')throw wrongLink('1화 영상 링크 한 개만 입력하세요.');
+   const first=await lookupLinks(link,{key}),seed=first.items[0];
+   if(!seed)throw first.rejected[0]?wrongLink(first.rejected[0].reason):Error('1화 영상 조회 실패');
    const settings=cleanCuration((await curationRef.get()).data());
-   const initial=seriesLookupResult(seed,[],{excluded:settings.excluded});
+   const initial=checkLink(()=>seriesLookupResult(seed,[],{excluded:settings.excluded}));
    const scan=await searchSeries(seed,initial.series.matchTitle);
-   result=seriesLookupResult(seed,scan.found,{excluded:settings.excluded,truncated:scan.truncated,rejected:scan.rejected});
+   result=checkLink(()=>seriesLookupResult(seed,scan.found,{excluded:settings.excluded,truncated:scan.truncated,rejected:scan.rejected}));
   }else{
+   checkLink(()=>parseYouTubeLinks(d.links));
    const resolveChannelExclusions=async channel=>{
     const [cat,approvals]=await Promise.all([catalogRef.get(),readChannelApprovalRecords(channel,['pending','approved','declined'],async(id,cursor,size)=>{let q=db.collection('flixWorkApprovals').where('channelId','==',id).orderBy('__name__').select('channelId','state','expiresAt','work').limit(size);if(cursor)q=q.startAfter(cursor);return q.get()})]);
     if(!cat.exists)throw Error('운영 카탈로그가 없습니다.');
@@ -41,15 +45,15 @@ async function processLookup(){
    result=await lookupLinks(d.links,{key,searchFetcher:meteredSearch,resolveChannelExclusions,allowExternal:true});
   }
   if(Buffer.byteLength(JSON.stringify(result))>600000)throw Error('조회 결과가 너무 큽니다. 링크를 나누세요.');
- }catch(e){error=String(e.message||'조회 실패').slice(0,300)}
+ }catch(e){error=String(e.message||'조회 실패').slice(0,300);input=e.input===true}
  await db.runTransaction(async tx=>{
   const current=await tx.get(lookupRef);
   if(current.data()?.id!==d.id||current.data()?.status!=='pending')return;
   tx.set(lookupRef,{owner:d.owner,id:d.id,requestedAt:d.requestedAt,status:error?'error':'done',finishedAt:timestamp(),...(error?{error}:{result:JSON.stringify(result)})});
  });
- // Expiration is a completed queue outcome. Keep its retry notice in the admin UI,
+ // An expired request or a wrong link is a completed queue outcome. Keep its notice in the admin UI,
  // but reserve worker failures for real processing, authorization or API errors.
- if(error){if(!expired)operationFailed=true;console.log(expired?'Admin lookup expired:':'Admin lookup failed:',error)}
+ if(error){if(!expired&&!input)operationFailed=true;console.log(expired?'Admin lookup expired:':input?'Admin lookup needs another link:':'Admin lookup failed:',error)}
  else console.log('Admin lookup completed:',JSON.stringify({items:result.items?.length||0,rejected:result.rejected?.length||0}));
 }
 async function searchSeries(seed,title){const ids=new Set();let token;for(let page=0;page<2;page++){const url=new URL('https://www.googleapis.com/youtube/v3/search');for(const [k,v] of Object.entries({part:'snippet',channelId:seed.channelId,q:title,type:'video',videoEmbeddable:'true',safeSearch:'strict',maxResults:'50',order:'date',key,...(token?{pageToken:token}:{})}))url.searchParams.set(k,v);let res;try{res=await meteredSearch(url)}catch(e){throw Error(e.message?.includes('일일 검색 상한')?e.message:'YouTube 검색 연결 실패')}if(!res.ok)throw Error('YouTube 검색 오류 '+res.status);const data=await res.json();for(const x of data.items||[])if(/^[\w-]{11}$/.test(x.id?.videoId||''))ids.add(x.id.videoId);token=data.nextPageToken;if(!token)break;}const found=[],rejected=[],all=[...ids];for(let i=0;i<all.length;i+=50){const x=await lookupLinks(all.slice(i,i+50).join(' '),{key});found.push(...x.items);rejected.push(...x.rejected)}return {found,rejected,truncated:!!token}}
