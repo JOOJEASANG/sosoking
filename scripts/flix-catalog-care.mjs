@@ -46,10 +46,34 @@ export function carePlan(items,id,metadata,found,{excluded=[],truncated=false,re
  return {items:proposed,added:accepted.length,rejections,reopened:w.status==='완결'&&status==='연재 중',review:remaining,reason:remaining.length?'gap-or-ambiguous':'ok'};
 }
 const permanent=new Set(['영상 없음','비공개 영상']);
+export const vanished=reason=>permanent.has(reason);
+const gone=row=>row?.available===false&&permanent.has(row.reason);
+// Hiding many works at once points to a faulty lookup, not to creators removing videos.
+const hideLimit=items=>Math.max(5,Math.floor(items.filter(w=>!w.hidden).length/5));
+/** Hide works whose every episode is deleted or private in two checks at least five hours apart. */
 export function hideUnavailable(items,health,previous,now=Date.now()){
  const current=new Map(health.map(x=>[x.videoId,x])),old=new Map(previous.map(x=>[x.videoId,x])),hidden=[];
- const next=items.map(w=>{if(w.hidden||w.automationLocked===true)return w;const ids=[...new Set(w.episodes.map(e=>e.videoId))];if(!ids.length||!ids.every(id=>{const a=current.get(id),b=old.get(id);return a?.available===false&&b?.available===false&&permanent.has(a.reason)&&permanent.has(b.reason)&&Number.isFinite(Date.parse(b.checkedAt))&&now-Date.parse(b.checkedAt)>=5*H}))return w;hidden.push(w.id);return {...w,hidden:true}});
- return {items:next,hidden};
+ const next=items.map(w=>{if(w.hidden)return w;const ids=[...new Set(w.episodes.map(e=>e.videoId))];if(!ids.length||!ids.every(id=>{const a=current.get(id),b=old.get(id);return gone(a)&&gone(b)&&Number.isFinite(Date.parse(b.checkedAt))&&now-Date.parse(b.checkedAt)>=5*H}))return w;hidden.push(w.id);return {...w,hidden:true}});
+ return hidden.length>hideLimit(items)?{items,hidden:[],skipped:hidden.length}:{items:next,hidden};
+}
+// Works hidden above are remembered in the private report, so nothing else is ever reopened.
+// The key covers the originals: an edited episode list is the administrator's to publish.
+const heldKey=w=>[w.sourceChannelId||'',...w.episodes.map(e=>e.videoId)].join(' ');
+export function unavailableHeld(items,held){return items.filter(w=>w.hidden===true&&Object.hasOwn(held||{},w.id)&&held[w.id]?.key===heldKey(w))}
+export function keepUnavailableHeld(items,held,hidden=[],now=Date.now()){
+ return Object.fromEntries([...unavailableHeld(items,held).map(w=>[w.id,held[w.id]]),...items.filter(w=>w.hidden===true&&hidden.includes(w.id)).map(w=>[w.id,{at:now,key:heldKey(w)}])]);
+}
+/** Reopen an automatically hidden work once an original plays again and nobody has objected meanwhile. */
+export function restoreAvailable(items,health,held,{blocked=[],reports=[]}={}){
+ const rows=new Map(health.map(x=>[x.videoId,x])),stop=new Set(blocked),restored=[],waiting=new Set(unavailableHeld(items,held).map(w=>w.id));
+ const next=items.map(w=>{
+  if(!waiting.has(w.id))return w;
+  const list=[...new Set(w.episodes.map(e=>e.videoId))].map(id=>rows.get(id)),own=originalIds(w);
+  if(!list.some(x=>x?.available===true)||!list.every(x=>x?.available===true||gone(x)))return w;
+  if(own.some(id=>stop.has(id))||reports.some(r=>r.channelId?r.channelId===w.sourceChannelId:own.includes(r.videoId)))return w;
+  restored.push(w.id);const {hidden,...rest}=w;return rest;
+ });
+ return {items:next,restored};
 }
 
 export function uploadCoverage(info,uploads){if(!uploads?.verified)return false;if(!uploads.truncated)return true;const numbers=[...info.existing.keys()];const last=info.existing.get(numbers.at(-1));return numbers.every((n,i)=>n===i+1)&&uploads.items.some(x=>x.videoId===last?.videoId);}

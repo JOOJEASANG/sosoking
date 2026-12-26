@@ -5,12 +5,12 @@ const groups=[
  {key:'links',label:'영상 등록',icon:'links',panels:{links:'영상 등록'}},
  {key:'works',label:'작품',icon:'works',panels:{works:'작품'}},
  {key:'creators',label:'제작자',icon:'review',href:'/admin/creators/'},
- {key:'more',label:'더보기',icon:'more',panels:{menu:'더보기',stats:'통계',review:'추천 후보',genres:'여러 작품 정리',ops:'점검·알림',backup:'백업'}}
+ {key:'more',label:'더보기',icon:'more',panels:{menu:'더보기',stats:'통계',genres:'여러 작품 정리',ops:'점검·알림',backup:'백업'}}
 ];
 const menuItems=[
  ['updates','새 회차','연재 작품의 다음 회차와 검색 현황'],['intake','신고·추천','시청자가 보낸 신고와 작품 추천'],
- ['review','추천 후보','시스템이 찾아 둔 새 작품'],['genres','여러 작품 정리','한꺼번에 수정·숨김·삭제, 장르 관리'],
- ['stats','통계','방문과 시청 시간'],['ops','점검·알림','재생 안 되는 영상, 알림, 사용량'],['backup','백업','되돌리기와 파일 보관']
+ ['genres','여러 작품 정리','한꺼번에 수정·숨김·삭제, 장르와 제외한 영상'],
+ ['stats','통계','방문과 시청 시간'],['ops','점검·알림','자동 점검 결과, 알림, 사용량'],['backup','백업','되돌리기와 파일 보관']
 ];
 const groupOf=name=>groups.find(g=>g.panels&&Object.hasOwn(g.panels,name));
 export const studioPanels=groups.flatMap(g=>Object.keys(g.panels||{}));
@@ -95,14 +95,19 @@ export function initStudio(){
   panels.set(section,panel);section.dataset.studioPanel=panel;
   if(!name&&section.querySelector('#catalogFile'))section.prepend(el('h2','백업 불러오기'));
   if(panel==='links')heading.textContent='제작자 채널에서 영상 고르기';
-  if(panel==='review')heading.textContent='오늘의 추천 후보';
  }
  $('studioActions').hidden=true;$('studioActions').append($('publish'));
- $('studioSummary').append($('summary'));
+ initToday();
  initSystem(content);initWorks(content);initMenu(content);initNavigation();initDock();
  new MutationObserver(()=>{$('studioMessage').textContent=$('message').textContent}).observe($('message'),{childList:true,subtree:true,characterData:true});
  document.addEventListener('studio-panel',e=>goPanel(e.detail));
  ready=true;showStudio('overview');
+}
+// Today's tasks, then today's picks. Everything that needs an answer is on this one screen.
+function initToday(){
+ const health=el('div','','healthBox'),picks=el('section','','dailyPicks');health.hidden=true;health.append($('healthList'));
+ picks.append(el('h2','오늘의 추천 영상'),$('dailyDiscoveryStatus'),$('candidates'),$('curationStatus'));
+ $('studioSummary').append(health,picks,$('summary'));
 }
 function addPanel(content,name,title,...nodes){
  const section=el('section');section.dataset.studioPanel=name;section.hidden=true;if(title)section.append(el('h2',title));section.append(...nodes);content.append(section);panels.set(section,name);return section;
@@ -115,14 +120,14 @@ function initMenu(content){
  addPanel(content,'menu','',list,foot);
 }
 function initSystem(content){
- const alerts=addPanel(content,'ops','알림 설정');alerts.id='alertSettings';
+ const alerts=addPanel(content,'ops','');alerts.id='alertSettings';
  addPanel(content,'stats','').id='youtubeStats';
  const backup=$('download').closest('section'),files=$('catalogFile').closest('section');
- backup.querySelector('h2').textContent='백업 내려받기';
+ backup.querySelector('h2').textContent='백업과 되돌리기';$('download').textContent='지금 목록 내려받기';
  files.before(backup);for(const id of ['candidateFile','healthFile'])$(id).closest('label').remove();
  $('reloadCloud').textContent='공개 목록 다시 불러오기';backup.append($('reloadCloud'));
  const status=el('p','','preDeleteBackupStatus');status.setAttribute('role','status');
- backup.append(makeButton('downloadPreDeleteBackup','최근 삭제 전 백업 내려받기',()=>{
+ backup.append(makeButton('downloadPreDeleteBackup','삭제 전 백업 내려받기',()=>{
   try{
    const raw=localStorage.getItem('sosoking.flix.admin.preDeleteBackup'),data=raw&&JSON.parse(raw);if(!Array.isArray(data?.items))throw Error('이 브라우저에 삭제 전 백업이 없습니다.');
    const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data.items,null,2)],{type:'application/json'}));a.download='catalog-pre-delete-'+String(data.at).slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
@@ -135,11 +140,11 @@ function initSystem(content){
  // Playback problems first; run history and explanations stay folded.
  const system=[...panels].find(([s,p])=>p==='ops'&&s.querySelector('#healthReport'))?.[0];
  if(!system)return;
- system.querySelector('h2').textContent='재생 점검';
- const guide=fold('자동 점검 안내'),advanced=fold('검색 상세 현황 · 오류 및 복구','advancedOperations');
- const health=[$('healthReport'),$('healthList'),$('healthRefresh')],keep=new Set([system.querySelector('h2'),$('publish'),$('cloudStatus'),...health]);
- for(const child of [...system.children])if(!keep.has(child))(child.tagName==='P'&&!child.id?guide:advanced).append(child);
- system.append(...health,advanced,guide);$('opsAdmin').before(system,$('alertSettings'));
+ system.querySelector('h2').textContent='자동 점검';
+ const advanced=fold('검색 상세 현황 · 오류 및 복구','advancedOperations');
+ const health=[$('healthReport'),$('candidateRefreshPanel'),$('autoHidden')],keep=new Set([system.querySelector('h2'),$('publish'),$('cloudStatus'),...health]);
+ for(const child of [...system.children])if(!keep.has(child))advanced.append(child);
+ system.append(...health,advanced);$('opsAdmin').before(system,$('alertSettings'));
 }
 function initWorks(content){
  const editor=$('editor'),works=editor.closest('section');
@@ -149,7 +154,7 @@ function initWorks(content){
  const find=el('input','','bulkWorkSearch');find.type='search';find.placeholder='작품명 또는 제작자';find.autocomplete='off';
  find.oninput=()=>{$('workSearch').value=find.value;$('workSearch').dispatchEvent(new Event('input',{bubbles:true}))};
  const findLabel=el('label','작품 찾기');findLabel.append(find);
- bulk.querySelector('summary').after(findLabel);addPanel(content,'genres','',bulk,genre);
+ bulk.querySelector('summary').after(findLabel);$('trustedChannels').hidden=true;addPanel(content,'genres','',bulk,genre,$('curationSettings'));
  // One list, one opened work. Narrow screens show them one at a time.
  const grid=el('div');grid.className='work-master-detail';
  const master=el('div'),detail=el('div');master.className='work-master';detail.className='work-detail';
@@ -160,9 +165,11 @@ function initWorks(content){
  master.append(works.querySelector('.work-picker'),$('workSearchStatus'),actions,list,manual);
  const back=makeButton('backToWorks','‹ 작품 목록',()=>{setWorkView('list');window.scrollTo({top:0,behavior:'instant'})});
  const head=el('div');head.className='work-edit-head';head.append(back,el('h3','작품을 선택하세요','workDetailTitle'));
+ // Hiding a work is one press here, not a checkbox inside the settings.
+ const quick=el('div'),visit=el('a','사이트에서 보기','workVisit'),toggle=makeButton('workToggleHidden','숨기기',()=>document.dispatchEvent(new CustomEvent('studio-toggle-hidden')));quick.className='work-quick';visit.target='_blank';visit.rel='noopener';quick.append(visit,toggle);$('workHidden').closest('label').hidden=true;$('advancedWorkSettings').querySelector('summary').textContent='추천, 검색 설정';
  const facts=el('p','','workDetailFacts'),empty=el('p','작품을 고르면 여기에서 회차를 추가하고 수정합니다.','workDetailEmpty');
  const tools=$('workToolsPanel');remove.append(' 이 작품 삭제');tools.querySelector('.work-tools-body').append(remove);
- detail.append(head,facts,empty,$('editState'),$('quickEpisodePanel'),editor,tools);
+ detail.append(head,facts,quick,empty,$('editState'),$('quickEpisodePanel'),editor,tools);
  works.querySelector('h2').after(grid);grid.append(master,detail);
  $('addEpisode').append(' 회차 직접 입력');
  // Moving and deleting episodes is rare, so the row buttons appear only on request.

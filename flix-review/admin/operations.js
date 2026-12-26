@@ -20,15 +20,17 @@ export function mountOperations(db,uid,valid,version){
  const later=node('details'),laterTitle=node('summary'),laterGrid=node('div');later.id='dailyLater';later.className='studio-note';laterGrid.className='daily-grid';later.append(laterTitle,laterGrid);
  const head=node('div');head.className='daily-head';head.append(title,refresh);
  const empty=node('p');empty.className='daily-empty';
+ // Unplayable works open right under their card; the list itself outlives this board.
+ const health=$('healthBox');health.hidden=true;
  board.append(head,empty,grid,later,stamp);
  // Work that someone is waiting for comes first; the rest never counts as unfinished.
  const tasks=[
-  ['rights','공개 해제 신고','intake'],['consent','동의 철회 처리','creators'],['health','재생 안 되는 작품','ops','healthReport'],
+  ['rights','공개 해제 신고','intake'],['consent','동의 철회 처리','creators'],['health','재생 안 되는 작품'],
   ['applied','제작자 신청','creators'],['questions','신고된 질문','talk'],['requests','이용자 추천·오류 신고','intake'],['services','작품 요청·협업','creators'],
   ['feedback','제작자 요청사항','creators'],['profiles','제작자 소개 신청','creators'],['updates','새 회차','updates']
  ],spare=[
   ['gaps','빠진 회차가 있는 작품','updates','episodeUpdatesList'],['idle','오래 멈춘 연재 작품','works'],['deferred','나중에 보기로 한 작품','works'],
-  ['failed','회차 검색 실패','updates','trackingBoard'],['budget','자동 검색 한도 주의','ops']
+  ['failed','회차 검색 실패','updates','trackingBoard'],['autohidden','자동으로 숨긴 작품','ops','autoHidden'],['budget','자동 검색 한도 주의','ops']
  ];
  const values={budget:0},cards={};
  for(const [list,root] of [[tasks,grid],[spare,laterGrid]])for(const [key,label,panel,anchor] of list){
@@ -37,6 +39,7 @@ export function mountOperations(db,uid,valid,version){
    if(panel==='creators'){location.href='/admin/creators/?tab='+key;return}
    if(key==='deferred'){showDeferred();return}
    if(key==='idle'){showIdle();return}
+   if(key==='health'){health.hidden=!health.hidden;b.setAttribute('aria-expanded',String(!health.hidden));return}
    go(panel);
    if(panel==='intake'&&!$('intakeReload').disabled)$('intakeReload').click();
    const target=$(anchor);
@@ -49,6 +52,7 @@ export function mountOperations(db,uid,valid,version){
   });
   const count=node('strong');b.append(count);root.append(b);cards[key]=count;
  }
+ cards.health.parentElement.after(health);
  function paint(data){
   Object.assign(values,data,{idle:idleWorks(getPublishedCatalog()).length});
   // Applications for a work and for the creator studio are handled in the same list.
@@ -58,6 +62,7 @@ export function mountOperations(db,uid,valid,version){
    c.parentElement.hidden=n===undefined||n===0;
    c.parentElement.dataset.urgent=String(['rights','consent','health'].includes(k)&&n>0);
   }
+  if(!values.health)health.hidden=true;cards.health.parentElement.setAttribute('aria-expanded',String(!health.hidden));
   const rows=tasks.map(([k])=>values[k]),waiting=rows.some(n=>n===undefined),left=rows.some(n=>n!==undefined&&n!==0);
   empty.hidden=left;empty.textContent=waiting?'할 일을 확인하고 있습니다…':'오늘 할 일이 없습니다.';
   const extra=spare.filter(([k])=>values[k]!==undefined&&values[k]!==0).length;
@@ -137,8 +142,8 @@ export function mountOperations(db,uid,valid,version){
  const list=node('div'),message=node('p'),more=button('이전 기록',()=>history(false));
  let cursor=null;
  const reload=button('최근 기록 조회',()=>history(true));
- archive.append(node('summary','휴지통 · 변경 이력 · 일일 백업 (30일)'),node('p','변경 전 목록을 보관합니다. 삭제된 작품 또는 변경 전 기본 정보를 초안에 불러올 수 있습니다. 재등록 차단과 권리 제한은 유지합니다.'),reload,message,list,more);
- more.hidden=true;$('download').closest('section').prepend(archive);
+ archive.append(node('summary','최근 30일 기록에서 되돌리기 · 삭제한 작품 복구'),node('p','변경 전 목록을 보관합니다. 삭제된 작품 또는 변경 전 기본 정보를 초안에 불러올 수 있습니다. 재등록 차단과 권리 제한은 유지합니다.'),reload,message,list,more);
+ more.hidden=true;$('download').closest('section').querySelector('h2').after(archive);
  async function history(reset){
   reload.disabled=more.disabled=true;
   if(reset){cursor=null;list.replaceChildren()}
@@ -213,5 +218,5 @@ export function mountOperations(db,uid,valid,version){
   try{sessionStorage.setItem(draftKey,JSON.stringify({version:version(),id:selected(),fields}));restore.hidden=discard.hidden=false}catch{}
  },options);
  document.addEventListener('operator-published',()=>discard.click(),options);
- return ()=>{controller.abort();document.dispatchEvent(new CustomEvent('operator-total',{detail:0}));for(const el of [board,note,archive])el.remove()};
+ return ()=>{controller.abort();document.dispatchEvent(new CustomEvent('operator-total',{detail:0}));board.after(health);for(const el of [board,note,archive])el.remove()};
 }
