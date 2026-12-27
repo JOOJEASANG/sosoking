@@ -688,3 +688,6 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
 .creator-video .creator-select.suggested{background:#33394a;border-color:#7f8aa3;color:#fff;font-weight:700}
 .creator-video .creator-select[data-kind=compilation][aria-pressed=true]{background:#3a3016;border-color:#c9a13b;color:#ffe3a1}
 #creatorCompilationBox[hidden],#creatorEpisodeDrop[hidden]{display:none}
+
+/* Season links are read first; the hand-written name stays folded. */
+#seasonStatus{margin:0;color:#d7dbe5;overflow-wrap:anywhere}#seasonPartnerLabel[hidden]{display:none}#seasonPartner{display:block;width:100%}
