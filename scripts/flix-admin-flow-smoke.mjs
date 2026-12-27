@@ -13,7 +13,7 @@ const seed={'admins/owner':{enabled:true},'flixPublic/catalog':{json:JSON.string
   review:JSON.stringify(picks),dailyDiscoveryState:JSON.stringify({day,status:'ok'}),episodeUpdates:'[]',episodeUpdateState:'{}',
   unavailableHeld:JSON.stringify({'work-auto':{at:now,key:ch('d')+' dvideo00001'}})},
  'flixSubmissions/one':{kind:'suggestion',status:'pending',videoId:'tipvideo001',createdAt:at(now)}};
-const videos=[...picks.map(p=>video(p.videoId,p.title,p.channelId,p.creator)),video('pickvideo1b','달빛 여관 2화',ch('e'),'달빛 채널'),video('tipvideo001','이용자가 알려준 영상 1화',ch('h'),'추천 채널')];
+const videos=[...picks.map(p=>video(p.videoId,p.title,p.channelId,p.creator)),video('pickvideo1b','달빛 여관 2화',ch('e'),'달빛 채널'),video('kvideo00005','[별빛서원 EP.05-07] 완결 이야기',ch('k'),'별빛서원 제작'),video('tipvideo001','이용자가 알려준 영상 1화',ch('h'),'추천 채널')];
 const fx=await adminFixture({videos}),browser=await chromium.launch({headless:true});
 try{
  for(const width of [390,1366]){
@@ -57,5 +57,17 @@ try{
  await page.locator('#healthList article',{hasText:'사라진 작품'}).locator('button',{hasText:'숨기기'}).click();await page.waitForTimeout(400);
  assert.ok(await page.evaluate(async()=>{const a=await import('/admin/admin.js');return !a.hasCatalogChanges()&&!a.getOnlineCatalog().find(w=>w.id==='work-gone').hidden}));
  assert.ok(await page.locator('#healthList article',{hasText:'사라진 작품'}).isVisible());
+ // A creator who bundles episodes: the last video "EP.05-07" is added by its address alone and keeps the creator's numbers.
+ const bundle=work('work-bundle','별빛서원',3,'k',{description:'소개',episodes:['EP.01] 대문','EP.02] 첫 수업','EP.03-04] 격구전'].map((t,i)=>({number:i+1,start:0,duration:600,publishedAt:'2026-12-01',title:'[별빛서원 '+t,videoId:'kvideo0000'+(i+1)}))});
+ const b=await fx.open(browser,{...seed,'flixPublic/catalog':{json:JSON.stringify([bundle]),revision:7}},{viewport:{width:390,height:844}}),bundled=[];b.on('pageerror',e=>bundled.push(e.message));b.on('dialog',d=>d.accept());
+ await b.evaluate(async()=>{(await import('/admin/admin.js')).selectWorkForEditing('work-bundle');document.dispatchEvent(new CustomEvent('studio-panel',{detail:'works'}))});
+ assert.match(await b.locator('#quickEpisodeContext').textContent(),/다음 5회$/);assert.equal(await b.evaluate(async()=>(await import('/admin/admin.js')).hasEditorChanges()),false,'opening changes nothing');
+ assert.deepEqual(await b.locator('#episodes [data-field=sourceNumber]').evaluateAll(x=>x.map(i=>i.value)),['','','']);
+ await b.locator('#quickEpisodeLinks').fill('https://youtu.be/kvideo00005');await b.locator('#quickEpisodeAdd').click();await b.waitForFunction(()=>window.__db.get('flixPublic/catalog').revision===8);
+ const list=await b.evaluate(()=>JSON.parse(window.__db.get('flixPublic/catalog').json)[0].episodes.map(e=>[e.number,e.sourceNumber??null,e.title]));
+ assert.deepEqual(list.at(-1),[4,5,'[별빛서원 EP.05-07] 완결 이야기']);assert.equal(list.length,4);
+ await b.waitForFunction(()=>/다음 8회$/.test(document.querySelector('#quickEpisodeContext').textContent));assert.match(await b.locator('#episodes').textContent(),/5~7화 · /);
+ if(process.env.BUNDLE_SHOTS)await b.screenshot({path:process.env.BUNDLE_SHOTS+'/admin.png',fullPage:false});
+ assert.deepEqual(bundled,[]);await b.close();
  console.log('Everyday administrator actions passed on phone and desktop');
 }finally{await browser.close();await fx.close()}

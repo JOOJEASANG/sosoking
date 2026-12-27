@@ -6,8 +6,17 @@ const excludedTitle=/몰아보기|통합본|모아보기|전편|전\s*회차|ful
 const cleanLabel=s=>String(s||'').normalize('NFKC').trim().replace(/^(?:\s*[\[(]([^\])]+)[\])]\s*)+/u,part=>{const labels=[...part.matchAll(/[\[(]([^\])]+)[\])]/g)];return labels.every(x=>promo.test(x[1].trim()))?'':part}).replace(/^(?:AI\s*(?:드라마|영화|애니메이션|애니|사극|drama|film|movie|animation))\s*[:|·–—-]?\s+(?=\S)/i,'').replace(/(?:\s*[\[(](?:4K|8K|UHD|FHD|HD|본편)[\])]\s*)+$/i,'').replace(/^[\s|:·._-]+|[\s|:·._-]+$/g,'').trim();
 export const seriesKey=title=>cleanLabel(title).replace(/(?:^|\s)season\s*0*(\d{1,2})(?!\d)/gi,' 시즌 $1').replace(/시즌\s*0*(\d{1,2})(?!\d)/g,'시즌 $1').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu,'');
 const usableKey=k=>k.length>=2&&!/^(?:ai(?:드라마|영화|애니메이션|애니|사극|drama|film|movie)|드라마|영화|애니메이션|시즌\d+|season\d+|4k|8k)$/i.test(k);
+// Some creators put two or more of their episodes into one video: "EP.28-30", "28~30화".
+const bundled=[/\bEP(?:ISODE)?\.?\s*(\d{1,3})(?:화|회)?(?:\s*[~〜]\s*|[-–—,&+·])(?:EP(?:ISODE)?\.?\s*)?(\d{1,3})(?:\s*(?:화|회|편))?(?=[\s\])|:,.]|$)/i,
+ /(?<![\d.]|시즌\s?|season\s?|\bS)(?:제\s*)?(\d{1,3})\s*(?:화|회|편)?(?:\s*[~〜]\s*|[-–—,&+·])(?:제\s*)?(\d{1,3})\s*(?:화|회|편)(?![가-힣\d])/i];
+export function episodeSpan(title){
+ const t=String(title||'').normalize('NFKC');if(excludedTitle.test(t))return null;
+ for(const rule of bundled){const m=t.match(rule),from=Number(m?.[1]),to=Number(m?.[2]);if(m&&from>0&&to>from&&to-from<10)return {from,to,index:m.index,length:m[0].length}}
+ return null;
+}
 export function sourceEpisode(title){
  let t=cleanLabel(title);if(excludedTitle.test(t))return null;
+ const span=episodeSpan(t);if(span)t=t.slice(0,span.index)+'EP.'+span.from+t.slice(span.index+span.length);
  t=t.replace(/(?:\s*[\[(]\s*(?:완결|최종화|최종회|마지막\s*회)\s*[\])]|\s+(?:완결|최종화|최종회|마지막\s*회))\s*$/i,'').trim();
  const pattern=/(?:\bS(\d{1,2})\s*E(\d{1,3})(?!\d)|\b(?:EP(?:ISODE)?\.?|PART\s*)\s*(\d{1,3})(?!\d)|(?:제\s*)?(\d{1,3})\s*(?:화|회|편)(?![가-힣\d]))/gi;
  const matches=[...t.matchAll(pattern)];if(matches.length!==1)return null;
@@ -15,9 +24,11 @@ export function sourceEpisode(title){
  if(!number||number>999||m[1]&&Number(m[1])===0)return null;
  // A leading episode marker keeps the following full title. Only a clear delimiter
  // after a nonempty title may separate a subtitle; season information is never discarded.
+ // "[Work EP.3] Subtitle": the brackets hold the work name.
+ const boxed=/^\s*[\])]/.test(after)&&!/(?:시즌\s*\d|season\s*\d|\bS\d{1,2}\b)/i.test(after)?before.match(/^\s*[\[(]([^\[\]()]*\S)\s*$/):null;
  const tail=before.trim()&&/^\s*(?:[:|·–—-])\s*\S/.test(after)&&!/(?:시즌\s*\d|season\s*\d|\bS\d{1,2}\b)/i.test(after)?'':after;
- const name=cleanLabel(before+(m[1]?' 시즌 '+Number(m[1])+' ':' ')+tail),key=seriesKey(name);
- return usableKey(key)?{number,title:name,key}:null;
+ const name=cleanLabel((boxed?boxed[1]:before)+(m[1]?' 시즌 '+Number(m[1])+' ':' ')+(boxed?'':tail)),key=seriesKey(name);
+ return usableKey(key)?{number,title:name,key,...(span?{to:span.to}:{})}:null;
 }
 // Display-only channel filter. Never infer numbering from duration or upload order.
 export function isNumberedEpisodeCandidate(c){
@@ -42,7 +53,8 @@ export function mergeEpisodeScan(previous,fresh,coverage){
 }
 // Review-only matching. Never use a similar title for automatic publication.
 export function followupMatch(w,identity,items=[]){
- if(!identity||!w?.sourceChannelId||w.hidden||w.status!=='연재 중'||w.finalEpisode!==undefined||w.episodes.some(e=>displayedEpisodeNumber(e)===identity.number))return '';
+ if(!identity||!w?.sourceChannelId||w.hidden||w.status!=='연재 중'||w.finalEpisode!==undefined)return '';
+ w=numberFromTitles(w);if(w.episodes.some(e=>identity.number>=displayedEpisodeNumber(e)&&identity.number<=episodeEnd(e)))return '';
  const keys=workSeriesKeys(w),similar=key=>key.length>=4&&identity.key.length>=4&&(key.includes(identity.key)||identity.key.includes(key))&&Math.min(key.length,identity.key.length)/Math.max(key.length,identity.key.length)>=0.55;
  const exact=keys.has(identity.key);
  if(!exact&&![...keys].some(similar))return '';
@@ -161,7 +173,7 @@ export function quickCompilationPlan(items,workId,id,evidence,settings={}){
 
 // Link-only append: no editing of the selected work's existing metadata or entries.
 export function quickEpisodeIds(input){const raw=String(input||'').trim().split(/[\s,]+/).filter(Boolean);if(!raw.length||raw.length>20)throw Error('추가할 영상 링크를 1~20개 입력하세요.');const ids=raw.map(s=>{let u;try{u=new URL(s)}catch{throw Error('YouTube 영상 주소만 입력하세요.')}if(u.protocol!=='https:'||u.username||u.password||u.port)throw Error('YouTube 영상 주소만 입력하세요.');const parts=u.pathname.split('/').filter(Boolean),id=u.hostname==='youtu.be'&&parts.length===1?parts[0]:['youtube.com','www.youtube.com','m.youtube.com'].includes(u.hostname)?(parts[0]==='watch'?u.searchParams.get('v'):parts.length===2&&['shorts','live'].includes(parts[0])?parts[1]:null):null;if(!/^[A-Za-z0-9_-]{11}$/.test(id||''))throw Error('개별 YouTube 본편 영상 주소를 확인하세요.');return id});if(new Set(ids).size!==ids.length)throw Error('중복된 영상 링크가 있습니다.');return ids}
-export function quickEpisodePlan(items,workId,ids,evidence,settings={},{allowTitleMismatch=false}={}){const w=items.find(x=>x.id===workId);if(!w||w.hidden||w.finalEpisode!==undefined)throw Error('공개 중인 미확정 작품을 선택하세요.');const used=new Set(items.flatMap(originalIds)),blocked=new Set([...(settings.excluded||[]),...(settings.held||[])]),byId=new Map(evidence.map(c=>[c.videoId,c]));if(!ids.length||ids.length>20||new Set(ids).size!==ids.length||ids.some(id=>used.has(id)||blocked.has(id)))throw Error('이미 등록되었거나 제외된 영상입니다.');const seed=byId.get(w.episodes[0].videoId),channel=w.sourceChannelId||(seed?.verifiedPublic===true&&seed.channelId);if(!/^UC[A-Za-z0-9_-]{22}$/.test(channel||''))throw Error('기존 작품의 공식 제작자 채널을 확인하지 못했습니다.');const rows=ids.map(id=>byId.get(id));if(rows.some(c=>!c||c.verifiedPublic!==true||c.channelId!==channel||c.adultLabel||(c.typeHint==='compilation'||compilationIdentity(c.title))&&looksLikeBinge(c)||!Number.isFinite(candidateEpisodes(c)[0].duration)||candidateEpisodes(c)[0].duration<=0))throw Error('동일 제작자의 공개 본편 영상만 추가할 수 있습니다. 몰아보기는 별도 등록하세요.');const identities=rows.map(c=>sourceEpisode(c.title)),keys=workSeriesKeys(w);if(!allowTitleMismatch&&identities.some(x=>x&&keys.size&&!keys.has(x.key)))throw Error('기존 작품명과 다른 영상이 포함되어 있습니다.');const nextDisplay=displayedEpisodeNumber(w.episodes.at(-1))+1;const pairs=rows.map((c,i)=>({c,identity:identities[i]}));if(identities.every(Boolean)){pairs.sort((a,b)=>a.identity.number-b.identity.number);if(pairs.some((x,i)=>x.identity.number!==nextDisplay+i))throw Error('다음 회차 번호가 연속되지 않습니다. 상세 편집에서 확인하세요.');}else if(identities.some(Boolean)&&identities.some((x,i)=>x&&x.number!==nextDisplay+i))throw Error('회차 순서를 확인하세요.');const episodes=[...w.episodes,...pairs.map(({c},i)=>{const e=candidateEpisodes(c,w.episodes.length+i+1)[0],n=nextDisplay+i;return n===e.number?e:{...e,sourceNumber:n}})];return items.map(x=>x.id===workId?{...x,sourceChannelId:channel,adminReviewed:true,episodes}:x)}
+export function quickEpisodePlan(items,workId,ids,evidence,settings={},{allowTitleMismatch=false}={}){const w=items.find(x=>x.id===workId);if(!w||w.hidden||w.finalEpisode!==undefined)throw Error('공개 중인 미확정 작품을 선택하세요.');const used=new Set(items.flatMap(originalIds)),blocked=new Set([...(settings.excluded||[]),...(settings.held||[])]),byId=new Map(evidence.map(c=>[c.videoId,c]));if(!ids.length||ids.length>20||new Set(ids).size!==ids.length||ids.some(id=>used.has(id)||blocked.has(id)))throw Error('이미 등록되었거나 제외된 영상입니다.');const seed=byId.get(w.episodes[0].videoId),channel=w.sourceChannelId||(seed?.verifiedPublic===true&&seed.channelId);if(!/^UC[A-Za-z0-9_-]{22}$/.test(channel||''))throw Error('기존 작품의 공식 제작자 채널을 확인하지 못했습니다.');const rows=ids.map(id=>byId.get(id));if(rows.some(c=>!c||c.verifiedPublic!==true||c.channelId!==channel||c.adultLabel||(c.typeHint==='compilation'||compilationIdentity(c.title))&&looksLikeBinge(c)||!Number.isFinite(candidateEpisodes(c)[0].duration)||candidateEpisodes(c)[0].duration<=0))throw Error('동일 제작자의 공개 본편 영상만 추가할 수 있습니다. 몰아보기는 별도 등록하세요.');const identities=rows.map(c=>sourceEpisode(c.title)),keys=workSeriesKeys(w);if(!allowTitleMismatch&&identities.some(x=>x&&keys.size&&!keys.has(x.key)))throw Error('기존 작품명과 다른 영상이 포함되어 있습니다.');const known=numberFromTitles(w).episodes,pairs=rows.map((c,i)=>({c,identity:identities[i]}));if(identities.every(Boolean))pairs.sort((a,b)=>a.identity.number-b.identity.number);const numbers=[];let nextDisplay=episodeEnd(known.at(-1))+1;for(const {identity} of pairs){if(identity&&identity.number!==nextDisplay)throw Error(identities.every(Boolean)?'다음 회차 번호가 연속되지 않습니다. 상세 편집에서 확인하세요.':'회차 순서를 확인하세요.');numbers.push(nextDisplay);nextDisplay=(identity?.to??nextDisplay)+1}const episodes=[...known,...pairs.map(({c},i)=>{const e=candidateEpisodes(c,w.episodes.length+i+1)[0],n=numbers[i];return n===e.number?e:{...e,sourceNumber:n}})];return items.map(x=>x.id===workId?{...x,sourceChannelId:channel,adminReviewed:true,episodes}:x)}
 
 // Manual editorial eligibility is independent of discovery/ranking heuristics.
 export function manualVideoBlock(c,{excluded=[],held=[],registered=[]}={}){if(!c||c.verifiedPublic!==true)return '공식 API 공개·재생 확인 필요';if(c.adultLabel)return '성인 콘텐츠 분류 · 등록 제한';if(excluded.includes(c.videoId))return '제외 또는 공개 해제된 영상';if(held.includes(c.videoId))return '보류된 영상';if(registered.includes(c.videoId))return '이미 등록 또는 기존 승인 기록에 포함된 영상';if(!videoId(c.videoId)||!channelId(c.channelId))return '원본 영상 또는 채널 ID 확인 필요';return ''}
@@ -251,18 +263,18 @@ export function insertExternalEpisode(items,workId,position,id,evidence,settings
  // Infer labels only from an unambiguous, same-work, increasing sequence.
  if(!episodes.some(x=>x.sourceNumber!==undefined)){
   const originals=episodes.map(x=>sourceEpisode(x.title));
-  if(originals.every((x,i)=>x&&keys.has(x.key)&&x.number>(i?originals[i-1].number:0))){
+  if(originals.every((x,i)=>x&&keys.has(x.key)&&x.number>(i?originals[i-1].to??originals[i-1].number:0))){
    episodes=episodes.map((x,i)=>({...x,sourceNumber:originals[i].number}));
   }
  }
- const gaps=episodeGapNumbers(episodes),prev=position>1?displayedEpisodeNumber(episodes[position-2]):0,next=position<=episodes.length?displayedEpisodeNumber(episodes[position-1]):null;
+ const gaps=episodeGapNumbers(episodes),prev=position>1?episodeEnd(episodes[position-2]):0,size=(identity?.to??identity?.number??0)-(identity?.number??0)+1,next=position<=episodes.length?displayedEpisodeNumber(episodes[position-1]):null;
  const available=gaps.filter(n=>n>prev&&(next===null||n<next));
  const requested=sourceNumber??identity?.number??null;
  if(force){
   const n=sourceNumber??(available.includes(identity?.number)?identity.number:prev+1);
   if(n<=prev||n>999||next!==null&&n>next)throw Error('선택한 위치에 맞는 실제 회차 번호를 입력하세요.');
   const shift=next!==null&&n===next;
-  episodes=episodes.map((x,i)=>({...x,sourceNumber:displayedEpisodeNumber(x)+(shift&&i>=position-1?1:0)}));
+  episodes=episodes.map((x,i)=>({...x,sourceNumber:displayedEpisodeNumber(x)+(shift&&i>=position-1?size:0)}));
   episodes.splice(position-1,0,{...e,sourceNumber:n});
  }else if(available.length){
   const n=requested??(available.length===1?available[0]:null);
@@ -278,7 +290,7 @@ export function insertExternalEpisode(items,workId,position,id,evidence,settings
   const n=prev+1;
   if(requested!==null&&requested!==n)throw Error('실제 '+requested+'화가 들어갈 위치를 선택하세요. 기존 회차 번호도 확인하세요.');
   // Without a reserved gap, insert at the chosen position and move later labels forward.
-  episodes=episodes.map((x,i)=>({...x,sourceNumber:displayedEpisodeNumber(x)+(i>=position-1?1:0)}));
+  episodes=episodes.map((x,i)=>({...x,sourceNumber:displayedEpisodeNumber(x)+(i>=position-1?size:0)}));
   episodes.splice(position-1,0,{...e,sourceNumber:n});
  }
  return items.map(x=>x.id===workId?{...w,sourceChannelId:channel,adminReviewed:true,episodes:episodes.map((e,i)=>{const next={...e,number:i+1};if(next.sourceNumber===next.number)delete next.sourceNumber;return next}),...(w.finalEpisode!==undefined?{finalEpisode:episodes.length}: {})}:x);
@@ -297,7 +309,7 @@ export function insertMiddleVideo(items,workId,position,id,evidence,settings={},
  let episodes=w.episodes;
  if(!episodes.some(e=>e.sourceNumber!==undefined)){
   const keys=workSeriesKeys(w),originals=episodes.map(e=>sourceEpisode(e.title));
-  if(originals.every((x,i)=>x&&keys.has(x.key)&&x.number>(i?originals[i-1].number:0)))episodes=episodes.map((e,i)=>originals[i].number===e.number?e:{...e,sourceNumber:originals[i].number});
+  if(originals.every((x,i)=>x&&keys.has(x.key)&&x.number>(i?originals[i-1].to??originals[i-1].number:0)))episodes=episodes.map((e,i)=>originals[i].number===e.number?e:{...e,sourceNumber:originals[i].number});
  }
  const corrected=items.map(x=>x.id===workId?{...w,episodes}:x);
  const next=quickCompilationPlan(corrected,workId,id,evidence,settings);
@@ -325,24 +337,36 @@ export function verifiedPlaybackMode(work,id,evidence,settings={}){
 
 // Keep playback IDs and history indexes stable while reserving missing source episode labels.
 export const displayedEpisodeNumber=e=>e.sourceNumber??e.number;
+// The last creator episode inside one video; the title is the only source, so nothing extra is stored.
+export const episodeEnd=e=>{const n=displayedEpisodeNumber(e),span=episodeSpan(e.title);return span&&span.from===n?span.to:n};
+export const episodeLabel=e=>{const n=displayedEpisodeNumber(e),end=episodeEnd(e);return end>n?n+'~'+end:String(n)};
+export const episodeTotal=episodes=>episodes.reduce((sum,e)=>sum+(episodeEnd(e)-displayedEpisodeNumber(e)||0)+1,0);
+// Videos of a work with bundled episodes were counted 1, 2, 3… Use the creator's numbers when every title agrees.
+export function numberFromTitles(w){
+ if(!w?.episodes?.length||w.episodes.some(e=>e.sourceNumber!==undefined)||!w.episodes.some(e=>episodeSpan(e.title)))return w;
+ const ids=w.episodes.map(e=>sourceEpisode(e.title));
+ if(!ids.every((x,i)=>x&&x.key===ids[0].key&&x.number>(i?ids[i-1].to??ids[i-1].number:0)))return w;
+ return {...w,episodes:w.episodes.map((e,i)=>ids[i].number===e.number?e:{...e,sourceNumber:ids[i].number})};
+}
 export function episodeGapNumbers(episodes){
  if(!episodes.some(e=>e.sourceNumber!==undefined))return [];
- const numbers=episodes.map(displayedEpisodeNumber),seen=new Set(numbers),max=Math.max(0,...numbers);
+ const numbers=episodes.map(displayedEpisodeNumber),seen=new Set(episodes.flatMap(e=>Array.from({length:episodeEnd(e)-displayedEpisodeNumber(e)+1},(_,i)=>displayedEpisodeNumber(e)+i))),max=Math.max(0,...seen);
  if(max>999||numbers.some(n=>!Number.isInteger(n)||n<1))return [];
  return Array.from({length:max},(_,i)=>i+1).filter(n=>!seen.has(n));
 }
 export function creatorEpisodeNumbers(rows,target){
+ target=numberFromTitles(target);
  const existing=target?.episodes||[],ids=rows.map(c=>sourceEpisode(c?.title)),keys=target?workSeriesKeys(target):new Set(ids[0]?[ids[0].key]:[]);
  const known=ids.length>0&&ids.every(x=>x&&keys.has(x.key)&&x.key===ids[0].key);
- const prev=existing.length?displayedEpisodeNumber(existing.at(-1)):0;
+ const prev=existing.length?episodeEnd(existing.at(-1)):0;
  if(!known)return rows.map((_,i)=>prev+i+1);
  const nums=ids.map(x=>x.number);
- if(nums.some((n,i)=>n<=(i?nums[i-1]:prev)))throw Error('원본 회차가 중복되거나 순서가 다릅니다. 순서를 정리하거나 등록 작품에서 빈 회차를 편집하세요.');
+ if(nums.some((n,i)=>n<=(i?ids[i-1].to??nums[i-1]:prev)))throw Error('원본 회차가 중복되거나 순서가 다릅니다. 순서를 정리하거나 등록 작품에서 빈 회차를 편집하세요.');
  if(existing.some(e=>{const id=sourceEpisode(e.title);return id&&keys.has(id.key)&&id.number!==displayedEpisodeNumber(e)}))throw Error('기존 작품의 회차 번호가 원본과 다릅니다. 등록 작품에서 원본 회차 번호 적용을 먼저 확인하세요.');
  return nums;
 }
 export function creatorNumberedEpisodes(rows,target){
- const episodes=[...(target?.episodes||[])],numbers=creatorEpisodeNumbers(rows,target);
+ const episodes=[...(numberFromTitles(target)?.episodes||[])],numbers=creatorEpisodeNumbers(rows,target);
  rows.forEach((c,i)=>{
   const next=episodes.length+1,number=numbers[i],result=candidateEpisodes(c,next);
   for(const e of result)episodes.push(result.length===1&&number!==e.number?{...e,sourceNumber:number}:e);

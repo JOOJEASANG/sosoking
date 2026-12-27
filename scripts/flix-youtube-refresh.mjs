@@ -1,5 +1,6 @@
 import {publicVideoSignature,validYoutubeSnapshot,youtubeSnapshot,YOUTUBE_STATS_MAX_AGE,YOUTUBE_STATS_REFRESH,YOUTUBE_STATS_LIMIT} from '../public/flix/youtube-counts.js';
 import {lookupLinks} from './flix-link-lookup.mjs';
+import {episodeLabel,numberFromTitles} from '../public/flix/curation-core.js';
 
 export const ADMIN_COOLDOWN=10*60000, FALLBACK_DELAY=15*60000, RETRY_DELAY=60*60000;
 export const BATCH_SIZE=50;
@@ -10,8 +11,8 @@ export function countCoverage(works,raw,now=Date.now()){
  for(const w of works){
   if(w.hidden)continue;
   const title=w.displayTitle||w.title;
-  for(const [i,e] of w.episodes.entries()){
-   const name=title+' · '+(e.sourceNumber||e.number||i+1)+'화';
+  for(const [i,e] of numberFromTitles(w).episodes.entries()){
+   const name=title+' · '+episodeLabel({...e,number:e.number||i+1})+'화';
    if(!labels.has(e.videoId))labels.set(e.videoId,name);
   }
   for(const c of w.compilations||[]){
