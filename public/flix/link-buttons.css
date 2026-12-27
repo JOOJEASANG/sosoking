@@ -7,7 +7,7 @@ html body a[href]:not(:where(.brand,.public-brand,.footer-brand,.seo-footer-bran
 html body a[href][aria-current="page"]:not(:where(.public-bottom-nav a,#mainNav a,.footer-links a)){background:#482632;border-color:#b9566d;color:#fff}
 html body a[href]:focus-visible{outline:2px solid #f4a1b2;outline-offset:3px}
 html body :is(.seo-play,.public-header-cta,.secondary-action,.profile-actions a,.profile-nav a){border-radius:var(--link-button-radius)}
-html body :is(.seo-footer nav,.site-footer nav,#workspaceHeader,.studio-actions){gap:6px;flex-wrap:wrap}
+html body :is(#workspaceHeader,.studio-actions){gap:6px;flex-wrap:wrap}
 html body .seo-episodes .seo-episode-copy a{justify-content:flex-start;text-align:left}
 html body :is(#body,.approval-list) a[href]{margin-inline-end:4px}
 html body #creatorWorkspaceNav a[href]{margin:0}
