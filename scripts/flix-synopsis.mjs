@@ -13,6 +13,9 @@ const stops=[
  /(?:\bAI\b|인공지능|에이아이)(?:로|를|을|의)?[^.!?]{0,14}(?:제작|만든|만들|영상|활용|생성|기술|도구|툴|애니|드라마|영화|단편|시리즈|웹|콘텐츠|창작|작품)/i,
  /업로드|공개됩니다|공개\s*예정|연재\s*(?:중|됩|합)|매주|재생\s*목록|플레이리스트|playlist|정주행|몰아보기|(?:다음|이전|지난)\s*(?:화|회|편)|\d+\s*(?:화|회|편|부작)(?:[는은가이을를에의도와과부로]|(?!\p{L}))|(?:EP|episode|part)\.?\s*\d|시즌\s*\d|\d{1,2}:\d{2}/iu,
  /\d{2,4}[-.\s]\d{3,4}[-.\s]\d{4}/,
+ // Advertising notices and notes about making the video.
+ /쿠팡|파트너스|수수료|협찬|소정의|포스팅/,
+ /제작\s*과정|장면\s*연출|영상\s*편집|스핀\s*오프|\(가제\)|준비\s*중입니다|프롬프트|시댄스|씬\s*컨트롤|퀄리티|공부할\s*겸/,
 ];
 // Everything below one of these headings is something other than the story.
 const otherSection=/^[^\p{L}\p{N}]*(?:노래\s*)?(?:가사|lyrics|등장\s*인물|인물\s*소개|캐릭터(?:\s*소개)?|제작진|크레딧|credits?|타임\s*라인|timeline|목차)[^\p{L}\p{N}]*(?:$|[:：])/iu;
@@ -20,7 +23,12 @@ const heading=/\d+\s*(?:화|회|편)(?!\p{L})|\b(?:EP|episode|part)\b|시즌\s*\
 // Korean narration: at least one plain sentence, not only a list of phrases.
 const narrated=/(?:다|까|가|라|지|는|은)[.!?…]|…|\.{3}|다["'”’]?$/u;
 const clean=line=>line.replace(/[\u200b-\u200f\u2060\ufeff\ufe0f]/g,'').replace(/\s+/g,' ').trim();
-const undecorated=line=>line.replace(/^[^\p{L}\p{N}"'“‘「『《(]+/u,'').trim();
+const closing={'[':']','〈':'〉','<':'>','【':'】'};
+// Ornaments go, but the opening bracket of a name such as "[제목] 는" stays with its closing one.
+const undecorated=line=>{
+ const front=line.match(/^[^\p{L}\p{N}"'“‘「『《(]+/u)?.[0]||'',rest=line.slice(front.length).trim(),open=front.trim().at(-1);
+ return closing[open]&&rest.includes(closing[open])?open+rest:rest;
+};
 const korean=text=>(text.match(/[가-힣]/g)||[]).length;
 const ended=line=>/(?:[.!?…。~]|다|요|까|죠|네)["'”’」』)]*$/u.test(line);
 const divider=line=>!/[\p{L}\p{N}]/u.test(line);
