@@ -22,6 +22,13 @@
 #plaza .plaza-card>a{position:relative;display:block;min-height:0;margin:0;padding:0;border:0;border-radius:6px;overflow:hidden;background:#1c1f28;aspect-ratio:16/9}
 .plaza-card img{display:block;width:100%;height:100%;object-fit:cover}
 .plaza-card>a>b{position:absolute;top:8px;left:8px;padding:2px 9px;border-radius:4px;background:#b52d49;color:#fff;font-size:13px}
+#plaza .plaza-card>a>b.plaza-king{background:#f2c14e;color:#1c1503}
+.plaza-king svg{width:15px;height:15px;margin-right:4px;vertical-align:-2px}
+#plaza .plaza-past{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 16px;padding:8px 14px;border:1px solid #f2c14e40;border-radius:6px;background:#1d1a14;color:#f2c14e;font-size:14px}
+#plaza .plaza-past[hidden]{display:none}
+.plaza-past svg{flex:none;width:20px;height:20px}
+#plaza .plaza-past strong{color:#f2c14e}
+#plaza .plaza-past a{display:inline-flex;align-items:center;min-height:44px;margin:0;padding:0;border:0;background:none;color:#fff;font-size:15px;font-weight:650;text-align:left;text-decoration:underline;text-underline-offset:3px}
 .plaza-card>div{display:flex;flex:1;flex-direction:column;gap:2px;padding-top:8px}
 #plaza .plaza-title{display:block;min-height:0;margin:0;padding:0;border:0;background:none;font-size:15px;text-align:left;text-decoration:none}
 .plaza-card>div button{width:100%;margin-top:auto}
