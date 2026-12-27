@@ -97,3 +97,6 @@ const viewerModules=new Set(['/cloud-catalog.js']);
 if(!entrySource.includes('const MODULES=[];'))throw Error('Viewer entry module list missing');
 fs.writeFileSync(viewerEntry,entrySource.replace('const MODULES=[];',()=>'const MODULES='+JSON.stringify([...viewerModules])+';'));
 console.log('Viewer modules fetched together:',viewerModules.size);
+
+await bundle({entryPoints:['scripts/flix-plaza-app.mjs'],outfile:path.join(dest,'plaza','app.js'),bundle:true,format:'esm',platform:'browser',external:['/plaza/vote.js'],minify:true});
+await bundle({entryPoints:['scripts/flix-plaza-vote.mjs'],outfile:path.join(dest,'plaza','vote.js'),bundle:true,format:'esm',platform:'browser',minify:true});

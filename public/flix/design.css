@@ -174,3 +174,10 @@ html[data-loading=watch] .loading-cards i:nth-child(n+3){display:none}
  .foot-main,.foot-folds{grid-template-columns:minmax(0,1fr)}
  .foot-tiles a{gap:8px;min-height:52px;padding:8px 10px;font-size:13px}
 }
+/* A single quiet line at the end of the home list leads to the viewer plaza. */
+html body a.plaza-invite[href]{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;margin:28px 0 0;padding:12px 18px;box-sizing:border-box;border:1px solid #ffffff17;border-radius:6px;background:#181a22;color:#ff9db0;font-size:14px;font-weight:650;text-align:left;text-decoration:none}
+html body a.plaza-invite[href][hidden]{display:none}
+html body a.plaza-invite[href]:hover{border-color:#ffffff33;background:#20232d}
+.plaza-invite strong{display:block;color:#f4f5f8;font-size:15px}
+.plaza-invite small{display:block;color:#a9adba;font-size:13px;font-weight:400;word-break:keep-all}
+.plaza-invite>span:last-child{flex:none}

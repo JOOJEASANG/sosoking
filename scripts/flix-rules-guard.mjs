@@ -13,6 +13,9 @@ const accountConsentOwner="   allow update: if ownsConsentChannel() && consentFi
 const channelConsentOwner="   // A channel-only decision has no account; its verified owner may continue it from the studio.\n   allow update: if ownsConsentChannel() && consentFields() && resource.data.uid in [request.auth.uid, 'channel:' + channelId]\n";
 export const beforeConsentHandover=rules=>rules.replace(channelConsentOwner,()=>accountConsentOwner);
 export function checkRules(proposed,live){const p=normalize(proposed),l=normalize(live);if(p===l)return 'unchanged';
+ // Viewer plaza: remove exactly this section, then verify the earlier baselines.
+ const plaza=fs.readFileSync(new URL('./flix-plaza.rules',import.meta.url),'utf8');
+ if(plaza&&p.split(plaza).length===2){checkRules(p.replace(plaza,()=>''),l.replace(plaza,()=>''));return 'apply';}
  // Creator questions: remove exactly this section, then verify the earlier baselines.
  const questions=fs.readFileSync(new URL('./flix-questions.rules',import.meta.url),'utf8');
  if(questions&&p.split(questions).length===2){checkRules(p.replace(questions,()=>''),l.replace(questions,()=>''));return 'apply';}
