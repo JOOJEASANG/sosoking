@@ -137,15 +137,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .work .meta,.episode-panel .episode-copy .meta,.social-panel summary small,.social-body .meta,.yt-comment small,.binge-heading p,#episodeCoverage{font-size:13px}
 .episode-panel label,.episode-panel .episode-copy strong,#watch .actions button,.social-toolbar button,.yt-account button,#ytSubmit,#ytMore,.binge-heading button,.budget-buttons button,.calendar-row button,.binge-panel label,.watch-heading #back{font-size:14px}
 .episode-panel label{display:block;line-height:1.6;padding:6px 0}.episode-panel .episode-play{min-height:44px}.social-body label{font-size:14px}.social-toolbar a{font-size:13px}
-.search-field{display:flex;gap:8px;align-items:center;max-width:760px;margin:8px 0 18px}.intro .search-field input{flex:1;min-width:0;margin:0;padding:14px 16px}.search-field button{flex:none;background:#222632}
-#searchArea>label{font-size:14px;color:var(--muted);margin-top:4px}.result-toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding-top:12px;border-top:1px solid var(--studio-border)}
+
+.result-toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding-top:12px;border-top:1px solid var(--studio-border)}
 #resultSummary{margin:0;color:#c9ccd6;font-size:14px;overflow-wrap:anywhere}.result-toolbar button{font-size:14px;background:transparent}
 .empty-state,.catalog-loading{padding:clamp(24px,6vw,56px) 20px;text-align:center;background:#14161e;border:1px solid var(--studio-border);border-radius:16px;margin:16px 0 28px}.empty-state h2{font-size:22px;margin:0 0 10px}.empty-state p,.catalog-loading p{color:var(--muted);margin:8px 0 20px}.empty-state button{background:#b72d48;border-color:#e45b73}.catalog-loading strong{font-size:20px}.catalog-loading p{margin-bottom:0}
 .binge-hub{background:#13161e}.binge-heading h2{font-size:20px}
 
 @media(min-width:1001px){.site-chrome #mainNav button{padding-inline:12px}.hero-copy{padding:36px}.episode-panel{position:sticky;top:110px}.episode-panel #episodes{max-height:min(650px,65vh)}}
 @media(max-width:1000px),(display-mode:standalone),(display-mode:minimal-ui),(hover:none) and (pointer:coarse){.site-chrome #mainNav button{font-size:12px;min-height:54px}.site-chrome #memberAccount{grid-column:auto;grid-row:auto}}
-@media(max-width:600px){#hero{aspect-ratio:auto;min-height:360px}.hero-copy{padding:22px 18px}.hero-copy h2{font-size:30px}.hero-art:after{background:linear-gradient(0deg,#0c0d12 0%,#0c0d12cf 40%,#0c0d1240 100%)}.hero-description{font-size:14px}.hero-controls{gap:6px}.hero-controls button{min-width:40px}.binge-heading h2{font-size:18px}.search-field{gap:6px}.search-field button{padding-inline:10px;font-size:14px}#filters{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}#filters label{font-size:14px}#filters select{width:100%}.result-toolbar{align-items:flex-start}.result-toolbar button{min-height:44px}.empty-state{padding:32px 18px}.empty-state h2{font-size:20px}}
+@media(max-width:600px){#hero{aspect-ratio:auto;min-height:360px}.hero-copy{padding:22px 18px}.hero-copy h2{font-size:30px}.hero-art:after{background:linear-gradient(0deg,#0c0d12 0%,#0c0d12cf 40%,#0c0d1240 100%)}.hero-description{font-size:14px}.hero-controls{gap:6px}.hero-controls button{min-width:40px}.binge-heading h2{font-size:18px}#filters{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}#filters label{font-size:14px}#filters select{width:100%}.result-toolbar{align-items:flex-start}.result-toolbar button{min-height:44px}.empty-state{padding:32px 18px}.empty-state h2{font-size:20px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{scroll-behavior:auto!important}}
 
 #search::-webkit-search-cancel-button{display:none}
@@ -208,7 +208,7 @@ body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#player
 
 #budgetPosition{font-size:12px;color:#bfc4cf;font-variant-numeric:tabular-nums}
 .work .art{border-radius:var(--public-radius);border-color:#ffffff12}.work .details{padding:8px 3px}.section-head{margin-bottom:10px}.section-head h2{font-weight:700;letter-spacing:-.45px}.section-head .text-button{color:#c9ced8}.grid{gap:var(--public-gap)}.rail{gap:var(--public-gap)}
-#watch .actions button,#myTools button,#calendarPanel button{min-height:44px;border-radius:8px}#watch .episode,#watch .episode-row,#watch .episode-list button{border-radius:8px}#calendarPanel,#personalPanel,#submitPanel,#myTools{border-radius:var(--public-radius);box-shadow:none}#filters select,.search-field input{border-color:var(--public-stroke)}.topbar{border-color:#ffffff12}
+#watch .actions button,#myTools button,#calendarPanel button{min-height:44px;border-radius:8px}#watch .episode,#watch .episode-row,#watch .episode-list button{border-radius:8px}#calendarPanel,#personalPanel,#submitPanel,#myTools{border-radius:var(--public-radius);box-shadow:none}#filters select{border-color:var(--public-stroke)}.topbar{border-color:#ffffff12}
 @media(max-width:760px){#bingeHub{padding:12px;margin:10px 0 18px}#bingeHub h2{font-size:17px}.budget-buttons button{min-height:44px;padding:7px 10px;font-size:12px}}
 
 /* Final public design: quiet rectangular controls; touch targets stay usable. */
@@ -216,7 +216,7 @@ body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#player
 #mainContent button:not(.work):not(.hero-dot):not(#cinemaReveal),#mainContent input:not([type=checkbox]):not([type=radio]),#mainContent select,#mainContent textarea,.hero-actions button,.site-chrome #mainNav button,.topbar #topSearch,#memberAccount,.budget-buttons button{border-radius:var(--public-control-radius)}
 #mainContent .chips button,.budget-buttons button{border-radius:4px;min-height:36px;padding:6px 10px}
 .external-video-link{border-radius:4px;min-height:36px;padding:7px 11px;font-size:13px}
-#hero,#bingeHub,.binge-hub,.binge-panel,.episode-panel,.work,.work .art,#watch .episode,#watch .episode-row,#calendarPanel,#personalPanel,#submitPanel,#myTools,dialog,.search-field{border-radius:6px;box-shadow:none}
+#hero,#bingeHub,.binge-hub,.binge-panel,.episode-panel,.work,.work .art,#watch .episode,#watch .episode-row,#calendarPanel,#personalPanel,#submitPanel,#myTools,dialog{border-radius:6px;box-shadow:none}
 
 #filters select{min-height:36px;padding:6px 9px}#filters{gap:6px 8px}
 @media(min-width:761px){#bingeHub{padding:15px}#watch .actions button,#myTools button,#calendarPanel button{min-height:38px;padding:7px 12px}}
@@ -310,8 +310,7 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
  #watch .actions button[data-nav-action]{flex-direction:column;gap:4px;padding:6px 2px;min-height:54px;font-size:12px;white-space:normal}
  #watch .actions .nav-action-icon{width:22px;height:22px}
  #watch .watch-heading #back{width:44px;min-width:44px;padding:6px}
- #watch .watch-heading #back .nav-action-label,#clearSearch .nav-action-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
- #clearSearch:not([hidden]){min-width:44px;padding:8px}
+ #watch .watch-heading #back .nav-action-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
  
  
 }
@@ -367,21 +366,20 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
 #mainContent #ratingScore{padding:6px 8px}
 #mainContent #ytComment{padding:10px 12px}
 
-#mainContent :is(#search,#submitLink,#submitKind,#reportKind,#ratingScore,#ytComment){color-scheme:dark}
-#mainContent :is(#search,#submitLink,#ytComment)::placeholder{color:#a1a6b3;opacity:1}
+#mainContent :is(#submitLink,#submitKind,#reportKind,#ratingScore,#ytComment){color-scheme:dark}
+#mainContent :is(#submitLink,#ytComment)::placeholder{color:#a1a6b3;opacity:1}
 #mainContent :is(#submitLink,#submitKind,#reportKind,#ratingScore,#ytComment):focus{border-color:#d58c9c;outline:2px solid #d58c9c55;outline-offset:2px}
 @media(max-width:760px){#mainContent :is(#ratingScore,#ytComment){font-size:16px}}
 
 /* Responsive refinement: maintain navigation behavior and distinguish phone, tablet and desktop layouts. */
 #mainContent,#siteFooter{box-sizing:border-box;min-width:0}
-#mainContent .work,#mainContent .work .details,#mainContent .section-head>*,#mainContent .search-field>*{min-width:0}
+#mainContent .work,#mainContent .work .details,#mainContent .section-head>*{min-width:0}
 #mainContent .work strong,#mainContent .work .details .meta{overflow-wrap:anywhere}
 
 @media(max-width:480px){
  :root{--site-gutter:12px;--public-gap:10px}
  
  
- #mainContent .search-field{max-width:100%}
  #mainContent .section-head h2{line-height:1.4}
 }
 @media(min-width:700px) and (max-width:1000px){
@@ -474,3 +472,15 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
  .watch-layout:not(.inline-player)>.watch-extra{grid-column:1;grid-row:2}
  .watch-layout:not(.inline-player) #jumpExtra{display:none}
 }
+/* The one search box, opened inside the header by its button. */
+.topbar #searchArea[hidden],.topbar #topSearch[hidden],.watching .topbar #searchArea{display:none}
+.topbar #searchArea{display:flex;align-items:center;flex:1 1 auto;min-width:0;height:44px;border:1px solid #ffffff30;border-radius:6px;background:#171922}
+.topbar #searchArea:focus-within{border-color:#ff6e7e}
+.topbar #search{flex:1 1 auto;width:100%;min-width:0;height:42px;margin:0;padding:0 4px 0 14px;border:0;border-radius:6px;outline:0;background:none;color:var(--ink);font-size:16px;color-scheme:dark}
+.topbar #search::placeholder{color:#a1a6b3;opacity:1}
+.topbar #clearSearch{flex:none;display:grid;place-items:center;width:44px;height:42px;margin:0;padding:0;border:0;background:none;color:var(--ink)}
+.topbar #clearSearch svg{width:20px;height:20px}
+.site-chrome #searchArea{grid-column:3;grid-row:1;width:300px}
+/* Without room for both, the box takes the place of the logo or the menu while it is open. */
+@media(max-width:1000px),(display-mode:standalone),(display-mode:minimal-ui),(hover:none) and (pointer:coarse){.site-chrome #searchArea{width:auto}body:not(.watching) .site-chrome.searching .brand{display:none}}
+@media(min-width:1001px) and (max-width:1199px) and (display-mode:browser) and (hover:hover){body:not(.watching) .site-chrome.searching #mainNav{display:none}.site-chrome.searching #searchArea{grid-column:2/4;width:auto}}
