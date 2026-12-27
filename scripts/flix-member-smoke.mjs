@@ -73,6 +73,27 @@ try{
  }
  await page.setViewportSize({width:1280,height:800});
 
+ // Viewers get a quiet line; only the approval record turns the account into a creator.
+ const link=page.locator('#memberCreatorLink');
+ assert.equal(await link.textContent(),'제작자이신가요? 채널 연결하기');assert.equal(await page.locator('#memberCreator').getAttribute('hidden'),'');
+ await page.evaluate(()=>window.mockMemberChange({name:'꾸민 회원',creator:true}));assert.equal(await page.locator('#memberAccount').getAttribute('data-creator'),'false');
+ const channel='아주 긴 이름의 인공지능 영화 제작 채널 <b>스튜디오</b>';
+ await page.evaluate(name=>window.mockMemberChange({name:'테스트 제작자',creator:{name}}),channel);
+ for(const width of [320,390,768,1100,1280]){
+  await page.setViewportSize({width,height:844});
+  const bar=await page.evaluate(()=>{const r=q=>{const b=document.querySelector(q).getBoundingClientRect();return {left:b.left,right:b.right,width:b.width,height:b.height}};return {account:r('#memberAccount'),label:r('#memberLabel'),scroll:document.documentElement.scrollWidth,inner:innerWidth}});
+  assert.ok(bar.account.right<=bar.inner+1&&bar.scroll<=bar.inner+1&&bar.account.height>=44&&(width<1100||bar.label.width>0),JSON.stringify(bar));
+  await page.locator('#memberAccount').click();await link.waitFor();
+  assert.equal(await link.textContent(),'내 작품 관리');assert.equal(await link.getAttribute('href'),'/creator-studio/approval/');assert.equal(await page.locator('#memberCreator').textContent(),'제작자 '+channel);
+  const box=await page.evaluate(()=>{const d=document.querySelector('#memberDialog'),a=document.querySelector('#memberCreatorLink').getBoundingClientRect(),out=document.querySelector('#memberLogout').getBoundingClientRect();return {over:d.scrollWidth>d.clientWidth+1,link:a.height,first:a.bottom<=out.top}});
+  assert.ok(!box.over&&box.link>=44&&box.first,JSON.stringify(box));
+  if(process.env.MEMBER_SHOTS)await page.screenshot({path:process.env.MEMBER_SHOTS+'/creator-'+width+'.png'});
+  await page.locator('#memberClose').click();
+ }
+ await page.evaluate(()=>window.mockMemberChange({name:'테스트 시청자'}));await page.setViewportSize({width:390,height:844});await page.locator('#memberAccount').click();await link.waitFor();assert.ok((await link.boundingBox()).height>=44);assert.ok(await page.locator('#memberCreator').isHidden(),'the badge leaves with the creator account');
+ if(process.env.MEMBER_SHOTS)await page.screenshot({path:process.env.MEMBER_SHOTS+'/viewer-390.png'});
+ await page.locator('#memberClose').click();await page.setViewportSize({width:1280,height:800});
+
  await page.evaluate(()=>window.mockMemberChange({name:'관리자',admin:true}));
  assert.ok(await page.locator('#quickEditWork').isVisible());assert.equal(await page.locator('#quickEditWork').getAttribute('href'),'/admin/?work=seocho-24','the operator edits in one place');
  await page.evaluate(()=>window.mockMemberChange(null));

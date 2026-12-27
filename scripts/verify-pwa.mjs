@@ -58,7 +58,7 @@ function verifyLinkButtons(dir){for(const entry of fs.readdirSync(dir,{withFileT
 verifyLinkButtons(root);assert.ok(htmlCount>7);assert.match(read('admin/index.html'),/<\/head><body>[\s\S]*?id="authPanel"[\s\S]*?<script type="module" src="\.\/online\.js"><\/script><\/body><\/html>/);console.log('Shared link styling verified on '+htmlCount+' HTML pages');
 
 // The retired creator production tools must not be advertised by the main page.
-assert.match(html,/class="member-creator-link" href="\/creator-studio\/approval\/">제작자 공간</);
+assert.match(html,/class="member-creator-link" id="memberCreatorLink" href="\/creator-studio\/approval\/">제작자이신가요\? 채널 연결하기</);
 assert.doesNotMatch(html,/내 작품·제작 일정·소개 관리/);
 
 // Unknown addresses use a Korean page that search engines do not index.

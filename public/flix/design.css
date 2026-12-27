@@ -129,6 +129,14 @@ html[data-loading=watch] .loading-cards i:nth-child(n+3){display:none}
 #mainContent .admin-edit-link{display:inline-flex;align-items:center;min-height:44px;color:#ffb2bc}
 #mainContent .admin-edit-link[hidden]{display:none}
 #memberDialog .member-creator-link{width:100%;display:flex;align-items:center;justify-content:center;min-height:46px;margin:8px 0;border:1px solid #ffffff26;border-radius:8px;color:#e9ebf2;text-decoration:none}
+/* Viewers see a quiet line; an approved creator gets the main button. */
+html body #memberDialog a.member-creator-link[data-creator=false]{order:1;margin:4px 0 0;border:0;background:none;color:#aeb4c2;font-size:13px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+html body #memberDialog a.member-creator-link[data-creator=true]{border:0;border-radius:6px;background:#b52d49;color:#fff;font-size:14px;font-weight:700}
+#memberDialog #memberSignedIn{display:flex;flex-direction:column}
+#memberDialog #memberCreator{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 8px;margin:0 0 12px;color:#e9ebf2;font-size:14px;overflow-wrap:anywhere}
+#memberCreator b{padding:3px 8px;border-radius:4px;background:#f4c451;color:#201600;font-size:12px}
+@media(min-width:1000px){.header-account #memberAccount[data-signed-in=true][data-creator=true]{width:auto;max-width:none;gap:8px}.header-account #memberAccount[data-signed-in=true][data-creator=true] #memberLabel{display:block!important;padding:3px 8px;border-radius:4px;background:#f4c451;color:#201600;font-size:12px;font-weight:700}}
+#memberAccount[data-creator=true] :is(#memberAvatar,#memberIcon){box-shadow:0 0 0 2px #f4c451}
 
 @media(max-width:600px){
  
