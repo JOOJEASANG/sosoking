@@ -20,12 +20,12 @@ test('idle scans wait six hours, with publication, retry and manual exceptions',
 });
 
 // Run the actual worker with an in-memory Admin SDK. No production credentials or reads.
-async function runWorker(initial={},env={},fetchImpl=async()=>({ok:false,status:503})){
+async function runWorker(initial={},env={},fetchImpl=async()=>({ok:false,status:503}),collections={}){
  const source=await fs.readFile(new URL('./flix-online-worker.mjs',import.meta.url),'utf8');
  const rows=new Map(Object.entries(initial)),reads=[],writes=[],logs=[],projections=[];
  const snap=path=>({exists:rows.has(path),data:()=>rows.get(path)});
  const ref=path=>({path,get:async()=>{reads.push(path);return snap(path)},set:async(value,options)=>{writes.push(path);rows.set(path,options?.merge?{...rows.get(path),...value}:value)}});
- const db={doc:ref,getAll:async(r,{fieldMask})=>{reads.push(r.path);projections.push({path:r.path,fieldMask});const row=rows.get(r.path);return [{exists:rows.has(r.path),data:()=>row&&Object.fromEntries(fieldMask.filter(k=>k in row).map(k=>[k,row[k]]))}]},runTransaction:async fn=>fn({get:r=>r.get(),set:(r,v,opts)=>{writes.push(r.path);rows.set(r.path,opts?.merge?{...rows.get(r.path),...v}:v)}}),collection:()=>{const q={where:()=>q,limit:()=>q,get:async()=>({size:0,docs:[]})};return q}};
+ const db={doc:ref,getAll:async(r,{fieldMask})=>{reads.push(r.path);projections.push({path:r.path,fieldMask});const row=rows.get(r.path);return [{exists:rows.has(r.path),data:()=>row&&Object.fromEntries(fieldMask.filter(k=>k in row).map(k=>[k,row[k]]))}]},runTransaction:async fn=>fn({get:r=>r.get(),set:(r,v,opts)=>{writes.push(r.path);rows.set(r.path,opts?.merge?{...rows.get(r.path),...v}:v)}}),collection:name=>{const q={where:()=>q,limit:()=>q,get:async()=>{const docs=(collections[name]||[]).map(x=>({data:()=>x}));return {size:docs.length,docs}}};return q}};
  const process={env,exitCode:0};
  const args={fs,process,initializeApp:()=>{},applicationDefault:()=>({}),getFirestore:()=>db,FieldValue:{serverTimestamp:()=>stamp(Date.now())},Timestamp:{fromMillis:stamp},getAuth:()=>({getUser:async()=>({disabled:false})}),fetch:fetchImpl,console:{log:(...x)=>logs.push(x),error:(...x)=>logs.push(x)},dispatchPush:async()=>{throw Error('Unexpected push')}};
  for(const match of source.matchAll(/import\s*\{([^}]+)\}\s*from\s*'([^']+)'/g)){
@@ -82,10 +82,10 @@ test('expired admin lookup finishes with a retry notice without failing an other
 
 test('expired refresh finishes with a retry notice and still checks the regular scan schedule',async()=>{
  const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0};
- const refresh={owner:'admin',id:'expired-refresh',status:'pending',requestedAt:stamp(now-7200000)};
+ const refresh={owner:'admin',id:'expired-refresh',status:'pending',requestedAt:stamp(now-13*3600000)};
  const r=await runWorker({'flixAutomation/scanState':state,'flixAutomation/refresh':refresh,'admins/admin':{enabled:true}}, {}, async()=>{throw Error('An idle scan must not call YouTube')});
  const result=r.rows.get('flixAutomation/refresh');
- assert.equal(result.id,refresh.id);assert.equal(result.status,'error');assert.match(result.error,/재수집 요청 만료/);
+ assert.equal(result.id,refresh.id);assert.equal(result.status,'error');assert.match(result.error,/점검 요청 만료/);
  assert.ok(result.finishedAt);assert.equal(r.exitCode,0);
  assert.deepEqual(r.writes,['flixAutomation/refresh']);
  assert.ok(r.reads.includes('flixAutomation/scanState'));
@@ -93,7 +93,7 @@ test('expired refresh finishes with a retry notice and still checks the regular 
 });
 
 test('expired refresh does not hide a genuine scheduled scan failure',async()=>{
- const refresh={owner:'admin',id:'expired-refresh',status:'pending',requestedAt:stamp(Date.now()-7200000)};
+ const refresh={owner:'admin',id:'expired-refresh',status:'pending',requestedAt:stamp(Date.now()-13*3600000)};
  const r=await runWorker({'flixAutomation/refresh':refresh,'admins/admin':{enabled:true},'flixPublic/catalog':{json:'[]',revision:1}});
  assert.equal(r.rows.get('flixAutomation/refresh').status,'error');
  assert.equal(r.rows.get('flixAutomation/report')?.state,'api-key-missing');
@@ -175,4 +175,28 @@ test('a missing API key preserves the reserved daily budget and previous candida
  assert.equal(report.episodeUpdateState,previous.episodeUpdateState);
  assert.equal(report.episodeUpdates,previous.episodeUpdates);
  assert.equal(report.candidateCount,1);
+});
+
+test('worker hides a vanished work after the second check, then reopens it unless someone objected',async()=>{
+ const channel='UC'+'h'.repeat(22),id='vanish00001',old=new Date(Date.now()-7*3600000);
+ const work={id:'vanish',title:'사라진 작품',creator:'제작자',sourceChannelId:channel,genre:'기타',type:'드라마',status:'완결',language:'한국어',description:'소개',automationLocked:true,episodes:[{number:1,title:'사라진 작품 1화',videoId:id,start:0}]};
+ let live=false;
+ const video={id,snippet:{title:'사라진 작품 1화',channelTitle:'제작자',channelId:channel,publishedAt:'2026-11-01T00:00:00Z'},contentDetails:{duration:'PT10M'},status:{privacyStatus:'public',embeddable:true}};
+ const api=async()=>({ok:true,status:200,json:async()=>({items:live?[video]:[]})}),env={YOUTUBE_API_KEY:'test-only'};
+ // Pretend the previous scan ran seven hours ago.
+ const age=rows=>{const next=new Map(rows),report={...next.get('flixAutomation/report')};for(const k of ['checkedAt','generalAt','healthAt'])if(report[k])report[k]=stamp(old.getTime());report.health=JSON.stringify(JSON.parse(report.health||'[]').map(x=>({...x,checkedAt:old.toISOString()})));next.set('flixAutomation/report',report);next.delete('flixAutomation/scanState');return Object.fromEntries(next)};
+ const catalog=r=>JSON.parse(r.rows.get('flixPublic/catalog').json)[0],report=r=>r.rows.get('flixAutomation/report');
+ const first=await runWorker({'flixPublic/catalog':{json:JSON.stringify([work]),revision:1}},env,api);
+ assert.ok(!catalog(first).hidden,'one failed check is not enough');
+ const second=await runWorker(age(first.rows),env,api);
+ assert.equal(catalog(second).hidden,true);assert.deepEqual(Object.keys(JSON.parse(report(second).unavailableHeld)),['vanish']);
+ const third=await runWorker(age(second.rows),env,api);
+ assert.equal(catalog(third).hidden,true);assert.deepEqual(Object.keys(JSON.parse(report(third).unavailableHeld)),['vanish'],'the record survives later checks');
+ live=true;
+ for(const [note,extra,collections] of [['a rights report',{},{flixSubmissions:[{kind:'report_rights',status:'reviewed',videoId:id}]}],['a withdrawal',{['flixCreatorConsent/'+channel]:{state:'withdrawn'}},{}],['an exclusion',{'flixAutomation/curation':{excluded:[id]}},{}]]){
+  const stopped=await runWorker({...age(third.rows),...extra},env,api,collections);
+  assert.equal(catalog(stopped).hidden,true,note);
+ }
+ const back=await runWorker(age(third.rows),env,api,{flixSubmissions:[{kind:'report_rights',status:'declined',videoId:id}]});
+ assert.ok(!catalog(back).hidden);assert.deepEqual(JSON.parse(report(back).unavailableRestoredIds),['vanish']);assert.equal(report(back).unavailableHeld,'{}');
 });
