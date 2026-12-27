@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {origin,creatorUrl,indexedEpisodes,episodeUrl} from './flix-seo.mjs';
+import {lastChanged,origin,creatorUrl,indexedEpisodes,episodeUrl} from './flix-seo.mjs';
 import {validateCatalog} from './flix-catalog-validation.mjs';
 
 // Inspect the actual release, including a live catalog snapshot when supplied
@@ -16,10 +16,15 @@ const urls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
 assert.equal(new Set(urls).size,urls.length,'Duplicate sitemap URL');
 for(const route of ['/','/works/','/creators/'])assert.ok(urls.includes(origin+route),route);
 for(const work of catalog)assert.equal(urls.includes(origin+'/works/'+work.id+'/'),!work.hidden,work.id);
-for(const work of catalog)for(const e of indexedEpisodes(work))assert.equal(urls.includes(origin+episodeUrl(work,e)),!work.hidden,'Episode sitemap: '+work.id+' '+e.number);
+for(const work of catalog)for(const e of indexedEpisodes(work))assert.ok(!urls.includes(origin+episodeUrl(work,e)),'Episode announced: '+work.id+' '+e.number);
+// Episode pages are not announced, yet each one is checked like the announced pages.
+const pages=[...urls,...works.flatMap(work=>indexedEpisodes(work).map(e=>origin+episodeUrl(work,e)))];
+for(const work of works){const html=read(path.join('works',work.id,'index.html'));for(const e of indexedEpisodes(work))assert.ok(html.includes('href="'+episodeUrl(work,e)+'"'),'Unlinked episode page: '+work.id+' '+e.number);}
+for(const [,date] of sitemap.matchAll(/<lastmod>([^<]*)<\/lastmod>/g))assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(date)&&date<=new Date().toISOString().slice(0,10),'Bad sitemap date: '+date);
+for(const work of works)if(lastChanged([work]))assert.ok(sitemap.includes('/works/'+work.id+'/</loc><lastmod>'+lastChanged([work])+'</lastmod>'),'Missing sitemap date: '+work.id);
 const creators=new Set(works.map(work=>work.creator));
 for(const creator of new Set(catalog.map(work=>work.creator)))assert.equal(urls.includes(origin+creatorUrl(creator)),creators.has(creator),creator);
-for(const address of urls){
+for(const address of pages){
  const url=new URL(address);
  assert.equal(url.origin,origin,'Incorrect canonical domain');
  assert.equal(url.search+url.hash,'');
@@ -74,6 +79,6 @@ for(const file of htmlFiles){
 console.log('AI video SEO verification passed: '+urls.length+' sitemap URLs, '+htmlFiles.length+' HTML pages');
 
 // Production details cannot expose a clickable original link until current publication has been checked.
-if(read('index.html').includes('data-live-catalog="required"'))for(const address of urls){const route=new URL(address).pathname;if(!route.startsWith('/works/'))continue;const html=read(path.join(route,'index.html'));if(!html.includes('id="seoWorkContent"'))continue;assert.doesNotMatch(html,/<a class="original-link" href=/);for(const a of html.matchAll(/<a class="original-link"[^>]*>/g))assert.match(a[0],/data-verified-href="https:\/\/www\.youtube\.com\/watch\?v=[^"]+" aria-disabled="true"/)}
-for(const address of urls){const html=read(path.join(new URL(address).pathname,'index.html'));assert.ok(html.includes('<span class="footer-contact">운영자 문의: sosoday1976@gmail.com</span>'),'Missing plain operator contact: '+address);assert.doesNotMatch(html,/href="mailto:sosoday1976@gmail\.com"/);}
+if(read('index.html').includes('data-live-catalog="required"'))for(const address of pages){const route=new URL(address).pathname;if(!route.startsWith('/works/'))continue;const html=read(path.join(route,'index.html'));if(!html.includes('id="seoWorkContent"'))continue;assert.doesNotMatch(html,/<a class="original-link" href=/);for(const a of html.matchAll(/<a class="original-link"[^>]*>/g))assert.match(a[0],/data-verified-href="https:\/\/www\.youtube\.com\/watch\?v=[^"]+" aria-disabled="true"/)}
+for(const address of pages){const html=read(path.join(new URL(address).pathname,'index.html'));assert.ok(html.includes('<span class="footer-contact">운영자 문의: sosoday1976@gmail.com</span>'),'Missing plain operator contact: '+address);assert.doesNotMatch(html,/href="mailto:sosoday1976@gmail\.com"/);}
 for(const route of ['privacy/index.html','terms/index.html','rights/index.html'])assert.ok(read(route).includes('mailto:sosoday1976@gmail.com'),'Missing operator contact: '+route);
