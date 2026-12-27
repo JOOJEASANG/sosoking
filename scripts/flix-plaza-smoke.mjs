@@ -22,20 +22,20 @@ try{
  const pick=async name=>{await make.getByLabel('작품 이름으로 찾아 담기').fill(name);await make.locator('.plaza-found button').first().click()};
  for(const width of [320,390,820,1280]){
   await page.setViewportSize({width,height:844});
-  for(const [name,url,wait] of [['home',home,'12월의 작품'],['new',home+'?as=new','12월의 작품'],['shared',shared,'주말에 몰아볼 사극'],['empty',home+'?as=empty','곧 새로운 작품으로']]){
-   await open(url,wait);if(name==='home'){await page.getByLabel('다른 작품 찾아 투표하기').fill('제작자 1');await pick('우편배달부');await pick('막차')}
+  for(const [name,url,wait] of [['home',home,'12월의 킹'],['new',home+'?as=new','12월의 킹'],['shared',shared,'주말에 몰아볼 사극'],['empty',home+'?as=empty','곧 새로운 작품으로']]){
+   await open(url,wait);if(name==='home'){await page.getByLabel('다른 작품 찾아 킹으로 뽑기').fill('제작자 1');await pick('우편배달부');await pick('막차')}
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' overflow '+width);
    for(const b of await page.locator('#plaza button:visible').all())assert.ok((await b.boundingBox()).height>=44,name+' button '+width);
    if(shots&&(width===390||width===1280))await page.screenshot({path:path.join(shots,'plaza-'+name+'-'+width+'.png'),fullPage:true});
   }
  }
  // One press votes; choosing another work moves the same ballot, also after a reload.
- await open(home,'12월의 작품');assert.equal(await page.locator('.plaza-card').count(),8);assert.equal(await page.locator('.plaza-card').first().getAttribute('data-work'),'work-2');assert.match(await page.locator('#vote').innerText(),/11월 1위 마지막 막차/);
- await card('work-7').getByRole('button').click();await toast.filter({hasText:'심해의 등대’에 투표'}).waitFor();assert.match(await card('work-7').innerText(),/3표[\s\S]*내가 뽑은 작품/);
- await card('work-2').getByRole('button').click();await toast.filter({hasText:'조선 밤손님’에 투표'}).waitFor();assert.match(await card('work-2').innerText(),/5표/);assert.match(await card('work-7').innerText(),/2표/);assert.equal(await page.getByText('내가 뽑은 작품').count(),1);
+ await open(home,'12월의 킹');assert.equal(await page.locator('.plaza-card').count(),8);assert.equal(await page.locator('.plaza-card').first().getAttribute('data-work'),'work-2');assert.match(await page.locator('#vote').innerText(),/11월의 킹\s*마지막 막차/);
+ await card('work-7').getByRole('button').click();await toast.filter({hasText:'내가 뽑은 킹: ‘심해의 등대’'}).waitFor();assert.match(await card('work-7').innerText(),/3표[\s\S]*내가 뽑은 킹/);
+ await card('work-2').getByRole('button').click();await toast.filter({hasText:'내가 뽑은 킹: ‘조선 밤손님’'}).waitFor();assert.match(await card('work-2').innerText(),/5표/);assert.match(await card('work-7').innerText(),/2표/);assert.equal(await page.getByRole('button',{name:'내가 뽑은 킹'}).count(),1);
  await card('work-2').getByRole('button').click();assert.deepEqual(await page.evaluate(()=>window.votes),['work-7','work-2']);
- await page.getByLabel('다른 작품 찾아 투표하기').fill('검은숲');await page.getByRole('button',{name:'검은 숲의 아이 투표',exact:true}).click();await card('work-9').getByText('1표').waitFor();
- await page.reload();await page.getByRole('button',{name:'검은 숲의 아이 투표하기'}).or(page.locator('.plaza-card').first()).first().waitFor();assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('sosoking.plaza.vote.v1'))),{month:'2026-12',workId:'work-9'});
+ await page.getByLabel('다른 작품 찾아 킹으로 뽑기').fill('검은숲');await page.getByRole('button',{name:'검은 숲의 아이 뽑기',exact:true}).click();await card('work-9').getByText('1표').waitFor();
+ await page.reload();await page.getByRole('button',{name:'검은 숲의 아이 킹으로 뽑기'}).or(page.locator('.plaza-card').first()).first().waitFor();assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('sosoking.plaza.vote.v1'))),{month:'2026-12',workId:'work-9'});
  // A list is built in order, saved in this browser and shared as an address.
  await make.getByRole('button',{name:'저장하고 공유하기'}).click();await toast.filter({hasText:'목록 이름은'}).waitFor();
  await make.getByLabel('목록 이름').fill('비 오는 날 볼 것');await pick('우편배달부');await pick('막차');await pick('막차');await toast.filter({hasText:'이미 담은'}).waitFor();
@@ -46,7 +46,7 @@ try{
  await open(shared,'주말에 몰아볼 사극');assert.deepEqual(await page.locator('.plaza-watch a').evaluateAll(a=>a.map(x=>x.getAttribute('href'))),['/?work=work-3','/?work=work-1']);assert.match(await page.locator('.plaza-shared').innerText(),/공개가 끝난 작품 2편/);assert.equal(await page.locator('h1').count(),1);assert.doesNotMatch(await page.locator('#plaza').innerText(),/숨긴 작품/);
  await page.getByRole('button',{name:'내 목록에 담기'}).click();await toast.filter({hasText:'담았습니다'}).waitFor();assert.equal(await page.locator('.plaza-lists li').count(),2);await page.locator('.plaza-lists li').first().getByRole('button',{name:'삭제'}).click();assert.equal(await page.locator('.plaza-lists li').count(),1);
  // Problems stay readable and never leave a blank page.
- await open(home+'?as=fail','12월의 작품');await page.evaluate(()=>localStorage.clear());await page.reload();await card('work-2').getByRole('button').click();await toast.filter({hasText:'잠시 후'}).waitFor();assert.match(await card('work-2').innerText(),/4표/);
- await open(home+'?as=nocount','12월의 작품');assert.equal(await page.locator('.plaza-card').count(),8);await open(home+'?as=down','연결하지 못했습니다');await page.getByRole('button',{name:'다시 시도'}).waitFor();
+ await open(home+'?as=fail','12월의 킹');await page.evaluate(()=>localStorage.clear());await page.reload();await card('work-2').getByRole('button').click();await toast.filter({hasText:'잠시 후'}).waitFor();assert.match(await card('work-2').innerText(),/4표/);
+ await open(home+'?as=nocount','12월의 킹');assert.equal(await page.locator('.plaza-card').count(),8);await open(home+'?as=down','연결하지 못했습니다');await page.getByRole('button',{name:'다시 시도'}).waitFor();
  assert.deepEqual(errors,[]);console.log('Viewer plaza passed for voting, list building and shared lists at four widths');
 }finally{await browser.close();server.close()}
