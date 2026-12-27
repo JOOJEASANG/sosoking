@@ -681,3 +681,10 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
 #workspace #intakeList article>:is(a,button){margin:6px 6px 0 0}
 #workspace section[data-studio-panel=backup]>button{margin:0 6px 6px 0;min-height:44px}
 #intakeList article>:is(a,button){vertical-align:middle}
+
+/* Episode or binge: two equal buttons on every upload, the likely one highlighted. */
+.creator-video .creator-kind{display:flex;gap:6px;min-width:0;margin-top:6px}
+#workspace .creator-video .creator-kind .creator-select{flex:1 1 auto;width:auto;min-width:max-content;max-width:150px;margin:0;padding-inline:4px;white-space:nowrap}
+.creator-video .creator-select.suggested{background:#33394a;border-color:#7f8aa3;color:#fff;font-weight:700}
+.creator-video .creator-select[data-kind=compilation][aria-pressed=true]{background:#3a3016;border-color:#c9a13b;color:#ffe3a1}
+#creatorCompilationBox[hidden],#creatorEpisodeDrop[hidden]{display:none}
