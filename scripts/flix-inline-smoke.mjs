@@ -45,7 +45,22 @@ async function check([width,height,touch,inline]){
  }
  assert.deepEqual(errors,[]);await context.close();
 }
+// Two or three creator episodes in one video keep the creator's numbers on the watch page.
+async function bundled(width){
+ const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:shots?2:1}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const {compilations,finalEpisode,...rest}=work,titles=['EP.01] 대문','EP.02] 첫 수업','EP.03-04] 격구전','EP.05-07] 누명'];
+ const item={...rest,title:'별빛서원',displayTitle:'별빛서원',status:'완결',finalEpisode:4,episodes:titles.map((t,i)=>{const {sourceNumber,displayTitle,...e}=work.episodes[i];return {...e,title:'[별빛서원 '+t}})};
+ await page.route('https://**/*',r=>r.abort());await page.route('**/catalog.json',r=>r.fulfill({json:[item]}));
+ await page.addInitScript(()=>localStorage.setItem('sosoking.flix.policyConsent','2026-11-30-v1'));
+ await page.goto(base+'/?work='+item.id+'&ep=3');await page.locator('#episodes > .episode').nth(3).waitFor();
+ const rows=(await page.locator('#episodes > .episode').allInnerTexts()).map(t=>t.match(/\d+(?:~\d+)?화/)?.[0]);assert.deepEqual(rows,['1화','2화','3~4화','5~7화']);
+ assert.match(await page.locator('#episodeCoverage').textContent(),/\/ 7회/);assert.doesNotMatch(await page.locator('#watch').innerText(),/빈 회차|누락/);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+width);
+ if(shots){await page.screenshot({path:path.join(shots,'bundle-top-'+width+'.png')});await page.locator('#episodes').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(shots,'bundle-list-'+width+'.png')})}
+ assert.deepEqual(errors,[]);await context.close();
+}
 try{
+ await Promise.all([320,390].map(bundled));
  await Promise.all([[320,568,true,true],[390,844,true,true],[820,1180,true,true],[1280,800,false,false],[1920,1080,false,false]].map(check));
  console.log('Episodes open below their rows on one-column screens; wide screens stay side by side');
 }finally{await browser.close();server.close()}

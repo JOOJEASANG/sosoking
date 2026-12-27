@@ -22,6 +22,7 @@ import {showStory} from './creator-display.js';
 import {detailIntroduction,confirmedSynopsis} from './work-information.js';
 import {genreDisplayText,classificationName,hasClassification} from './classification.js';
 import {isCurrentDetail,isCurrentEpisode} from './publication-view.js';
+import {numberFromTitles} from './curation-core.js';
 const search=document.getElementById('discoverySearch');if(search){const cards=[...document.querySelectorAll('[data-discovery-card]')],count=document.getElementById('discoveryCount'),empty=document.getElementById('discoveryEmpty');const apply=()=>{const q=classificationName(search.value).toLocaleLowerCase('ko');let n=0;for(const card of cards){card.hidden=card.dataset.unpublished==='true'||!card.textContent.normalize('NFKC').toLocaleLowerCase('ko').includes(q);if(!card.hidden)n++}count.textContent=n+'개';empty.hidden=n!==0||!q};search.addEventListener('input',apply);}
 
 // The static SEO document remains crawlable; visible genre metadata uses the
@@ -33,7 +34,7 @@ const gatedDetail=document.documentElement.dataset.liveCatalog==='required'&&!!d
 function setOriginalLinks(valid){for(const a of document.querySelectorAll('#seoWorkContent a[data-verified-href]')){if(valid){a.href=a.dataset.verifiedHref;a.removeAttribute('aria-disabled')}else{a.removeAttribute('href');a.setAttribute('aria-disabled','true')}}}
 function applyLiveGenres(items){
  if(!Array.isArray(items))return;
- const current=new Map(items.filter(w=>w&&!w.hidden).map(w=>[w.id,w]));
+ const current=new Map(items.filter(w=>w&&!w.hidden).map(w=>[w.id,numberFromTitles(w)]));
  const detail=document.getElementById('seoWorkContent'),unavailable=document.getElementById('seoWorkUnavailable');
  if(detail&&unavailable){const id=detail.querySelector('[data-work-id]')?.dataset.workId;const valid=detail.dataset.episodeNumber?isCurrentEpisode(current.get(id),Number(detail.dataset.episodeNumber),detail.dataset.sourceSignature):isCurrentDetail(current.get(id),detail.dataset.sourceSignature);detail.hidden=!valid;unavailable.hidden=valid;setOriginalLinks(valid&&(!gatedDetail||detailChecked));const robots=document.querySelector('meta[name="robots"]');if(robots)robots.content=valid?'index,follow':'noindex,follow';}
  for(const node of workNodes){const w=current.get(node.dataset.workId);

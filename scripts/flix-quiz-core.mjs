@@ -1,5 +1,6 @@
 // One question a day, the same for everyone, chosen from the registered works without any server.
 import {publicWorks,workName} from './flix-plaza-core.mjs';
+import {episodeTotal,numberFromTitles} from '../public/flix/curation-core.js';
 export const TRIES=3,CHOICES=4,CYCLE=30;
 function hash(text){let h=2166136261;for(const c of text)h=Math.imul(h^c.codePointAt(0),16777619);h^=h>>>15;h=Math.imul(h,2246822507);h^=h>>>13;h=Math.imul(h,3266489909);return (h^h>>>16)>>>0}
 const ranked=(works,seed)=>works.map(work=>({work,order:hash(seed+work.id)})).sort((a,b)=>a.order-b.order||a.work.id.localeCompare(b.work.id)).map(row=>row.work);
@@ -42,7 +43,7 @@ export function quizStory(work){
  return text;
 }
 export function quizHints(work){
- const count=work.episodes.length;
+ const count=episodeTotal(numberFromTitles(work).episodes);
  return [[work.genre,count>1?count+'화':'한 편',work.status==='완결'?'완결':''].filter(Boolean).join(' · '),'제작자 '+work.creator];
 }
 export function quizResult(quiz){
