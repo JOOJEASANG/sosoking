@@ -99,3 +99,4 @@
 html body a.public-header-search[href]{display:grid;place-items:center;flex:none;width:44px;min-width:44px;height:44px;min-height:44px;margin-left:auto;padding:0;border:1px solid #ffffff1f;border-radius:6px;background:#ffffff0a;color:#f5f5f8}
 .public-header .public-header-search+.public-header-cta{margin-left:0}
 @media(max-width:400px){.public-header-inner:has(.public-header-search){flex-wrap:wrap;gap:6px 8px}.public-header-inner:has(.public-header-search) .public-brand{flex:1 1 90px}}
+.seo-page [data-live-hook]{word-break:keep-all;overflow-wrap:anywhere}

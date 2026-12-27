@@ -74,7 +74,6 @@ export function candidateEpisodes(c,number=1){
  if(!c.externalOnly&&number===1&&range&&chapters.length===range.count&&chapters.every((x,i)=>x.number===i+1&&Number.isInteger(x.start)&&Number.isInteger(x.end)&&x.end-x.start>=30&&x.start===(i?chapters[i-1].end:0))&&chapters.at(-1).end===total)return chapters.map(x=>({...base,number:x.number,start:x.start,end:x.end,duration:x.end-x.start,displayTitle:x.label||x.number+'화'}));
  return [{...base,number}];
 }
-export function authorSynopsis(description){const text=String(description||'').normalize('NFKC');const m=text.match(/(?:^|\n)\s*(?:줄거리|작품\s*소개|시놉시스|synopsis|plot)\s*[:：]?\s*([^\n]+(?:\n(?!\s*(?:#|https?:|[0-9]+:|제작|출연|구독|크레딧))[^\n]+){0,2})/i);const s=m?.[1]?.trim()||'';return s.length>=25&&!/https?:\/\/|@|#[^\s]+/.test(s)?s.slice(0,500):''}
 export function metadataFields(c){return {...(channelId(c.channelId)?{sourceChannelId:c.channelId}:{}),...(seasonOf(c.title)?{season:seasonOf(c.title)}:{}),...(c.sourceSynopsis?{sourceSynopsis:c.sourceSynopsis.slice(0,500)}:{})}}
 export function comparisonTitle(title){return seriesKey(compilationRange(title)?.title||sourceEpisode(title)?.title||String(title||''))}
 
