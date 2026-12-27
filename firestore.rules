@@ -746,6 +746,44 @@ service cloud.firestore {
    allow delete: if flixAdmin() || owned();
   }
   // END FLIX CREATOR QUESTIONS
+  // BEGIN FLIX VIEWER PLAZA
+  // One public tally a month. Each browser keeps one private ballot, and both change in the same write.
+  function plazaMonth() {
+   let now = request.time + duration.value(9,'h');
+   return string(now.year()) + (now.month() < 10 ? '-0' : '-') + string(now.month());
+  }
+  function plazaBallot() {
+   return /databases/$(database)/documents/flixPlazaVotes/$(plazaMonth() + '_' + request.auth.uid);
+  }
+  match /flixPublic/{tally} {
+   function validPlazaTally(d) {
+    let before = resource == null ? {} : resource.data.counts;
+    let old = exists(plazaBallot()) ? get(plazaBallot()).data.workId : '';
+    let next = getAfter(plazaBallot()).data;
+    return flixViewer() && tally == 'plaza-' + plazaMonth()
+     && d.keys().hasOnly(['counts','updatedAt']) && d.updatedAt == request.time && next.updatedAt == request.time
+     && d.counts is map && d.counts.size() <= 300 && !('' in d.counts)
+     && next.workId != old && d.counts.diff(before).affectedKeys().hasOnly([next.workId, old])
+     && d.counts[next.workId] == before.get(next.workId,0) + 1
+     && (old == '' || d.counts.get(old,0) == before.get(old,0) - (before.get(old,0) > 0 ? 1 : 0));
+   }
+   allow get: if tally.matches('^plaza-[0-9]{4}-[0-9]{2}$');
+   allow create,update: if validPlazaTally(request.resource.data);
+  }
+  match /flixPlazaVotes/{id} {
+   function validPlazaBallot(d) {
+    let tally = /databases/$(database)/documents/flixPublic/$('plaza-' + plazaMonth());
+    return flixViewer() && id == plazaMonth() + '_' + request.auth.uid
+     && d.keys().hasOnly(['workId','day','updatedAt']) && d.workId.matches('^[a-z0-9][a-z0-9-]{0,79}$')
+     && d.day == flixDay() && d.updatedAt == request.time
+     && existsAfter(tally) && getAfter(tally).data.updatedAt == request.time;
+   }
+   allow get: if flixViewer() && id.matches('^[0-9]{4}-[0-9]{2}_' + request.auth.uid + '$');
+   allow create: if validPlazaBallot(request.resource.data);
+   allow update: if validPlazaBallot(request.resource.data) && request.resource.data.workId != resource.data.workId
+    && request.time >= resource.data.updatedAt + duration.value(5,'s');
+  }
+  // END FLIX VIEWER PLAZA
   // END FLIX ADMIN RULES
   // Former event/group data is retained in Firestore, not exposed by this redesigned app.
   // Reinstatement requires the archived code and a deliberate rules migration.

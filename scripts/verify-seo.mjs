@@ -23,7 +23,7 @@ for(const address of urls){
  const url=new URL(address);
  assert.equal(url.origin,origin,'Incorrect canonical domain');
  assert.equal(url.search+url.hash,'');
- assert.ok(url.pathname==='/'||/^\/(?:works|creators|category|completed|series|binge|latest|for-creators)\//.test(url.pathname),address);
+ assert.ok(url.pathname==='/'||/^\/(?:works|creators|category|completed|series|binge|latest|for-creators|plaza)\//.test(url.pathname),address);
  const html=read(path.join(url.pathname,'index.html'));
  assert.match(html,/<html\b[^>]*\slang="ko"(?=\s|>)[^>]*>/,address+" must declare its language");
  assert.match(html,/<meta name="description" content="[^"]+"/);

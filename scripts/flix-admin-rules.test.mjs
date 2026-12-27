@@ -385,3 +385,25 @@ test('creator questions: opt-in board, private authorship, limits, answers, vote
  const [rest]=(await guest.list(channel)).items;await assertFails(store('q-other').hide(rest.id));await assertSucceeds(creator.hide(rest.id));assert.equal((await guest.list(channel)).items.length,0);
  await assertSucceeds(owner.setBoard(channel,'채널',false));assert.equal((await guest.boards()).length,0);await assertFails(raw('q-late'));
 });
+test('viewer plaza: one private anonymous ballot a month, counted only together with the public tally',async()=>{
+ const {saveVote}=await import('./flix-plaza-vote.mjs'),{monthOf,dayOf}=await import('./flix-plaza-core.mjs');
+ const month=monthOf(Date.now()),anonymous={firebase:{sign_in_provider:'anonymous'}},as=uid=>env.authenticatedContext(uid,anonymous).firestore(),guest=env.unauthenticatedContext().firestore();
+ const tally=(db,name='plaza-'+month)=>doc(db,'flixPublic',name),ballot=(db,uid,m=month)=>doc(db,'flixPlazaVotes',m+'_'+uid),counts=async()=>(await getDoc(tally(guest))).data()?.counts;
+ await assertSucceeds(getDoc(tally(guest)));
+ await assertSucceeds(saveVote(as('p1'),'p1','work-a'));await assertSucceeds(saveVote(as('p2'),'p2','work-a'));assert.deepEqual(await counts(),{'work-a':2});
+ // Repeating a choice changes nothing; a quick change of mind waits a few seconds.
+ await saveVote(as('p1'),'p1','work-a');assert.deepEqual(await counts(),{'work-a':2});await assertFails(saveVote(as('p1'),'p1','work-b'));
+ const raw=(uid,next,{work='work-c',db=as(uid),name,m=month,extra={},own=uid}={})=>{const b=writeBatch(db),updatedAt=serverTimestamp();b.set(tally(db,name),{counts:next,updatedAt,...extra});b.set(ballot(db,own,m),{workId:work,day:dayOf(Date.now()),updatedAt});return b.commit()};
+ await assertFails(raw('p3',{'work-a':2,'work-c':2}));await assertFails(raw('p3',{'work-a':1,'work-c':1}));await assertFails(raw('p3',{'work-c':1}));await assertFails(raw('p3',{'work-a':2,'work-c':1,'work-d':1}));
+ await assertFails(raw('p3',{'work-a':2,'BAD ID':1},{work:'BAD ID'}));await assertFails(raw('p3',{'work-a':2,'work-c':1},{extra:{note:'x'}}));
+ await assertFails(raw('p3',{'work-a':2,'work-c':1},{own:'p4'}));await assertFails(raw('p3',{'work-c':1},{name:'plaza-2020-01',m:'2020-01'}));await assertFails(raw('p3',{'work-c':1},{name:'catalog'}));
+ await assertFails(raw('p3',{'work-a':2,'work-c':1},{db:env.authenticatedContext('p3',{firebase:{sign_in_provider:'google.com'}}).firestore()}));await assertFails(raw('p3',{'work-a':2,'work-c':1},{db:guest}));
+ await assertFails(setDoc(tally(as('p3')),{counts:{'work-a':3},updatedAt:serverTimestamp()}));await assertFails(setDoc(ballot(as('p3'),'p3'),{workId:'work-a',day:dayOf(Date.now()),updatedAt:serverTimestamp()}));
+ await assertSucceeds(raw('p3',{'work-a':2,'work-c':1}));
+ // A ballot is readable only by its own browser and cannot be removed or listed.
+ await assertSucceeds(getDoc(ballot(as('p1'),'p1')));await assertFails(getDoc(ballot(as('p2'),'p1')));await assertFails(getDoc(ballot(guest,'p1')));await assertFails(getDocs(collection(as('p1'),'flixPlazaVotes')));await assertFails(deleteDoc(ballot(as('p1'),'p1')));await assertFails(deleteDoc(tally(as('p1'))));
+ await env.withSecurityRulesDisabled(c=>updateDoc(ballot(c.firestore(),'p1'),{updatedAt:Timestamp.fromMillis(Date.now()-60000)}));
+ await assertSucceeds(saveVote(as('p1'),'p1','work-b'));assert.deepEqual(await counts(),{'work-a':1,'work-c':1,'work-b':1});
+ await env.withSecurityRulesDisabled(c=>updateDoc(ballot(c.firestore(),'p3'),{updatedAt:Timestamp.fromMillis(Date.now()-60000)}));
+ await assertSucceeds(saveVote(as('p3'),'p3','work-a'));assert.deepEqual(await counts(),{'work-a':2,'work-b':1});
+});
