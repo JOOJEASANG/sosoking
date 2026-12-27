@@ -1,4 +1,5 @@
-import {LIST_MAX,LISTS_MAX,TITLE_MAX,findWorks,listPath,listTitle,monthName,monthOf,parseList,previousMonth,publicWorks,savedLists,voteBoard,workName} from './flix-plaza-core.mjs';
+import {quizSection} from './flix-quiz.mjs';
+import {dayOf,LIST_MAX,LISTS_MAX,TITLE_MAX,findWorks,listPath,listTitle,monthName,monthOf,parseList,previousMonth,publicWorks,savedLists,voteBoard,workName} from './flix-plaza-core.mjs';
 const LISTS='sosoking.plaza.lists.v1',VOTE='sosoking.plaza.vote.v1';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 const button=(text,action,cls)=>{const b=el('button',cls,text);b.type='button';b.onclick=action;return b};
@@ -21,11 +22,12 @@ export async function mountPlaza(root,{works,counts,vote,search=location.search,
   const paint=()=>{const found=findWorks(all,input.value);out.replaceChildren(...found.map(w=>{const row=el('li'),text=el('span');text.append(el('strong','',workName(w)),el('small','',w.creator+' · '+count(w)));row.append(text,action(w,()=>{input.value='';paint();choose(w)}));return row}));if(input.value.trim()&&!found.length)out.append(el('li','plaza-none','찾는 작품이 없습니다.'))};
   input.oninput=paint;box.append(input,out);return {box,paint};
  }
- async function share(list){
-  const url=origin+listPath(list);
-  if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{await navigator.share({title:list.title+' | 소소킹',url});return}catch(error){if(error?.name==='AbortError')return}
-  try{await navigator.clipboard.writeText(url);say('주소를 복사했습니다. 카톡에 붙여 보내 보세요.')}catch{say('주소를 복사하지 못했습니다. 목록을 열고 주소창의 주소를 보내 주세요.')}
+ async function send({title,text='',path,copied,failed='복사하지 못했습니다. 주소창의 주소를 보내 주세요.'}){
+  const url=origin+path;
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{await navigator.share({title,...(text?{text}:{}),url});return}catch(error){if(error?.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(text?text+'\n'+url:url);say(copied)}catch{say(failed)}
  }
+ const share=list=>send({title:list.title+' | 소소킹',path:listPath(list),copied:'주소를 복사했습니다. 카톡에 붙여 보내 보세요.',failed:'주소를 복사하지 못했습니다. 목록을 열고 주소창의 주소를 보내 주세요.'});
  const keep=list=>{const next=[list,...lists.filter(x=>x!==editing&&listPath(x)!==listPath(list))];if(next.length>LISTS_MAX)throw Error('목록은 '+LISTS_MAX+'개까지 보관할 수 있습니다. 안 쓰는 목록을 지워 주세요.');lists=next;if(!save(LISTS,lists))throw Error('이 브라우저에 목록을 보관하지 못했습니다.')};
 
  function sharedSection(){
@@ -91,6 +93,7 @@ export async function mountPlaza(root,{works,counts,vote,search=location.search,
   tally=await counts(month).catch(()=>({}));
   const parts=[];
   if(shared)parts.push(sharedSection());
+  const quiz=quizSection({all,day:dayOf(now()),el,button,watchUrl,load,save,send});if(quiz)parts.push(quiz);
   if(all.length)parts.push(voteSection(),listSection());else parts.push(el('p','plaza-empty','곧 새로운 작품으로 찾아뵙겠습니다.'));
   if(shared)root.closest('main')?.querySelector('.plaza-intro')?.remove();
   root.replaceChildren(...parts,toast);

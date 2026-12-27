@@ -60,3 +60,29 @@
 #plaza .plaza-toast[hidden]{display:none}
 @media(max-width:900px){.plaza-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){#plaza .plaza-watch a{grid-template-columns:18px 112px minmax(0,1fr);gap:10px}.plaza-form{padding:14px 12px}}
+
+.quiz-box{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 24px;align-items:center;box-sizing:border-box;padding:16px;border:1px solid #333743;border-radius:6px;background:#181b22}
+.quiz-box:has(.quiz-image[hidden]){grid-template-columns:minmax(0,760px)}
+.quiz-image{container-type:inline-size;overflow:hidden;border-radius:6px;background:#1c1f28;aspect-ratio:16/9}
+.quiz-image[hidden]{display:none}
+.quiz-image img{display:block;width:100%;height:100%;object-fit:cover;transition:filter .4s}
+/* The picture is only covered on screen; it is shown as the creator made it once the question is over. */
+.quiz-image:not([data-step=open]) img{transform:scale(1.12)}
+.quiz-image[data-step="0"] img{filter:blur(26px);filter:blur(5.5cqw)}
+.quiz-image[data-step="1"] img{filter:blur(14px);filter:blur(3cqw)}
+.quiz-image[data-step="2"] img{filter:blur(7px);filter:blur(1.4cqw)}
+.quiz-side{min-width:0}
+#plaza :is(.quiz-ask,.quiz-result){margin:0 0 10px;color:#f4f5f8;font-size:17px;font-weight:700;outline:none}
+#plaza .quiz-result[data-won=true]{color:#f2c14e}
+#plaza .quiz-story{margin:0 0 12px;color:#dedee5;font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+#plaza .quiz-hints{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.quiz-hints li{padding:4px 10px;border-radius:4px;background:#2b2618;color:#f2c14e;font-size:13px;overflow-wrap:anywhere;word-break:keep-all}
+.quiz-choices{display:grid;gap:8px}
+#plaza .quiz-choices button{width:100%;padding:10px 14px;font-size:15px;text-align:left;white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
+#plaza .quiz-choices button:disabled{color:#a9adba;text-decoration:line-through}
+#plaza .quiz-title{display:block;font-size:20px}
+.quiz-side .plaza-actions{margin:14px 0 4px}
+#plaza a.quiz-go[href]{display:inline-flex;align-items:center;min-height:44px;margin:0;padding:8px 16px;box-sizing:border-box;border:1px solid #d8607a;border-radius:6px;background:#b52d49;color:#fff;font-size:14px;font-weight:650;text-decoration:none}
+.quiz-side .plaza-help:last-child{margin-bottom:0}
+@media(max-width:760px){.quiz-box{grid-template-columns:minmax(0,1fr);padding:12px}}
+@media(prefers-reduced-motion:reduce){.quiz-image img{transition:none}}
