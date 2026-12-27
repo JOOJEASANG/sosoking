@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {compilationIdentity,matchingCompilationWorks,addCompilation,quickCompilationPlan,originalIds,reorganizeWorks,manualVideoBlock,manualVideoWarnings} from '../public/flix/curation-core.js';
+import {compilationIdentity,matchingCompilationWorks,suggestCompilationWork,looksLikeBinge,addCompilation,quickCompilationPlan,originalIds,reorganizeWorks,manualVideoBlock,manualVideoWarnings} from '../public/flix/curation-core.js';
 import {validateCatalog} from './flix-catalog-validation.mjs';
 import {validateCatalog as localValidate} from './flix-catalog-review.mjs';
 import {autoPublishWorks,hideAgeRestricted} from './flix-auto-publish.mjs';
@@ -31,4 +31,18 @@ test('selected work compilation flow validates official channel, preserves episo
  assert.throws(()=>quickCompilationPlan([work],work.id,c.videoId,[c],{excluded:[c.videoId]}));
  assert.throws(()=>quickCompilationPlan(result,work.id,c.videoId,[c]));
  assert.throws(()=>quickCompilationPlan([work],work.id,c.videoId,[{...c,externalOnly:true}]));
+});
+test('one whole episode is not suggested as a binge video',()=>{
+ for(const title of ['[묵화서원 EP.01-12] 시즌1 1부 몰아보기','강철주먹 1~2화 통합본','야월록 전편','취호권 1화부터 10화까지 한 번에 정주행','오늘도 대충산다 시즌1 [풀버전]'])assert.equal(looksLikeBinge({title}),true,title);
+ for(const title of ['아내는 외계인 5화 (전편) #AI드라마','오늘도 대충산다 시즌1 EP.1 [풀버전]','야월록 3화','예고편'])assert.equal(looksLikeBinge({title}),false,title);
+ assert.equal(looksLikeBinge({title:'제목만으로는 모르는 긴 영상',typeHint:'compilation'}),true);
+});
+test('a binge title is offered to the most specific registered work of the same channel',()=>{
+ const work=(id,title,extra={})=>({id,title,creator:'제작자',sourceChannelId:channel,type:'드라마',episodes:[{number:1,title:title+' 1화',videoId:id.padEnd(11,'0').slice(0,11)}],...extra});
+ const items=[work('ink','묵화서원'),work('moon','야월록'),work('moonside','야월록 외전'),work('binge','묵화서원 시즌1 몰아보기',{episodes:[{number:1,title:'묵화서원 시즌1 몰아보기',videoId:'binge000000'}]}),work('film','환도',{type:'영화'})];
+ const pick=(title,extra={})=>suggestCompilationWork(items,{title,channelId:channel,...extra})?.id;
+ assert.equal(pick('[묵화서원 EP.01-12] 시즌1 1부 몰아보기 · 누명 | 이 서원에서 검은 먹을 쓰는 자는 하나뿐이다'),'ink');
+ assert.equal(pick('야월록 외전 전편 몰아보기'),'moonside');assert.equal(pick('야월록 전편 몰아보기'),'moon');
+ assert.equal(pick('모르는 이야기 몰아보기'),undefined);assert.equal(pick('환도 몰아보기'),undefined);assert.equal(pick('묵화서원 몰아보기',{channelId:'UC'+'z'.repeat(22)}),undefined);
+ assert.equal(suggestCompilationWork(items.map(w=>({...w,hidden:true})),{title:'묵화서원 몰아보기',channelId:channel}),null);
 });
