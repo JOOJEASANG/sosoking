@@ -507,6 +507,21 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  assert.equal(await page.locator('#creatorRegister').textContent(),'기존 작품에 회차 추가하고 공개');
  await page.locator('#creatorTarget').selectOption('');assert.equal(await page.locator('#creatorRegister').textContent(),'새 작품으로 등록하고 공개');
  await page.evaluate(async()=>{const a=await import('/admin/admin.js'),w=a.getOnlineCatalog()[0];a.setOnlineCatalog([{...w,episodes:w.episodes.slice(0,1)}])});
+ // Same-title seasons are reported as linked; a differently titled one is linked from both ends by one choice.
+ await page.evaluate(async()=>{
+  const a=await import('/admin/admin.js'),w=a.getOnlineCatalog()[0];window.beforeSeasons=w;
+  const make=(id,title)=>({...w,id,title,displayTitle:'',type:'드라마',seriesTitle:undefined,season:undefined,episodes:[{number:1,title:title+' 1화',videoId:id.padEnd(11,'0'),start:0,duration:60}]});
+  a.setOnlineCatalog(JSON.parse(JSON.stringify([make('season-a1','시즌 연결 작품 시즌 1'),make('season-a2','시즌 연결 작품 시즌 2'),make('season-b1','지옥 이야기 처음 편'),make('season-b2','지옥 이야기 시즌2')])));
+  document.dispatchEvent(new CustomEvent('studio-panel',{detail:'works'}));a.selectWorkForEditing('season-a2');document.querySelector('#workInfoPanel').open=true;
+ });
+ assert.match(await page.locator('#seasonStatus').textContent(),/연결됨 · 시즌 연결 작품 · 시즌 1, 시즌 2\(이 작품\)/);assert.equal(await page.evaluate(async()=>(await import('/admin/admin.js')).hasEditorChanges()),false);
+ await page.evaluate(async()=>{(await import('/admin/admin.js')).selectWorkForEditing('season-b2');document.querySelector('#workInfoPanel').open=true});
+ assert.match(await page.locator('#seasonStatus').textContent(),/연결된 시즌이 없습니다/);assert.ok(await page.locator('#seasonPartner').isVisible());
+ await page.locator('#seasonPartner').selectOption('season-b1');assert.equal(await page.locator('#editor [name=season]').inputValue(),'2');assert.equal(await page.locator('#editor [name=seriesTitle]').inputValue(),'지옥 이야기 처음 편');assert.match(await page.locator('#seasonStatus').textContent(),/저장하고 공개하면/);await page.locator('#editor [name=seriesTitle]').fill('지옥 이야기');
+ if(process.env.SEASON_SHOTS)for(const width of [390,1280]){await page.setViewportSize({width,height:844});await page.locator('.season-editor').screenshot({path:process.env.SEASON_SHOTS+'/admin-'+width+'.png'})}
+ await page.evaluate(()=>document.querySelector('#editor').requestSubmit());await page.locator('#seasonStatus').filter({hasText:'연결됨 · 지옥 이야기 · 시즌 1, 시즌 2(이 작품)'}).waitFor();
+ assert.deepEqual(await page.evaluate(async()=>(await import('/admin/admin.js')).getOnlineCatalog().map(w=>[w.id,w.seriesTitle??null,w.season??null])),[['season-a1',null,null],['season-a2',null,null],['season-b1','지옥 이야기',1],['season-b2','지옥 이야기',2]]);
+ await page.evaluate(async()=>{(await import('/admin/admin.js')).setOnlineCatalog([window.beforeSeasons])});
  // A batch must start at the next episode, stop at the first gap and never publish on preparation.
  await page.evaluate(async()=>{
   const a=await import('/admin/admin.js'),w=a.getOnlineCatalog()[0];

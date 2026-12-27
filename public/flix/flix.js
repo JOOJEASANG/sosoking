@@ -10,7 +10,7 @@ import {dayKey,timePicks,calendarEntries,episodeCoverage,newSavedEpisodes,episod
 import {submissionVideoId} from './intake-core.js?v=service17';
 import {shareUrl,sharedEpisodeIndex} from './discovery-core.js';
 import {visibleCompilations,genreTags,displayedEpisodeNumber,episodeGapNumbers,episodeTimeline} from './curation-core.js';
-import {seasonGroupKey,seriesMembers,distinctSeries,seriesResume,nextSeriesSeason,expandSeriesFavorites,toggleSeriesFavorite} from './season-core.js?v=seasons20261203';
+import {seasonGroupKey,seriesMembers,distinctSeries,seriesResume,nextSeriesSeason,expandSeriesFavorites,toggleSeriesFavorite,linkSeasons} from './season-core.js?v=seasons20261228';
 const displayName=x=>x?.displayTitle?.trim()||x?.title||'';
 import {showStory,studioLink,reactionPanel} from './creator-display.js';
 import {getStory,picks} from './creator-stories.js';
@@ -364,7 +364,7 @@ function showSharedWork(){
 function renderList(){render();showSharedWork()}
 function applyCatalog(data,{authoritative=true}={}){
  if(!Array.isArray(data))return false;
- const next=data.filter(w=>w&&w.hidden!==true&&typeof w.id==='string'&&typeof w.title==='string'&&typeof w.genre==='string'&&Array.isArray(w.episodes)&&w.episodes.length&&w.episodes.every(e=>e&&validId(e.videoId)&&Number.isInteger(e.number)&&typeof e.title==='string'));
+ const next=linkSeasons(data.filter(w=>w&&w.hidden!==true&&typeof w.id==='string'&&typeof w.title==='string'&&typeof w.genre==='string'&&Array.isArray(w.episodes)&&w.episodes.length&&w.episodes.every(e=>e&&validId(e.videoId)&&Number.isInteger(e.number)&&typeof e.title==='string')));
  const signature=JSON.stringify(next);if(catalogReady&&signature===catalogSignature){if(authoritative){history=reconcileHistory(catalog,history);write('history',history);saveFavorites();}return true;}
  const playingWork=current?.id,playingEntry=current?episodeFingerprint(activeEntry()):null,playingCompilation=currentCompilation?.videoId,wasExternal=activeEntry()?.externalOnly===true;
  catalog=next;catalogSignature=signature;catalogReady=true;endLoading();$('catalogLoading').hidden=true;

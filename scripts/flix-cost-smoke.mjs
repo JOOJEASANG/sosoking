@@ -161,14 +161,15 @@ try{
  assert.equal(await timelineCompilation.getAttribute('aria-current'),'true');
  await compilationPage.close();
 
- // Explicitly linked seasons share one card but keep independent playback URLs and progress.
+ // Seasons with the same title share one card, although only the first carries a typed link, but keep independent playback URLs and progress.
  const seasons=await viewer({viewport:{width:390,height:840}});
- const seasonFixture=[1,2,3].map(n=>({...first,id:'season-fixture-'+n,title:'시즌 검증 작품 시즌 '+n,displayTitle:'',seriesTitle:'시즌 검증 작품',season:n,creator:'시즌 검증 제작자',type:'드라마',status:'완결',featured:false,featuredFixed:false,episodes:[{number:1,title:'시즌 '+n+' 1화',videoId:'season0000'+n,duration:600}]}));
+ const seasonFixture=[1,2,3].map(n=>({...first,id:'season-fixture-'+n,title:'시즌 검증 작품 시즌 '+n,displayTitle:'',...(n===1?{seriesTitle:'시즌 검증 작품'}:{}),...(n<3?{season:n}:{season:undefined}),sourceChannelId:'UC'+'s'.repeat(22),creator:'시즌 검증 제작자',type:'드라마',status:'완결',featured:false,featuredFixed:false,episodes:[{number:1,title:'시즌 '+n+' 1화',videoId:'season0000'+n,duration:600}]}));
  await seasons.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(seasonFixture)+'}export async function readRecommendations(){return null}'}));
  await seasons.addInitScript(()=>localStorage.setItem('sosoking.flix.history',JSON.stringify({'season-fixture-1:1':{time:600,done:true,updated:1}})));
+ if(process.env.SEASON_SHOTS)await seasons.route('https://i.ytimg.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="#3a4a6b"/></svg>'}));
  await seasons.goto(base+'/?tab=browse');await seasons.locator('#listing .work').first().waitFor();
  assert.equal(await seasons.locator('#listing .work').count(),1);assert.match(await seasons.locator('#resultSummary').textContent(),/작품 1개/);
- await seasons.locator('#listing .work').first().click();await seasons.locator('#seasonPanel').waitFor({state:'visible'});
+ await seasons.locator('#listing .work').first().click();await seasons.locator('#seasonPanel').waitFor({state:'visible'});if(process.env.SEASON_SHOTS){await seasons.locator('#seasonPanel').scrollIntoViewIfNeeded();await seasons.screenshot({path:process.env.SEASON_SHOTS+'/view.png'})}
  assert.equal(await seasons.locator('#seasonButtons button').count(),3);assert.equal(await seasons.locator('#seasonButtons [data-season="2"]').getAttribute('aria-pressed'),'true');assert.equal(new URL(seasons.url()).searchParams.get('work'),'season-fixture-2');
  await seasons.locator('#save').click();assert.deepEqual(await seasons.evaluate(()=>JSON.parse(localStorage.getItem('sosoking.flix.saved')).sort()),['season-fixture-1','season-fixture-2','season-fixture-3']);
  await seasons.locator('#seasonButtons [data-season="1"]').click();await seasons.locator('#seasonButtons [data-season="1"][aria-pressed="true"]').waitFor();assert.equal(new URL(seasons.url()).searchParams.get('work'),'season-fixture-1');

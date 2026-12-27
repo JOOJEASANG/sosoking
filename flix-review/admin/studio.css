@@ -681,3 +681,6 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
 #workspace #intakeList article>:is(a,button){margin:6px 6px 0 0}
 #workspace section[data-studio-panel=backup]>button{margin:0 6px 6px 0;min-height:44px}
 #intakeList article>:is(a,button){vertical-align:middle}
+
+/* Season links are read first; the hand-written name stays folded. */
+#seasonStatus{margin:0;color:#d7dbe5;overflow-wrap:anywhere}#seasonPartnerLabel[hidden]{display:none}#seasonPartner{display:block;width:100%}
