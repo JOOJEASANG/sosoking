@@ -1,6 +1,6 @@
 /* Viewer design system: restrained contrast, consistent spacing, mobile-first touch targets. */
 :root{--bg:#0c0d11;--panel:#15171e;--ink:#f3f4f7;--muted:#a4a8b4;--accent:#f45b71;--studio-border:#292c36}
-body{letter-spacing:-.2px}header.topbar{backdrop-filter:blur(18px);border-color:#ffffff0f}.topbar #topSearch{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#ffffff08}.site-chrome #mainNav button{border-radius:9px}
+body{letter-spacing:-.2px}header.topbar{backdrop-filter:blur(18px);border-color:#ffffff0f}.topbar #topSearch{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#ffffff08}.site-chrome #mainNav :is(button,a){border-radius:9px}
 /* Main viewer and footer share the same centered shell at every viewport. */
 :root{--viewer-shell-max:1180px}
 #mainContent,#siteFooter{width:100%;max-width:var(--viewer-shell-max);margin-inline:auto}
@@ -25,13 +25,13 @@ body{letter-spacing:-.2px}header.topbar{backdrop-filter:blur(18px);border-color:
 /* A filtered ancestor creates a containing block for fixed descendants. Keep mobile/PWA navigation anchored to the viewport, not the sticky header. */
 @media (max-width:1000px), (display-mode:standalone){
  header.topbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:#0b0c10;min-height:62px;justify-content:space-between;padding:10px 16px;z-index:35}
- .site-chrome #mainNav{position:fixed;top:auto;bottom:0;left:0;right:0;width:100%;max-width:100%;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:#14151a;border-top:1px solid #ffffff20;padding:4px 4px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom));z-index:30;backdrop-filter:none;-webkit-backdrop-filter:none}
- .site-chrome #mainNav button{flex-direction:column;justify-content:center;gap:3px;min-height:52px;min-width:0;padding:5px 0;font-size:11px;white-space:nowrap}
- .site-chrome #mainNav button[aria-pressed=true]{color:#ff6e7e;background:none}
+ .site-chrome #mainNav{position:fixed;top:auto;bottom:0;left:0;right:0;width:100%;max-width:100%;min-width:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;background:#14151a;border-top:1px solid #ffffff20;padding:4px 4px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom));z-index:30;backdrop-filter:none;-webkit-backdrop-filter:none}
+ .site-chrome #mainNav :is(button,a){flex-direction:column;justify-content:center;gap:3px;min-height:52px;min-width:0;padding:5px 0;font-size:11px;white-space:nowrap}
+ .site-chrome #mainNav :is(button,a)[aria-pressed=true]{color:#ff6e7e;background:none}
  .topbar .brand{max-width:calc(100% - 150px)}
  body{padding-bottom:67px;padding-bottom:calc(67px + env(safe-area-inset-bottom))}
 }
-@media(max-width:360px){.site-chrome #mainNav button{font-size:10px}}
+@media(max-width:360px){.site-chrome #mainNav :is(button,a){font-size:10px}}
 
 /* The primary nav is a sibling of the header, not a descendant of its visual effects. */
 .site-chrome{position:sticky;top:0;z-index:35;min-width:0;background:#0b0c10;border-bottom:1px solid #ffffff12;filter:none;backdrop-filter:none;transform:none;contain:none}
@@ -42,12 +42,12 @@ body{letter-spacing:-.2px}header.topbar{backdrop-filter:blur(18px);border-color:
 }
 @media(max-width:1000px), (display-mode:standalone), (display-mode:minimal-ui), (hover:none) and (pointer:coarse){
  .site-chrome{display:block;padding:0;min-height:0}.site-chrome header.topbar{display:flex;justify-content:space-between;min-height:62px;padding:10px 16px;background:#0b0c10}
- .site-chrome #mainNav{position:fixed;inset:auto 0 0 0;width:100%;max-width:100%;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:#14151a;border-top:1px solid #ffffff20;padding:4px 4px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom));z-index:40;filter:none;backdrop-filter:none;transform:none}
- .site-chrome #mainNav button{flex-direction:column;justify-content:center;gap:3px;min-height:52px;min-width:0;padding:5px 0;font-size:11px;white-space:nowrap}
- .site-chrome #mainNav button[aria-pressed=true]{color:#ff6e7e;background:none}.site-chrome .brand{max-width:calc(100% - 150px)}.site-chrome #topSearch{margin-left:auto}
+ .site-chrome #mainNav{position:fixed;inset:auto 0 0 0;width:100%;max-width:100%;min-width:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;background:#14151a;border-top:1px solid #ffffff20;padding:4px 4px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom));z-index:40;filter:none;backdrop-filter:none;transform:none}
+ .site-chrome #mainNav :is(button,a){flex-direction:column;justify-content:center;gap:3px;min-height:52px;min-width:0;padding:5px 0;font-size:11px;white-space:nowrap}
+ .site-chrome #mainNav :is(button,a)[aria-pressed=true]{color:#ff6e7e;background:none}.site-chrome .brand{max-width:calc(100% - 150px)}.site-chrome #topSearch{margin-left:auto}
  body{padding-bottom:67px;padding-bottom:calc(67px + env(safe-area-inset-bottom))}
 }
-@media(max-width:360px){.site-chrome #mainNav button{font-size:10px}}
+@media(max-width:360px){.site-chrome #mainNav :is(button,a){font-size:10px}}
 #siteFooter #seoDiscovery[hidden]{display:none!important}
 
 /* Thumbnail HTML dimensions describe the source (480x360), not its rendered
@@ -143,8 +143,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .empty-state,.catalog-loading{padding:clamp(24px,6vw,56px) 20px;text-align:center;background:#14161e;border:1px solid var(--studio-border);border-radius:16px;margin:16px 0 28px}.empty-state h2{font-size:22px;margin:0 0 10px}.empty-state p,.catalog-loading p{color:var(--muted);margin:8px 0 20px}.empty-state button{background:#b72d48;border-color:#e45b73}.catalog-loading strong{font-size:20px}.catalog-loading p{margin-bottom:0}
 .binge-hub{background:#13161e}.binge-heading h2{font-size:20px}
 
-@media(min-width:1001px){.site-chrome #mainNav button{padding-inline:12px}.hero-copy{padding:36px}.episode-panel{position:sticky;top:110px}.episode-panel #episodes{max-height:min(650px,65vh)}}
-@media(max-width:1000px),(display-mode:standalone),(display-mode:minimal-ui),(hover:none) and (pointer:coarse){.site-chrome #mainNav button{font-size:12px;min-height:54px}.site-chrome #memberAccount{grid-column:auto;grid-row:auto}}
+@media(min-width:1001px){.site-chrome #mainNav :is(button,a){padding-inline:12px}.hero-copy{padding:36px}.episode-panel{position:sticky;top:110px}.episode-panel #episodes{max-height:min(650px,65vh)}}
+@media(max-width:1000px),(display-mode:standalone),(display-mode:minimal-ui),(hover:none) and (pointer:coarse){.site-chrome #mainNav :is(button,a){font-size:12px;min-height:54px}.site-chrome #memberAccount{grid-column:auto;grid-row:auto}}
 @media(max-width:600px){#hero{aspect-ratio:auto;min-height:360px}.hero-copy{padding:22px 18px}.hero-copy h2{font-size:30px}.hero-art:after{background:linear-gradient(0deg,#0c0d12 0%,#0c0d12cf 40%,#0c0d1240 100%)}.hero-description{font-size:14px}.hero-controls{gap:6px}.hero-controls button{min-width:40px}.binge-heading h2{font-size:18px}#filters{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}#filters label{font-size:14px}#filters select{width:100%}.result-toolbar{align-items:flex-start}.result-toolbar button{min-height:44px}.empty-state{padding:32px 18px}.empty-state h2{font-size:20px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{scroll-behavior:auto!important}}
 
@@ -213,7 +213,7 @@ body.cinema-open #mainNav,body:has(#cinema:fullscreen) #mainNav,body:has(#player
 
 /* Final public design: quiet rectangular controls; touch targets stay usable. */
 :root{--public-radius:6px;--public-control-radius:4px;--public-gap:12px}
-#mainContent button:not(.work):not(.hero-dot):not(#cinemaReveal),#mainContent input:not([type=checkbox]):not([type=radio]),#mainContent select,#mainContent textarea,.hero-actions button,.site-chrome #mainNav button,.topbar #topSearch,#memberAccount,.budget-buttons button{border-radius:var(--public-control-radius)}
+#mainContent button:not(.work):not(.hero-dot):not(#cinemaReveal),#mainContent input:not([type=checkbox]):not([type=radio]),#mainContent select,#mainContent textarea,.hero-actions button,.site-chrome #mainNav :is(button,a),.topbar #topSearch,#memberAccount,.budget-buttons button{border-radius:var(--public-control-radius)}
 #mainContent .chips button,.budget-buttons button{border-radius:4px;min-height:36px;padding:6px 10px}
 .external-video-link{border-radius:4px;min-height:36px;padding:7px 11px;font-size:13px}
 #hero,#bingeHub,.binge-hub,.binge-panel,.episode-panel,.work,.work .art,#watch .episode,#watch .episode-row,#calendarPanel,#personalPanel,#submitPanel,#myTools,dialog{border-radius:6px;box-shadow:none}
@@ -354,6 +354,8 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
 .intro .brand-intro h1.brand-slogan{font-size:clamp(17px,2vw,22px);font-weight:780;letter-spacing:-.6px;line-height:1.35;margin:0;flex:0 1 auto;min-width:0}
 .brand-intro .brand-subtitle{min-width:0}
 .brand-slogan span{display:inline-block}
+/* 소·소·킹: the letters of the name, from the logo red to the crown gold. */
+.brand-slogan b{font-weight:inherit;color:#ff6e7e}.brand-slogan b+b{color:#ff9d5c}.brand-slogan span+span b{color:#f2c14e}
 @media(max-width:760px){.intro .brand-intro h1.brand-slogan{font-size:17px}}
 
 /* Consistent dark form controls, separate from the compact navigation buttons. */
@@ -484,3 +486,5 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
 /* Without room for both, the box takes the place of the logo or the menu while it is open. */
 @media(max-width:1000px),(display-mode:standalone),(display-mode:minimal-ui),(hover:none) and (pointer:coarse){.site-chrome #searchArea{width:auto}body:not(.watching) .site-chrome.searching .brand{display:none}}
 @media(min-width:1001px) and (max-width:1199px) and (display-mode:browser) and (hover:hover){body:not(.watching) .site-chrome.searching #mainNav{display:none}.site-chrome.searching #searchArea{grid-column:2/4;width:auto}}
+/* 광장 is its own page, so its menu entry is a link that looks like the buttons beside it. */
+#mainNav a{box-sizing:border-box;padding:8px 12px;text-align:center;text-decoration:none}

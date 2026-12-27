@@ -38,7 +38,7 @@ const home=read('index.html');
 assert.match(home,/<title>AI 영상 플랫폼 \| AI 드라마·영화·시리즈 정주행·몰아보기<\/title>/);
 assert.match(home,/<meta name="description" content="AI 영상 전문 플랫폼[^\"]*AI 영상 사이트입니다\.">/);
 assert.match(home,/<meta property="og:title" content="AI 영상 플랫폼 \| AI 드라마·영화·시리즈 정주행·몰아보기">/);
-assert.match(home,/<h1 class="brand-slogan"><span>소문난 AI 영상, 소소한 시간에\.<\/span> <span>이달의 킹은 내 손으로!<\/span><\/h1>/);
+assert.match(home,/<h1 class="brand-slogan"><span><b>소<\/b>문난 AI 영상, <b>소<\/b>소한 시간에\.<\/span> <span>이달의 <b>킹<\/b>은 내 손으로!<\/span><\/h1>/);
 assert.doesNotMatch(home,/homeSearchLinks|home-search-links/);
 for(const url of urls.filter(x=>x.includes('/category/genre-'))){const html=read(path.join(new URL(url).pathname,'index.html'));assert.match(html,/data-seo-genre="[^"]+"/);assert.ok((html.match(/data-discovery-card/g)||[]).length>=3,'Thin genre collection');assert.ok(home.includes('href="'+new URL(url).pathname+'"'),'Missing genre discovery link')}
 const footer=home.match(/<footer class="site-footer" id="siteFooter">[\s\S]*?<\/footer>/)?.[0];assert.ok(footer,'Missing site information');for(const route of ['/rights/','/privacy/','/terms/','/works/','/creators/'])assert.ok(footer.includes('href="'+route+'"'),'Missing footer link: '+route);assert.ok(footer.includes('id="analyticsToggle"'));
