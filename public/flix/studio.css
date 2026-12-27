@@ -488,3 +488,7 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
 @media(min-width:1001px) and (max-width:1199px) and (display-mode:browser) and (hover:hover){body:not(.watching) .site-chrome.searching #mainNav{display:none}.site-chrome.searching #searchArea{grid-column:2/4;width:auto}}
 /* 광장 is its own page, so its menu entry is a link that looks like the buttons beside it. */
 #mainNav a{box-sizing:border-box;padding:8px 12px;text-align:center;text-decoration:none}
+/* An introduction can be several sentences; the banner shows its beginning. */
+#sourceSynopsisText,#hero .hero-description{word-break:keep-all}
+#hero .hero-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#sourceSynopsis summary{min-height:24px;cursor:pointer}

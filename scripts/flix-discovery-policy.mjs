@@ -1,4 +1,5 @@
-import {explicitChapters,authorSynopsis,sourceEpisode} from '../public/flix/curation-core.js';
+import {explicitChapters,sourceEpisode} from '../public/flix/curation-core.js';
+import {authorSynopsis} from './flix-synopsis.mjs';
 import {durationSeconds} from './flix-catalog-validation.mjs';
 export const POLICY_VERSION='auto-review-v19';
 // Exclude recaps and third-party clips, not a creator's ordinary synopsis.

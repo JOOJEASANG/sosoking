@@ -6,7 +6,7 @@ const title=w=>plain(w?.displayTitle)||plain(w?.title);
 const generic=/^제작자가 공개한 AI 영상입니다[.\s]*(?:원본 영상에서 작품 정보를 확인할 수 있습니다[.\s]*)?$/;
 export const seconds=e=>Number.isFinite(e?.end)&&e.end>(e.start||0)?e.end-(e.start||0):Number.isFinite(e?.duration)&&e.duration>0?e.duration:null;
 export function runtimeLabel(n){if(!Number.isFinite(n)||n<=0)return '';n=Math.floor(n);const h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;return [h?h+'시간':'',m?m+'분':'',s?s+'초':''].filter(Boolean).join(' ')}
-export function confirmedSynopsis(w){const authored=plain(w?.description),source=plain(w?.sourceSynopsis);return authored&&!generic.test(authored)?{text:authored,label:'작품 소개'}:source&&!generic.test(source)?{text:source,label:'제작자 제공 소개'}:null}
+export function confirmedSynopsis(w){const authored=plain(w?.description),source=plain(w?.sourceSynopsis);return authored&&!generic.test(authored)?{text:authored,label:'작품 소개'}:source&&!generic.test(source)?{text:source,label:'제작자 유튜브 소개',source:true}:null}
 export function workFacts(w){
  const rows=w.episodes||[],times=rows.map(seconds),total=times.every(n=>n!==null)?times.reduce((a,b)=>a+b,0):null;
  const dates=rows.map(e=>e.publishedAt).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')).sort();
