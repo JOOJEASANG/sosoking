@@ -5,9 +5,10 @@ const harness=`
 import {mountPlaza} from './scripts/flix-plaza.mjs';import {castVote} from './scripts/flix-plaza-core.mjs';
 const names=['까칠한 북부대공','오늘부터 악플 실명','조선 밤손님','별을 줍는 우편배달부와 사라진 겨울의 약속','낙하: 707 시즌 1','마지막 막차','고양이 왕국','심해의 등대','비밀 레시피','검은 숲의 아이'];
 const catalog=names.map((title,i)=>({id:'work-'+i,title,displayTitle:'',creator:'제작자 '+(i%3+1),status:'완결',episodes:Array.from({length:i%4+1},(_,n)=>({number:n+1,title:n+1+'화',videoId:'abcdefghij'+i}))}));
+Object.assign(catalog[3],{genre:'로맨스·판타지',sourceSynopsis:'편지를 잃어버린 집배원이 눈 덮인 마을로 돌아온다. 별을 줍는 우편배달부와 사라진 겨울의 약속은 그렇게 시작된다.'});
 catalog.push({...catalog[0],id:'secret',title:'숨긴 작품',hidden:true});
-const kind=new URLSearchParams(location.search).get('as')||'',month=['2026-12','2026-11'];let tally=kind==='new'?{}:{'work-2':4,'work-7':2},mine='';window.votes=[];
-mountPlaza(document.getElementById('plaza'),{now:()=>Date.UTC(2026,11,27),works:async()=>{if(kind==='down')throw Error('offline');return kind==='empty'?[]:catalog},
+const kind=new URLSearchParams(location.search).get('as')||'',month=['2026-12','2026-11'];window.names=names;let tally=kind==='new'?{}:{'work-2':4,'work-7':2},mine='';window.votes=[];
+mountPlaza(document.getElementById('plaza'),{now:()=>Date.UTC(2026,11,27)+864e5*Number(new URLSearchParams(location.search).get('d')||0),works:async()=>{if(kind==='down')throw Error('offline');return kind==='empty'?[]:catalog},
  counts:async m=>{if(kind==='nocount')throw Error('offline');return m===month[0]?tally:m===month[1]&&kind!=='new'?{'work-5':9}:{}},
  vote:async id=>{window.votes.push(id);if(kind==='fail')throw Object.assign(Error('Missing or insufficient permissions.'),{code:'permission-denied'});tally=castVote(tally,mine,id);mine=id;return {month:month[0],counts:tally}}});`;
 const {outputFiles}=await build({stdin:{contents:harness,resolveDir:process.cwd()},bundle:true,format:'esm',platform:'browser',write:false});
@@ -45,6 +46,30 @@ try{
  // A visitor opens the address, watches in order and keeps a copy; unavailable works are left out.
  await open(shared,'주말에 몰아볼 사극');assert.deepEqual(await page.locator('.plaza-watch a').evaluateAll(a=>a.map(x=>x.getAttribute('href'))),['/?work=work-3','/?work=work-1']);assert.match(await page.locator('.plaza-shared').innerText(),/공개가 끝난 작품 2편/);assert.equal(await page.locator('h1').count(),1);assert.doesNotMatch(await page.locator('#plaza').innerText(),/숨긴 작품/);
  await page.getByRole('button',{name:'내 목록에 담기'}).click();await toast.filter({hasText:'담았습니다'}).waitFor();assert.equal(await page.locator('.plaza-lists li').count(),2);await page.locator('.plaza-lists li').first().getByRole('button',{name:'삭제'}).click();assert.equal(await page.locator('.plaza-lists li').count(),1);
+ // The daily question: a wrong answer clears the picture a little and adds a hint; nothing is sent or asked twice.
+ const quiz=page.locator('#quiz'),state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sosoking.plaza.quiz.v1'))),blur=()=>page.locator('.quiz-image img').evaluate(i=>{i.style.transition='none';return Number((getComputedStyle(i).filter.match(/blur\(([\d.]+)px/)||[0,0])[1])});
+ const names=await page.evaluate(()=>window.names);
+ await page.route('https://i.ytimg.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="#234"/><circle cx="170" cy="190" r="80" fill="#e8a13c"/><rect x="280" y="110" width="110" height="170" fill="#b23b52"/></svg>'}));
+ const {dailyQuiz}=await import('./flix-quiz-core.mjs');
+ const today=Math.floor((Date.UTC(2026,11,27)+32400000)/864e5),plan=d=>dailyQuiz(names.map((title,i)=>({id:'work-'+i,title,creator:'제작자 '+(i%3+1),episodes:[{}]})),today+d),label=id=>names[Number(id.slice(5))];
+ for(const width of [320,390,820,1280]){
+  await page.setViewportSize({width,height:844});await page.evaluate(()=>localStorage.clear());await open(home,'오늘의 퀴즈');
+  const q=plan(0),wrong=q.choices.filter(id=>id!==q.answer),press=id=>quiz.getByRole('button',{name:label(id),exact:true}).click(),fits=async()=>{assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'quiz overflow '+width);for(const b of await quiz.locator('button:visible,a:visible').all())assert.ok((await b.boundingBox()).height>=44)};
+  assert.equal(await quiz.locator('.quiz-choices button').count(),4);assert.equal(await quiz.locator('.quiz-hints li').count(),0);const first=await blur();assert.ok(first>8,'blur '+first);await fits();
+  const snap=async n=>{if(shots){await page.waitForTimeout(500);await quiz.screenshot({path:path.join(shots,'quiz-'+n+'-'+width+'.png')})}};await snap('start');
+  await press(wrong[0]);assert.equal(await quiz.locator('.quiz-hints li').count(),1);const second=await blur();assert.ok(second<first&&second>0);assert.ok(await quiz.getByRole('button',{name:label(wrong[0])+' · 아니에요'}).isDisabled());await fits();await snap('hint');
+  await page.reload();await quiz.waitFor();assert.equal(await quiz.locator('.quiz-hints li').count(),1,'a reload keeps the attempts');
+  await press(q.answer);assert.match(await quiz.innerText(),/정답! 2번 만에/);assert.equal(await blur(),0);assert.equal(await quiz.locator('.quiz-go').getAttribute('href'),'/?work='+q.answer);assert.equal(await quiz.locator('.quiz-choices').count(),0);await fits();await snap('won');
+ }
+ await quiz.getByRole('button',{name:'결과 공유하기'}).click();await toast.filter({hasText:'결과를 복사'}).waitFor();const result=await page.evaluate(()=>navigator.clipboard.readText());assert.match(result,/^소소킹 오늘의 퀴즈 12월 27일 🟥🟩\n[\s\S]*\/plaza\/$/);assert.ok(!result.includes(label(plan(0).answer)),'a shared result never tells the answer');
+ // The next day brings another question and the streak; three misses end the day.
+ await open(home+'?d=1','오늘의 퀴즈');const next=plan(1);assert.notEqual(next.answer,plan(0).answer);for(const id of next.choices.filter(id=>id!==next.answer))await quiz.getByRole('button',{name:label(id),exact:true}).click();
+ assert.match(await quiz.innerText(),/아쉬워요[\s\S]*2일 연속 도전 중/);assert.equal((await state()).tries.length,3);
+ // A collected story becomes the question without giving the name away.
+ let told=0;while(plan(told).answer!=='work-3')told++;await open(home+'?d='+told,'이 이야기는 어떤 작품일까요?');assert.match(await quiz.locator('.quiz-story').innerText(),/집배원이[\s\S]*○○○은 그렇게/);if(shots)await quiz.screenshot({path:path.join(shots,'quiz-story-1280.png')});
+ // Without its picture the question is still answerable, and a small list has no question.
+ await page.evaluate(()=>localStorage.clear());await page.unroute('https://i.ytimg.com/**');await open(home,'어떤 작품일까요?');await quiz.getByText('힌트 · 제작자').waitFor();assert.ok(await quiz.locator('.quiz-image').isHidden());assert.equal(await quiz.locator('.quiz-choices button').count(),4);
+ await open(home+'?as=empty','곧 새로운 작품으로');assert.equal(await quiz.count(),0);
  // Problems stay readable and never leave a blank page.
  await open(home+'?as=fail','12월의 킹');await page.evaluate(()=>localStorage.clear());await page.reload();await card('work-2').getByRole('button').click();await toast.filter({hasText:'잠시 후'}).waitFor();assert.match(await card('work-2').innerText(),/4표/);
  await open(home+'?as=nocount','12월의 킹');assert.equal(await page.locator('.plaza-card').count(),8);await open(home+'?as=down','연결하지 못했습니다');await page.getByRole('button',{name:'다시 시도'}).waitFor();
