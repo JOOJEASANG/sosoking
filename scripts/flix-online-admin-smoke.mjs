@@ -532,6 +532,34 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  await page.locator('#episodePlace').selectOption('');await page.locator('#quickEpisodeLinks').fill('https://youtu.be/bingepick05');await page.locator('#quickEpisodeAdd').click();await page.locator('#quickEpisodeStatus').filter({hasText:'한 번 더'}).waitFor();assert.equal(await page.locator('#episodePlace').inputValue(),'compilation');
  page.once('dialog',d=>d.accept());await page.locator('#quickEpisodeAdd').click();await page.locator('#quickEpisodeStatus').filter({hasText:'몰아보기 연결 및 공개 완료'}).waitFor();
  await page.evaluate(async()=>{const a=await import('/admin/admin.js'),{compilations,...w}=a.getOnlineCatalog()[0];a.setOnlineCatalog([w])});
+ // A single video becomes a finished short film with one button and one question, from both lookup lists.
+ await page.evaluate(async()=>{
+  const a=await import('/admin/admin.js'),w=a.getOnlineCatalog()[0];window.beforeFilms=a.getOnlineCatalog();window.filmPublishes=0;
+  const row=(videoId,title,extra={})=>({videoId,title,creator:w.creator,channelId:w.sourceChannelId,verifiedPublic:true,aiEvidence:true,typeHint:'review',duration:'PT12M',publishedAt:'2026-12-20',source:'https://youtu.be/'+videoId,...extra});
+  window.filmRow=row;document.dispatchEvent(new CustomEvent('studio-panel',{detail:'links'}));
+  a.connectDirectPublish(async options=>{if(options?.confirmed!==true)throw Error('one question only');if(window.failFilm)throw Error('저장 실패 시험');window.filmPublishes++;a.markCatalogPublished();return true});
+  a.setOnlineLookupResult({verified:true,channels:[w.sourceChannelId],playlists:[],rejected:[],items:[row('shortfilm01','AI 단편 영화 | 바다의 끝',{chapters:[{title:'하나',start:0},{title:'둘',start:300}]}),row('shortfilm02','마지막 등대'),row('shortfilm03','새로운 이야기 1화'),row('shortfilm04','예고편',{typeHint:'trailer'}),row('shortfilm05','짧은 장면',{duration:'PT40S'})]});
+ });
+ const filmButton=id=>page.locator('#creatorVideoList [data-video-id="'+id+'"] [data-kind=film]');
+ assert.deepEqual(await page.locator('#creatorVideoList > article').evaluateAll(list=>list.map(x=>x.dataset.videoId)),['shortfilm01','shortfilm02','shortfilm03'],'single films are listed without opening every upload');
+ assert.equal(await filmButton('shortfilm03').count(),0,'a numbered episode is not offered as a film');
+ assert.match(await filmButton('shortfilm02').getAttribute('class'),/suggested/);
+ for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});const g=await filmButton('shortfilm01').evaluate(b=>({clip:b.scrollWidth>b.clientWidth+1,height:b.getBoundingClientRect().height,right:b.getBoundingClientRect().right,row:b.closest('article').getBoundingClientRect().right,over:document.documentElement.scrollWidth-innerWidth}));assert.ok(!g.clip&&g.height>=(width<=760?44:36)&&g.right<=g.row+1&&g.over<=1,JSON.stringify(g));if(process.env.FILM_SHOTS)await page.locator('#creatorVideoManager').screenshot({path:process.env.FILM_SHOTS+'/film-'+width+'.png'})}
+ await page.locator('#creatorVideoList [data-video-id=shortfilm03] [data-kind=episode]').click();
+ const films=()=>page.evaluate(async()=>(await import('/admin/admin.js')).getOnlineCatalog().filter(w=>w.id.startsWith('yt-shortfilm')));
+ page.once('dialog',d=>d.dismiss());await filmButton('shortfilm01').click();assert.equal((await films()).length,0,'declining registers nothing');
+ await page.evaluate(()=>{window.failFilm=true});page.once('dialog',d=>d.accept());await filmButton('shortfilm01').click();await page.locator('#creatorBoardStatus').filter({hasText:'저장 실패 시험'}).waitFor();
+ assert.equal((await films()).length,0);assert.equal(await page.evaluate(async()=>(await import('/admin/admin.js')).hasCatalogChanges()),false,'a failed save leaves no draft');
+ await page.evaluate(()=>{window.failFilm=false});
+ let filmQuestions=0;const countFilm=d=>{filmQuestions++;assert.match(d.message(),/단편영화로 등록하고 바로 공개/);return d.accept()};page.on('dialog',countFilm);
+ await filmButton('shortfilm01').click();await page.locator('#creatorBoardStatus').filter({hasText:'단편영화 공개 완료'}).waitFor();page.off('dialog',countFilm);
+ assert.equal(filmQuestions,1);assert.equal(await page.evaluate(()=>window.filmPublishes),1);
+ const [film]=await films();assert.deepEqual([film.type,film.workForm,film.status,film.episodes.length,film.title],['영화','단편','완결',1,'AI 단편 영화 | 바다의 끝']);
+ assert.equal(await page.locator('#creatorVideoList [data-video-id=shortfilm01]').count(),0,'a registered film leaves the list');assert.equal(await page.locator('#creatorEpisodeDrop article').count(),1,'videos being arranged stay selected');
+ await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.setOnlineLookupResult({verified:true,channels:[],playlists:[],rejected:[],items:[window.filmRow('shortfilm02','마지막 등대')]})});
+ page.once('dialog',d=>d.accept());await page.locator('#linkResults [data-kind=film]').click();await page.locator('#lookupStatus').filter({hasText:'단편영화 공개 완료'}).waitFor();
+ assert.equal((await films()).length,2);assert.equal(await page.locator('#linkResults [data-kind=film]').count(),0);
+ await page.evaluate(async()=>{(await import('/admin/admin.js')).setOnlineCatalog(window.beforeFilms)});
  // Same-title seasons are reported as linked; a differently titled one is linked from both ends by one choice.
  await page.evaluate(async()=>{
   const a=await import('/admin/admin.js'),w=a.getOnlineCatalog()[0];window.beforeSeasons=w;

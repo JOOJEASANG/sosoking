@@ -183,7 +183,7 @@ export function workFormType(w){
 }
 export function formSettingsRows(works,settings=managedSettings){
  const configured=(settings||[]).filter(r=>r.group==='format'),keys=new Set(configured.map(r=>key(r.label)));
- return [...configured,...distinctLabels([...FORM_CHOICES,...works.map(workFormType)]).filter(t=>!keys.has(key(t))).map(label=>({label,name:label,state:'active',group:'format'}))];
+ return [...configured,...distinctLabels([...FORM_CHOICES,...works.map(workFormType)]).filter(t=>!keys.has(key(t))).map(label=>({label,name:label==='단편'?'단편영화':label,state:'active',group:'format'}))];
 }
 export function formOptions(works,settings=managedSettings){
  return formSettingsRows(works,settings).filter(r=>r.state==='active').map(r=>({...r,count:works.filter(w=>key(workFormType(w))===key(r.label)).length}));

@@ -79,8 +79,9 @@ export function explicitChapters(title,description,total){
  if(rows.length!==range.count||rows[0].start!==0||rows.some((r,i)=>r.number!==i+1||r.start>=total||i>0&&r.start-rows[i-1].start<30)||total-rows.at(-1).start<30)return [];
  return rows.map((r,i)=>({...r,end:rows[i+1]?.start??total}));
 }
+function videoSeconds(value){const m=String(value||'').match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);return m?Number(m[1]||0)*3600+Number(m[2]||0)*60+Number(m[3]||0):0}
 export function candidateEpisodes(c,number=1){
- const duration=String(c.duration||'').match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/),total=duration?Number(duration[1]||0)*3600+Number(duration[2]||0)*60+Number(duration[3]||0):0;
+ const total=videoSeconds(c.duration);
  const base={title:c.title,videoId:c.videoId,start:0,...(c.externalOnly===true?{externalOnly:true}:{}),...(total>0?{duration:total}:{}),...(c.publishedAt?{publishedAt:c.publishedAt.slice(0,10)}:{})};
  const chapters=Array.isArray(c.chapters)?c.chapters:[],range=compilationRange(c.title);
  if(!c.externalOnly&&number===1&&range&&chapters.length===range.count&&chapters.every((x,i)=>x.number===i+1&&Number.isInteger(x.start)&&Number.isInteger(x.end)&&x.end-x.start>=30&&x.start===(i?chapters[i-1].end:0))&&chapters.at(-1).end===total)return chapters.map(x=>({...base,number:x.number,start:x.start,end:x.end,duration:x.end-x.start,displayTitle:x.label||x.number+'화'}));
@@ -138,6 +139,19 @@ export function looksLikeBinge(c){
  if(/몰아보기|통합본|모아보기/.test(title)||compilationIdentity(title)?.from)return true;
  if(/\bEP(?:ISODE)?\.?\s*\d|\d\s*(?:화|회)(?![가-힣])/i.test(title)&&!/정주행|한\s*번에/.test(title))return false;
  return c?.typeHint==='compilation'||!!compilationIdentity(title)||/풀\s*버전|정주행|한\s*번에/.test(title);
+}
+// One video that is the whole work: no episode number, not a joined video, trailer, review or Shorts-length clip.
+export function looksLikeSingleFilm(c){
+ const title=String(c?.title||'').normalize('NFKC'),named=/단편|short\s*(?:film|movie)/i.test(title);
+ if(!title.trim()||c.typeHint==='trailer'||c.nonOriginal===true||excludedTitle.test(title)||sourceEpisode(title)||/몰아보기|통합본|모아보기/.test(title)||compilationIdentity(title)?.from)return false;
+ return named||!looksLikeBinge(c)&&videoSeconds(c.duration)>180;
+}
+// A finished one-video work. Chapters are not split into episodes; the film type keeps it out of season links.
+export function singleFilmWork(c,{genre=UNCLASSIFIED,now=Date.now()}={}){
+ const title=String(c.title||'').trim();
+ return {id:'yt-'+c.videoId.toLowerCase().replace(/_/g,'-'),title,creator:c.creator,genre:['영화','단편','시리즈','기타'].includes(genre)?UNCLASSIFIED:genre,language:'한국어',type:'영화',workForm:'단편',status:'완결',
+  description:'제작자가 공개한 AI 영상입니다. 원본 영상에서 작품 정보를 확인할 수 있습니다.',sourceChannelId:c.channelId,adminReviewed:true,automationLocked:true,
+  tracking:{enabled:false,autoPublish:false,matchTitle:title.slice(0,200)},addedAt:new Date(now).toISOString().slice(0,10),episodes:candidateEpisodes({...c,chapters:[]},1)};
 }
 // A suggestion for the operator only: the registered series whose name appears in the title, the most specific one first.
 export function suggestCompilationWork(items,c){

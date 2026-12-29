@@ -29,7 +29,7 @@ export function installClassificationPicker(root,getWorks,{bulk=false}={}){
  function refresh(){
   const forms=find('.class-form-buttons'),inferred=original?.episodes?workFormType(original):'';
   const choices=formOptions(getWorks());
-  forms.replaceChildren(...[{label:'',name:bulk?'유형 유지':'자동 판정'+(inferred?' · '+inferred:'')},...choices,...(formType&&!choices.some(r=>r.label===formType)?[{label:formType,name:formType}]:[])].map(({label,name})=>{const b=document.createElement('button');b.type='button';b.textContent=name||label;b.dataset.formType=label;b.setAttribute('aria-pressed',String(formType===label));b.onclick=()=>{formType=label;refresh();root.dispatchEvent(new Event('input',{bubbles:true}))};return b}));
+  forms.replaceChildren(...[{label:'',name:bulk?'유형 유지':'자동 판정'+(inferred?' · '+(choices.find(r=>r.label===inferred)?.name||inferred):'')},...choices,...(formType&&!choices.some(r=>r.label===formType)?[{label:formType,name:formType}]:[])].map(({label,name})=>{const b=document.createElement('button');b.type='button';b.textContent=name||label;b.dataset.formType=label;b.setAttribute('aria-pressed',String(formType===label));b.onclick=()=>{formType=label;refresh();root.dispatchEvent(new Event('input',{bubbles:true}))};return b}));
   const available=secondaryGenreOptions(getWorks(),{includePresets:true,extra:savedLabels()}).filter(({label})=>!labels.some(t=>same(t,label)));
   select.replaceChildren(new Option('기존 분류 선택',''),...available.map(({label,name})=>new Option(name||label,label)));
   chosen.replaceChildren(...labels.map(t=>chip(t,remove,true)));
