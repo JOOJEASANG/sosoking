@@ -1,4 +1,4 @@
-import {classifyCandidate} from './flix-discovery-policy.mjs';
+import {classifyCandidate,pairRomance} from './flix-discovery-policy.mjs';
 import {durationSeconds} from './flix-catalog-validation.mjs';
 import {originalIds,sourceEpisode,seriesKey,workSeriesKeys,compilationIdentity} from '../public/flix/curation-core.js';
 export const DAILY_RECOMMENDATION_LIMIT=3;
@@ -8,13 +8,14 @@ const vid=x=>/^[\w-]{11}$/.test(x||'');
 const channel=x=>/^UC[\w-]{22}$/.test(x||'');
 const identity=c=>sourceEpisode(c.title)?.key||compilationIdentity(c.title)?.key||seriesKey(c.title);
 const same=(a,b)=>a&&b&&(a===b||(a.length>=4&&b.length>=4&&Math.min(a.length,b.length)/Math.max(a.length,b.length)>=0.8&&(a.includes(b)||b.includes(a))));
+export const unwantedPick=c=>c.pairRomance===true||pairRomance(c);
 export function selectDailyRecommendations(found,works,settings={},recent=[],now=Date.now()){
  const blocked=new Set([...works.flatMap(originalIds),...(settings.excluded||[]),...(settings.held||[]),...recent.filter(x=>now-x.at<7*86400000).map(x=>x.videoId)]);
  const knownChannels=new Set(works.filter(w=>!w.hidden).map(w=>w.sourceChannelId));
  const candidates=[];
  for(const c of found){
   const kind=classifyCandidate(c),ep=sourceEpisode(c.title),id=identity(c),published=Date.parse(c.publishedAt);
-  if(!kind||!id||!vid(c.videoId)||!channel(c.channelId)||blocked.has(c.videoId)||c.verifiedPublic!==true||c.externalOnly||c.aiEvidence!==true||c.koreanEvidence!==true||!Number.isFinite(published)||published>now||kind==='series'&&ep?.number!==1)continue;
+  if(!kind||!id||unwantedPick(c)||!vid(c.videoId)||!channel(c.channelId)||blocked.has(c.videoId)||c.verifiedPublic!==true||c.externalOnly||c.aiEvidence!==true||c.koreanEvidence!==true||!Number.isFinite(published)||published>now||kind==='series'&&ep?.number!==1)continue;
   if(works.some(w=>w.sourceChannelId===c.channelId&&[...workSeriesKeys(w)].some(k=>same(k,id))))continue;
   const views=Math.max(0,Number(c.viewCount)||0),likes=Math.max(0,Number(c.likeCount)||0),age=Math.max(1,(now-published)/86400000),seconds=durationSeconds(c.duration);
   const ratio=Math.min(0.15,(likes+3)/(views+150)),velocity=Math.log10(1+views/age);
