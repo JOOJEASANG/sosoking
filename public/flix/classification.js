@@ -201,6 +201,10 @@ export function secondaryFields(labels,original){
  }
  return classificationFields(labels,original);
 }
+// A film filed as a series is no longer a film: the stored film type would keep seasons and binge videos out.
+export function releaseFilmType(w){
+ return w.type==='영화'&&w.workForm==='시리즈'?{...w,...classificationFields(secondaryGenreLabels(w))}:w;
+}
 export function planFormChange(works,settings,action){
  const rows=formSettingsRows(works,settings).map(r=>({...r}));
  const label=classificationName(action.label),i=rows.findIndex(r=>key(r.label)===key(label));

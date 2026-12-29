@@ -1,4 +1,4 @@
-import {classifications,classificationOptions,editClassifications,hasClassification,newClassification,renameClassification,genreSettingsRows,setGenreSettings,managedGenreOptions,formSettingsRows,workFormType,secondaryGenreOptions} from './classification.js';
+import {classifications,classificationOptions,editClassifications,hasClassification,newClassification,renameClassification,genreSettingsRows,setGenreSettings,managedGenreOptions,formSettingsRows,workFormType,secondaryGenreOptions,releaseFilmType} from './classification.js';
 import {installClassificationPicker,savedLabels,forgetLabel} from './classification-picker.js';
 import {quickReviewPlan} from './quick-review.js';
 import {linkSeasons,seriesMembers,seasonTitle} from './season-core.js';
@@ -285,7 +285,7 @@ function renderSeasonEditor(w){
  const others=w&&!w.hidden&&!movie?rows.filter(x=>x.id!==w.id&&!x.hidden&&x.type===w.type&&sameCreator(w,x)&&!members.some(m=>m.id===x.id)):[];
  seasonPick='';select.replaceChildren(new Option('선택 안 함',''),...others.map(x=>new Option(preferredTitle(x)+' ('+x.episodes.length+'화)',x.id)));
  $('seasonPartnerLabel').hidden=!others.length;$('seasonNameFold').open=false;
- status.textContent=!w?'저장한 뒤 같은 제목의 시즌이 있으면 자동으로 연결됩니다.':movie?'영화는 시즌으로 묶지 않습니다.':members.length>1?'연결됨 · '+self.seriesTitle+' · '+members.map(x=>'시즌 '+x.season+(x.id===w.id?'(이 작품)':'')).join(', '):'연결된 시즌이 없습니다. 제목이 같고 “시즌 2”처럼 번호만 다르면 자동으로 연결됩니다.';
+ status.textContent=!w?'저장한 뒤 같은 제목의 시즌이 있으면 자동으로 연결됩니다.':movie?'영화는 시즌으로 묶지 않습니다. 시리즈라면 작품 유형을 시리즈로 바꿔 저장하세요.':members.length>1?'연결됨 · '+self.seriesTitle+' · '+members.map(x=>'시즌 '+x.season+(x.id===w.id?'(이 작품)':'')).join(', '):'연결된 시즌이 없습니다. 제목이 같고 “시즌 2”처럼 번호만 다르면 자동으로 연결됩니다.';
 }
 $('seasonPartner').onchange=()=>{
  const id=$('seasonPartner').value,field=form.elements.seriesTitle,number=form.elements.season,w=catalog.find(x=>x.id===selected);
@@ -905,7 +905,8 @@ if(online){
    const next=catalog.map(w=>{
     if(!deleteSelection.has(w.id))return w;
     const updated=labels.length?editClassifications(w,labels,mode.value):w;
-    return {...updated,...(formType?{workForm:formType}:{}),...(state.value?{status:state.value}:{})};
+    const moved={...updated,...(formType?{workForm:formType}:{}),...(state.value?{status:state.value}:{})};
+    return formType?releaseFilmType(moved):moved;
    });
    validateCatalog(next);
    const preview=next.flatMap((w,i)=>{

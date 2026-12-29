@@ -559,6 +559,12 @@ await page.evaluate(async()=>{const a=await import('/admin/admin.js');const w=a.
  await page.evaluate(async()=>{const a=await import('/admin/admin.js');a.setOnlineLookupResult({verified:true,channels:[],playlists:[],rejected:[],items:[window.filmRow('shortfilm02','마지막 등대')]})});
  page.once('dialog',d=>d.accept());await page.locator('#linkResults [data-kind=film]').click();await page.locator('#lookupStatus').filter({hasText:'단편영화 공개 완료'}).waitFor();
  assert.equal((await films()).length,2);assert.equal(await page.locator('#linkResults [data-kind=film]').count(),0);
+ // A short film can be refiled as a series; binge videos and seasons open up right after saving.
+ const placeOff=()=>page.evaluate(()=>document.querySelector('#episodePlace option[value=compilation]').disabled||document.querySelector('#episodePlace option[value=compilation]').hidden);
+ await page.evaluate(async()=>{const a=await import('/admin/admin.js');document.dispatchEvent(new CustomEvent('studio-panel',{detail:'works'}));a.selectWorkForEditing('yt-shortfilm01');document.querySelector('#workInfoPanel').open=true});
+ assert.match(await page.locator('#seasonStatus').textContent(),/유형을 시리즈로 바꿔/);assert.equal(await placeOff(),true);
+ await page.locator('#editor [data-form-type="시리즈"]').click();await page.evaluate(()=>document.querySelector('#editor').requestSubmit());await page.locator('#seasonStatus').filter({hasText:'연결된 시즌이 없습니다'}).waitFor();
+ const refiled=(await films()).find(w=>w.id==='yt-shortfilm01');assert.deepEqual([refiled.type==='영화',refiled.workForm,refiled.episodes.length,refiled.title],[false,'시리즈',1,film.title]);assert.equal(await placeOff(),false);
  await page.evaluate(async()=>{(await import('/admin/admin.js')).setOnlineCatalog(window.beforeFilms)});
  // Same-title seasons are reported as linked; a differently titled one is linked from both ends by one choice.
  await page.evaluate(async()=>{
