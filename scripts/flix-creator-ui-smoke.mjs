@@ -82,6 +82,11 @@ try{
  const [cardFile]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'PNG 저장'}).click()]);
  assert.match(cardFile.suggestedFilename(),/sosoking[.]png$/);
  for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:820});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'promotion overflow '+width)}
+ // Leaving stays folded away and cannot be pressed in the preview.
+ await page.goto(base+'/creator-studio/approval/?preview=creator&channel='+scoped);const leaving=page.locator('#creatorLeave');await leaving.waitFor();
+ assert.equal(await leaving.getAttribute('open'),null);assert.ok(await leaving.getByRole('button',{name:'제작자 공간 탈퇴하기'}).isHidden());
+ await leaving.locator('summary').click();assert.ok(await leaving.getByRole('button',{name:'제작자 공간 탈퇴하기'}).isDisabled());assert.match(await leaving.textContent(),/모든 작품을 소소킹에서 내리도록/);
+ for(const width of [320,1280]){await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1);if(process.env.LEAVE_SHOTS)await leaving.screenshot({path:process.env.LEAVE_SHOTS+'/leave-'+width+'.png'})}
  await page.goto(base+'/creator-studio/approval/?preview=creator&tab=submit&channel='+scoped);await page.locator('.creator-owned-works').waitFor();assert.equal(await page.locator('#creatorWorkspaceNav a').count(),4);assert.equal(await page.getByText('작품 등록 신청',{exact:true}).count(),0);assert.equal(await page.locator('#body form').count(),0);
  for(const tab of ['dashboard','news','schedule']){await page.goto(base+'/creator-studio/approval/?preview=creator&tab='+tab+'&channel='+scoped);await page.locator('.creator-owned-works').waitFor();assert.equal(await page.locator('#creatorWorkspaceNav a').count(),4);assert.equal(await page.locator('.production-planner').count(),0)}
  await page.goto(base+'/creator-studio/approval/?preview=creator&tab=profile&channel='+scoped);await page.getByLabel('소개',{exact:true}).waitFor();assert.ok(await page.getByRole('button',{name:'YouTube 채널 소개 가져오기',exact:true}).isDisabled());assert.equal(await page.locator('#body form textarea').count(),4);
