@@ -682,7 +682,9 @@ service cloud.firestore {
     && !exists(/databases/$(database)/documents/flixQuestions/$(id))
     && existsAfter(/databases/$(database)/documents/flixQuestions/$(id));
    allow update: if false;
-   allow delete: if flixAdmin() || (verifiedGoogle() && resource.data.uid == request.auth.uid);
+   // Authorship leaves only together with the question, so a published question always has a known author.
+   allow delete: if flixAdmin() || (verifiedGoogle() && resource.data.uid == request.auth.uid
+    && !existsAfter(/databases/$(database)/documents/flixQuestions/$(id)));
   }
   match /flixQuestionVotes/{id} {
    function target() { return /databases/$(database)/documents/flixQuestions/$(id.split('_')[0]); }

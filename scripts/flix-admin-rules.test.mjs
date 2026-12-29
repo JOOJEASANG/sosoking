@@ -381,7 +381,9 @@ test('creator questions: opt-in board, private authorship, limits, answers, vote
  await assertFails(asker.reported());await assertFails(asker.review(id,true));
  assert.deepEqual((await owner.reported()).map(q=>q.id),[id]);assert.equal((await assertSucceeds(getCountFromServer(query(collection(env.authenticatedContext('owner').firestore(),'flixQuestions'),where('review','==',true),limit(50))))).data().count,1);await assertSucceeds(owner.review(id,true));assert.equal((await owner.reported()).length,0);
  assert.equal((await store('q-v4').vote(id,'report')).visible,true);
- await assertFails(store('q-other').remove(id));await assertSucceeds(asker.remove(id));
+ await assertFails(store('q-other').remove(id));
+ // The author cannot erase the private authorship and leave the public question behind.
+ await assertFails(deleteDoc(doc(as('q-asker'),'flixQuestionOwners',id)));await assertSucceeds(asker.remove(id));
  const [rest]=(await guest.list(channel)).items;await assertFails(store('q-other').hide(rest.id));await assertSucceeds(creator.hide(rest.id));assert.equal((await guest.list(channel)).items.length,0);
  await assertSucceeds(owner.setBoard(channel,'채널',false));assert.equal((await guest.boards()).length,0);await assertFails(raw('q-late'));
 });
