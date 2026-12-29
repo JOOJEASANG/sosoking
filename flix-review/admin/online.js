@@ -22,7 +22,7 @@ import {approvalDraftUrl} from './admin.js';
 import {adminPublicationWorks,creatorChannel,newWorkRegistrationBudget} from '../../scripts/flix-approval-plan.mjs';
 import {connectViewerDashboard} from './viewer-dashboard.js';
 import {lookupLinks,parseYouTubeLinks} from '../../scripts/flix-link-lookup.mjs';
-import {tryDirectLookup,lookupQueueStatus,queueConflict,registeredLookupIds,createChannelLookupCache,readChannelApprovalRecords,shouldShowLookupSnapshot} from '../../scripts/flix-admin-lookup.mjs';
+import {tryDirectLookup,lookupQueueStatus,queueConflict,reusableLookup,registeredLookupIds,createChannelLookupCache,readChannelApprovalRecords,shouldShowLookupSnapshot} from '../../scripts/flix-admin-lookup.mjs';
 import {healthSummary} from '../../scripts/flix-operations-core.mjs';
 import {vanished,unavailableHeld} from '../../scripts/flix-catalog-care.mjs';
 import {validateCatalog} from '../../scripts/flix-catalog-validation.mjs';
@@ -43,7 +43,7 @@ const stopLookupTimer=()=>{clearInterval(lookupTimer);lookupTimer=null};
 function resetLookup(){channelCache.clear();approvalCache=null;lastResolvedChannel=null;lookupFallback='';stopLookupTimer();lookupMode='idle';lookupRequestId=null;lastLookupSnapshot=null;}
 function browserLookupConfig(){if(!lookupConfigPromise)lookupConfigPromise=fetch('/youtube-config.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({}));return lookupConfigPromise;}
 function showPendingLookup(data){stopLookupTimer();const paint=()=>{$('lookupStatus').textContent=(lookupFallback?lookupFallback+' · ':'')+lookupQueueStatus(data)};paint();lookupTimer=setInterval(paint,30000);}
-function showLookupResult(d){if(d.status==='pending')showPendingLookup(d);else if(d.status==='error'){stopLookupTimer();$('lookupStatus').textContent='조회 실패: '+d.error;}else if(d.status==='done'){stopLookupTimer();try{setOnlineLookupResult(JSON.parse(d.result))}catch{$('lookupStatus').textContent='조회 결과 형식 오류'}}}
+function showLookupResult(d,cached=false){if(d.status==='pending')showPendingLookup(d);else if(d.status==='error'){stopLookupTimer();$('lookupStatus').textContent='조회 실패: '+d.error;}else if(d.status==='done'){stopLookupTimer();try{setOnlineLookupResult({...JSON.parse(d.result),...(cached?{cached:true}:{})})}catch{$('lookupStatus').textContent='조회 결과 형식 오류'}}}
 
 function showPublicationLog(uid,entry){
  const host=$('download')?.closest('section');
@@ -94,11 +94,12 @@ connectOnlineLookup(async (text,{force=false,directOnly=false}={})=>{
   const previous=await runTransaction(db,async tx=>{
    if(!sameUser(uid,token))throw Error('로그인 상태 변경');
    const old=(await tx.get(ref)).data(),conflict=queueConflict(old);
+   if(reusableLookup(old,{uid,links:text.trim(),force}))return old;
    if(conflict){if(old?.owner===uid&&old.status==='pending'&&old.links===text.trim())return old;throw Error(conflict);}
    tx.set(ref,{owner:uid,id,links:text.trim(),status:'pending',requestedAt:serverTimestamp()});return null;
   });
   if(!sameUser(uid,token))throw Error('로그인 상태 변경');
-  if(previous){lookupRequestId=previous.id;const result=lastLookupSnapshot?.id===previous.id?lastLookupSnapshot:previous;if(shouldShowLookupSnapshot(result,{uid,mode:lookupMode,requestId:lookupRequestId}))showLookupResult(result);}else if(lookupMode==='queued'&&lastLookupSnapshot?.id!==id){$('lookupStatus').textContent=(lookupFallback||'직접 조회 불가')+' · 서버 예약 조회 접수 완료 (10분 주기, 지연 가능)';}
+  if(previous){lookupRequestId=previous.id;const result=lastLookupSnapshot?.id===previous.id?lastLookupSnapshot:previous;if(shouldShowLookupSnapshot(result,{uid,mode:lookupMode,requestId:lookupRequestId}))showLookupResult(result,previous.status==='done');}else if(lookupMode==='queued'&&lastLookupSnapshot?.id!==id){$('lookupStatus').textContent=(lookupFallback||'직접 조회 불가')+' · 서버 예약 조회 접수 완료 (몇 시간 걸릴 수 있음)';}
   // A server snapshot may have already delivered a terminal result.
   return null;
  }catch(e){lookupMode='direct';lookupRequestId=null;if(e.code==='permission-denied')throw Error('조회 요청 제한 또는 관리자 권한 오류입니다. 기존 요청이 있는지 확인하고 다시 시도하세요.');throw e;}

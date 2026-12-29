@@ -10,13 +10,20 @@ export async function tryDirectLookup(input,{config,lookup=lookupLinks,skipVideo
   return await lookup(input,{key,skipVideoIds,resolveChannelExclusions,allowExternal});
  }catch(e){onFallback(e?.message||'직접 조회 실패');return null}
 }
+// Scheduled runs are often several hours apart, so a request waits for the next one.
+export const LOOKUP_WAIT=12*3600000;
+// A finished answer stays available to the same request, because nobody keeps the screen open that long.
+export const LOOKUP_REUSE=6*3600000;
 export function lookupQueueStatus(data,now=Date.now()){
  const at=data?.requestedAt?.toMillis?.();
  if(!data||!Number.isFinite(at))return '조회 요청 접수 중…';
- const minutes=Math.max(0,Math.floor((now-at)/60000));
- return minutes>=30?'예약 실행 지연 · '+minutes+'분 경과 · 다시 요청하거나 GitHub 수동 실행을 이용하세요.':
- minutes>=10?'예약 실행 지연 · '+minutes+'분 경과 · GitHub 수동 실행 또는 결과를 기다려주세요.':
- '서버 예약 조회 접수 · '+minutes+'분 경과 · 약 10분 주기로 실행되며 지연될 수 있습니다. 결과는 자동 표시됩니다.';
+ const minutes=Math.max(0,Math.floor((now-at)/60000)),passed=minutes<60?minutes+'분':Math.floor(minutes/60)+'시간 '+minutes%60+'분';
+ return now-at>LOOKUP_WAIT?'예약 조회 만료 · '+passed+' 경과 · 다시 요청하세요.':
+ '서버 예약 조회 대기 · '+passed+' 경과 · 다음 예약 실행까지 몇 시간 걸릴 수 있습니다. 화면을 닫아도 되며, 나중에 같은 링크로 조회하면 결과가 표시됩니다. 급하면 GitHub 수동 실행을 이용하세요.';
+}
+export function reusableLookup(data,{uid,links,force=false},now=Date.now()){
+ const at=data?.finishedAt?.toMillis?.();
+ return !force&&data?.status==='done'&&!!uid&&data.owner===uid&&typeof links==='string'&&data.links===links&&Number.isFinite(at)&&now-at<LOOKUP_REUSE;
 }
 export function queueConflict(data,now=Date.now()){
  const at=data?.requestedAt?.toMillis?.();

@@ -71,13 +71,22 @@ test('pending admin lookup retains request fields and reports a missing key rath
 
 test('expired admin lookup finishes with a retry notice without failing an otherwise healthy worker',async()=>{
  const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0};
- const lookup={owner:'admin',id:'expired-lookup',status:'pending',links:'abcdefghijk',requestedAt:stamp(now-7200000)};
+ const lookup={owner:'admin',id:'expired-lookup',status:'pending',links:'abcdefghijk',requestedAt:stamp(now-13*3600000)};
  const r=await runWorker({'flixAutomation/scanState':state,'flixAutomation/lookup':lookup,'admins/admin':{enabled:true}}, {}, async()=>{throw Error('Expired requests must not call YouTube')});
  const result=r.rows.get('flixAutomation/lookup');
  assert.equal(result.id,lookup.id);assert.equal(result.status,'error');assert.match(result.error,/조회 요청 만료/);
  assert.ok(result.finishedAt);assert.equal(r.exitCode,0);
  assert.deepEqual(r.writes,['flixAutomation/lookup']);
  assert.ok(r.reads.includes('flixAutomation/scanState'));
+});
+
+test('admin lookup survives the hours between scheduled runs and keeps its links for a later visit',async()=>{
+ const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),generalAt:stamp(now),signalRevision:0};
+ const lookup={owner:'admin',id:'waiting-lookup',status:'pending',links:'https://youtu.be/abcdefghijk',requestedAt:stamp(now-11*3600000)};
+ const r=await runWorker({'flixAutomation/scanState':state,'flixAutomation/lookup':lookup,'admins/admin':{enabled:true}},{YOUTUBE_API_KEY:'test-only'},async()=>({ok:true,status:200,json:async()=>({items:[]})}));
+ const result=r.rows.get('flixAutomation/lookup');
+ assert.equal(result.status,'done',result.error);assert.equal(result.id,lookup.id);assert.equal(result.links,lookup.links);
+ assert.equal(JSON.parse(result.result).rejected.length,1);assert.equal(r.exitCode,0);
 });
 
 test('expired refresh finishes with a retry notice and still checks the regular scan schedule',async()=>{

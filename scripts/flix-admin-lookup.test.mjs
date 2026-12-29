@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {tryDirectLookup,lookupQueueStatus,queueConflict,registeredLookupIds,createChannelLookupCache,readApprovalPages,readChannelApprovalRecords,shouldShowLookupSnapshot} from './flix-admin-lookup.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {tryDirectLookup,lookupQueueStatus,queueConflict,reusableLookup,LOOKUP_WAIT,LOOKUP_REUSE,registeredLookupIds,createChannelLookupCache,readApprovalPages,readChannelApprovalRecords,shouldShowLookupSnapshot} from './flix-admin-lookup.mjs';
 const link='https://youtu.be/abcdefghijk';
 test('direct lookup uses only existing browser key for individual videos and falls back without key or API error',async()=>{
  const result={verified:true,items:[{videoId:'abcdefghijk'}],rejected:[]};let calls=0;
@@ -13,11 +13,23 @@ test('direct lookup uses only existing browser key for individual videos and fal
 test('queue status exposes delayed execution and retains cooldowns',()=>{
  const row={status:'pending',requestedAt:{toMillis:()=>1000}};
  assert.match(lookupQueueStatus(row,1000+11*60000),/11분/);
- assert.match(lookupQueueStatus(row,1000+31*60000),/다시 요청/);
+ assert.match(lookupQueueStatus(row,1000+311*60000),/5시간 11분.*몇 시간/);
+ assert.doesNotMatch(lookupQueueStatus(row,1000+LOOKUP_WAIT),/다시 요청/);
+ assert.match(lookupQueueStatus(row,1001+LOOKUP_WAIT),/만료.*다시 요청/);
  assert.match(queueConflict(row,1000+29*60000),/대기/);
  assert.equal(queueConflict(row,1000+31*60000),'');
  assert.match(queueConflict({...row,status:'done'},31000),/1분/);
  assert.equal(queueConflict({...row,status:'done'},62000),'');
+});
+
+test('a finished queued lookup answers the same administrator and links again until it is stale',()=>{
+ const row={status:'done',owner:'a',links:link,finishedAt:{toMillis:()=>1000}},ask={uid:'a',links:link};
+ assert.equal(reusableLookup(row,ask,1000+LOOKUP_REUSE-1),true);
+ assert.equal(reusableLookup(row,ask,1000+LOOKUP_REUSE),false);
+ assert.equal(reusableLookup(row,{...ask,force:true},2000),false);
+ assert.equal(reusableLookup(row,{...ask,uid:'b'},2000),false);
+ assert.equal(reusableLookup(row,{...ask,links:'series:'+link},2000),false);
+ for(const other of [undefined,{...row,status:'pending'},{...row,status:'error'},{...row,links:undefined},{...row,finishedAt:null}])assert.equal(reusableLookup(other,ask,2000),false);
 });
 
 test('single channel direct lookup uses existing restricted key without expensive search; mixed inputs stay queued',async()=>{let n=0;const lookup=async(input,opts)=>{n++;assert.equal(opts.key,'public');assert.equal(opts.searchFetcher,undefined);return {verified:true,items:[],rejected:[]}};const config=async()=>({publicApiKey:'public'});assert.ok(await tryDirectLookup('https://youtube.com/@test',{config,lookup}));assert.ok(await tryDirectLookup('https://youtube.com/channel/UC'+'a'.repeat(22),{config,lookup}));assert.equal(await tryDirectLookup('https://youtube.com/@test https://youtu.be/abcdefghijk',{config,lookup}),null);assert.equal(n,2)});
