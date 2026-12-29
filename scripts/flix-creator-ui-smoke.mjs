@@ -82,6 +82,14 @@ try{
  const [cardFile]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'PNG 저장'}).click()]);
  assert.match(cardFile.suggestedFilename(),/sosoking[.]png$/);
  for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:820});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'promotion overflow '+width)}
+ // The three creator links stay one row of equal buttons on both pages.
+ const linksPage=await browser.newPage();await linksPage.route('https://**/*',r=>r.abort());
+ for(const url of ['/creator-studio/','/creator-studio/approval/?preview=creator&channel='+scoped])for(const width of [320,390,1280]){
+  await linksPage.setViewportSize({width,height:844});await linksPage.goto(base+url);await linksPage.locator('.creator-rights-access a').nth(2).waitFor();
+  const row=await linksPage.locator('.creator-rights-access a').evaluateAll(xs=>xs.map(x=>{const r=x.getBoundingClientRect();return {top:Math.round(r.top),width:Math.round(r.width),height:r.height,cut:x.scrollWidth-x.clientWidth,icon:!!x.querySelector('svg')}}));
+  assert.equal(row.length,3);assert.equal(new Set(row.map(r=>r.top)).size,1,url+' '+width);assert.ok(Math.max(...row.map(r=>r.width))-Math.min(...row.map(r=>r.width))<=1);assert.ok(row.every(r=>r.height>=44&&r.cut<=1&&r.icon));
+ }
+ await linksPage.close();
  // Leaving stays folded away and cannot be pressed in the preview.
  await page.goto(base+'/creator-studio/approval/?preview=creator&channel='+scoped);const leaving=page.locator('#creatorLeave');await leaving.waitFor();
  assert.equal(await leaving.getAttribute('open'),null);assert.ok(await leaving.getByRole('button',{name:'제작자 공간 탈퇴하기'}).isHidden());
