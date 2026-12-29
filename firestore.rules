@@ -645,6 +645,31 @@ service cloud.firestore {
    allow delete: if flixAdmin() && resource.data.get('promoPostedAt',null) == null && !(resource.data.state in ['agreed','agreedPromo','declined','withdrawn']);
   }
   // END FLIX CREATOR OUTREACH
+  // BEGIN FLIX CREATOR LEAVE
+  // A verified creator may close the studio, but only together with stopping the channel's publication.
+  function leavingCreator(uid) {
+   return verifiedGoogle() && request.auth.uid == uid && creatorRole(uid).enabled == true
+    && getAfter(/databases/$(database)/documents/flixCreatorRoles/$(uid)).data.enabled == false;
+  }
+  match /flixCreatorRoles/{uid} {
+   allow update: if verifiedGoogle() && request.auth.uid == uid && resource.data.enabled == true
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enabled','updatedAt'])
+    && request.resource.data.enabled == false && request.resource.data.updatedAt == request.time
+    && existsAfter(/databases/$(database)/documents/flixCreatorConsent/$(resource.data.channelId))
+    && getAfter(/databases/$(database)/documents/flixCreatorConsent/$(resource.data.channelId)).data.state == 'withdrawn';
+  }
+  match /flixCreatorClaims/{uid} { allow delete: if leavingCreator(uid); }
+  match /flixCreatorDrafts/{uid} { allow delete: if leavingCreator(uid); }
+  match /flixCreatorReviews/{uid} {
+   allow update: if leavingCreator(uid)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved','reviewedAt'])
+    && request.resource.data.approved == false && request.resource.data.reviewedAt == request.time;
+  }
+  match /flixCreatorPublic/{id} {
+   allow delete: if leavingCreator(request.auth.uid)
+    && get(/databases/$(database)/documents/flixCreatorReviews/$(request.auth.uid)).data.publicId == id;
+  }
+  // END FLIX CREATOR LEAVE
   // BEGIN FLIX CREATOR QUESTIONS
   // A creator opens the board first. Public questions never contain an account identifier.
   function questionLine(v, low, high) {

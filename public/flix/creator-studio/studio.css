@@ -284,3 +284,4 @@ html[data-workspace=creator] .creator-rights-access a span{font-size:14px;color:
 #studio-interviews p{margin:4px 0 16px}
 @media(max-width:1000px){#login,#google{min-height:44px}.creator-owned-card details>summary{padding-block:13px}}
 @media(max-width:900px){html[data-workspace=admin] nav a:has(>.admin-alert-count){position:relative}html[data-workspace=admin] nav .admin-alert-count{position:absolute;top:3px;right:6px;margin:0;padding:3px 4px;min-width:16px;border-radius:4px;font-size:10px;line-height:1}}
+.creator-leave{margin-top:28px;padding-top:12px;border-top:1px solid #ffffff1a;color:#b1b7c5;font-size:14px}.creator-leave summary{min-height:44px;display:flex;align-items:center;cursor:pointer}.creator-leave li{line-height:1.7;overflow-wrap:anywhere}.creator-leave button{min-height:44px;margin-top:8px}.creator-leave [role=alert]:empty{display:none}

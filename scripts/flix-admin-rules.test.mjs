@@ -343,6 +343,45 @@ test('approving a reply-verified claim registers an unlisted channel in the same
  assert.equal((await getDoc(claim)).data().state,'approved');
 });
 
+test('a creator leaves only by themselves and only together with stopping publication',async()=>{
+ const {leaveStudio}=await import('./flix-creator-leave.mjs'),google={email_verified:true,firebase:{sign_in_provider:'google.com'}};
+ const uid='leaver',channel='UC'+'l'.repeat(22),publicId='abcdef12-0000-4000-8000-000000000001',otherPage='abcdef12-0000-4000-8000-000000000002';
+ const maker=env.authenticatedContext(uid,google).firestore(),stranger=env.authenticatedContext('leave-stranger',google).firestore(),admin=env.authenticatedContext('owner').firestore();
+ const seed=(role={})=>env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore(),now=Timestamp.now(),put=(name,id,data)=>setDoc(doc(db,name,id),data);
+  await put('flixCreatorChannels',channel,{name:'떠나는 채널',url:'https://www.youtube.com/channel/'+channel,ownerUid:uid,updatedAt:now});
+  await put('flixCreatorRoles',uid,{channelId:channel,name:'떠나는 채널',enabled:true,updatedAt:now,...role});
+  await put('flixCreatorClaims',uid,{key:channel,url:'https://www.youtube.com/channel/'+channel,code:'a1b2c3d4-0000-4000-8000-000000000000',state:'approved',updatedAt:now});
+  await put('flixCreatorDrafts',uid,{name:'소개',updatedAt:now});
+  await put('flixCreatorReviews',uid,{publicId,approved:true,reviewedAt:now,sourceUpdatedAt:now});
+  await put('flixCreatorPublic',publicId,{name:'소개'});await put('flixCreatorPublic',otherPage,{name:'다른 제작자'});
+  await put('flixCreatorConsent',channel,{channelId:channel,uid,name:'떠나는 채널',state:'agreed',termsVersion:1,agreedAt:now,updatedAt:now,processedAt:null});
+  await put('flixQuestionBoards',channel,{open:true,name:'떠나는 채널',updatedAt:now});
+ });
+ const role=db=>doc(db,'flixCreatorRoles',uid),off={enabled:false,updatedAt:serverTimestamp()};
+ await seed();
+ // No single step works alone, for the owner or anybody else.
+ await assertFails(setDoc(role(maker),off,{merge:true}));await assertFails(setDoc(role(stranger),off,{merge:true}));
+ await assertFails(deleteDoc(doc(maker,'flixCreatorClaims',uid)));await assertFails(deleteDoc(doc(maker,'flixCreatorDrafts',uid)));await assertFails(deleteDoc(doc(maker,'flixCreatorPublic',publicId)));
+ // Another creator's page cannot be taken along.
+ const withdraw=()=>({channelId:channel,uid,name:'떠나는 채널',state:'withdrawn',termsVersion:1,updatedAt:serverTimestamp(),processedAt:null});
+ const greedy=writeBatch(maker);greedy.set(doc(maker,'flixCreatorConsent',channel),withdraw(),{merge:true});greedy.set(role(maker),off,{merge:true});greedy.delete(doc(maker,'flixCreatorPublic',otherPage));await assertFails(greedy.commit());
+ await assert.rejects(leaveStudio(stranger,uid));
+ await assertSucceeds(leaveStudio(maker,uid));
+ const left=await Promise.all([['flixCreatorRoles',uid],['flixCreatorConsent',channel],['flixCreatorClaims',uid],['flixCreatorDrafts',uid]].map(([name,id])=>getDoc(doc(admin,name,id))));
+ assert.deepEqual([left[0].data().enabled,left[1].data().state,left[1].data().processedAt,left[2].exists(),left[3].exists()],[false,'withdrawn',null,false,false]);
+ assert.equal((await getDoc(doc(admin,'flixCreatorPublic',publicId))).exists(),false);assert.equal((await getDoc(doc(admin,'flixCreatorPublic',otherPage))).exists(),true);assert.equal((await getDoc(doc(admin,'flixQuestionBoards',channel))).data().open,false);
+ await assertFails(setDoc(role(maker),{enabled:true,updatedAt:serverTimestamp()},{merge:true}));
+ await assert.rejects(leaveStudio(maker,uid),/이미 종료/);
+ // The channel can be verified again later through a new application.
+ await assertSucceeds(setDoc(doc(maker,'flixCreatorClaims',uid),{key:channel,url:'https://www.youtube.com/channel/'+channel,code:'a1b2c3d4-0000-4000-8000-000000000001',state:'pending',updatedAt:serverTimestamp()}));
+ // A studio the operator suspended cannot clear its own application record.
+ await seed({enabled:false});await assertFails(deleteDoc(doc(maker,'flixCreatorClaims',uid)));await assert.rejects(leaveStudio(maker,uid),/이미 종료/);
+ // Leaving also works before any consent was recorded and without a public page.
+ await env.withSecurityRulesDisabled(async c=>{const db=c.firestore();await setDoc(doc(db,'flixCreatorRoles',uid),{channelId:channel,name:'떠나는 채널',enabled:true,updatedAt:Timestamp.now()});for(const [name,id] of [['flixCreatorConsent',channel],['flixCreatorDrafts',uid],['flixCreatorReviews',uid],['flixQuestionBoards',channel]])await deleteDoc(doc(db,name,id))});
+ await assertSucceeds(leaveStudio(maker,uid));assert.equal((await getDoc(doc(admin,'flixCreatorConsent',channel))).data().state,'withdrawn');
+});
+
 test('creator questions: opt-in board, private authorship, limits, answers, votes and review',async()=>{
  const {questionStore}=await import('./flix-question-store.mjs');
  const channel='UC'+'q'.repeat(22),google={email:'x@example.test',email_verified:true,firebase:{sign_in_provider:'google.com'}};

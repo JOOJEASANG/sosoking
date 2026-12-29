@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {looksLikeSingleFilm,singleFilmWork,UNCLASSIFIED} from '../public/flix/curation-core.js';
-import {workFormType,formOptions} from '../public/flix/classification.js';
+import {addCompilation,looksLikeSingleFilm,singleFilmWork,UNCLASSIFIED} from '../public/flix/curation-core.js';
+import {workFormType,formOptions,genreDisplayText,releaseFilmType} from '../public/flix/classification.js';
 import {validateCatalog} from './flix-catalog-validation.mjs';
 
 const video=(title,extra={})=>({videoId:'Film_000-01',title,creator:'제작자',channelId:'UC'+'f'.repeat(22),duration:'PT12M30S',publishedAt:'2026-12-20T00:00:00Z',verifiedPublic:true,typeHint:'review',...extra});
@@ -17,4 +17,13 @@ test('one video makes one finished short film even when it has chapters',()=>{
  assert.equal(workFormType(w),'단편');assert.equal(w.tracking.enabled,false);
  assert.equal(singleFilmWork(c,{genre:'영화'}).genre,UNCLASSIFIED);
  assert.equal(formOptions([w]).find(r=>r.label==='단편').name,'단편영화');
+});
+test('a short film refiled as a series accepts seasons and binge videos and keeps everything else',()=>{
+ const film=singleFilmWork(video('마지막 등대'),{genre:'애니메이션'}),series=releaseFilmType({...film,workForm:'시리즈',status:'연재 중'});
+ assert.deepEqual(series,{...film,type:'애니메이션',genre:UNCLASSIFIED,workForm:'시리즈',status:'연재 중'});
+ assert.equal(genreDisplayText(series),genreDisplayText(film));
+ validateCatalog([{...series,seriesTitle:'마지막 등대',season:1}]);
+ assert.equal(addCompilation([series],series.id,video('마지막 등대 1~5화 몰아보기',{videoId:'Binge_00-01',duration:'PT40M'}),{manual:true})[0].compilations.length,1);
+ assert.equal(releaseFilmType(film),film,'a film that stays a film is untouched');
+ const plain=releaseFilmType({...singleFilmWork(video('마지막 등대')),workForm:'시리즈'});assert.equal(plain.type,UNCLASSIFIED);validateCatalog([plain]);
 });

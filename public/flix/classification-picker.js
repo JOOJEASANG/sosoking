@@ -1,5 +1,5 @@
 import {rememberedClassificationOptions,rememberClassificationOption,forgetClassificationOption} from './curation-core.js';
-import {classificationFields,classificationName,managedGenreOptions,genreSettingsRows,classifications,distinctLabels,newClassification,MAX_SELECTED_CLASSES,formOptions,workFormType,secondaryGenreLabels,secondaryGenreOptions,secondaryFields} from './classification.js';
+import {classificationFields,classificationName,managedGenreOptions,genreSettingsRows,classifications,distinctLabels,newClassification,MAX_SELECTED_CLASSES,formOptions,workFormType,secondaryGenreLabels,secondaryGenreOptions,secondaryFields,releaseFilmType} from './classification.js';
 
 export const savedLabels=()=>distinctLabels([...rememberedClassificationOptions('type'),...rememberedClassificationOptions('genre')]);
 const same=(a,b)=>classificationName(a).toLocaleLowerCase('ko')===classificationName(b).toLocaleLowerCase('ko');
@@ -69,5 +69,5 @@ export function installClassificationPicker(root,getWorks,{bulk=false}={}){
   original=w;labels=secondaryGenreLabels(w);formType=w?.workForm||'';input.value='';error.textContent='';refresh();
  }
  set();
- return {set,refresh,values:()=>[...labels],form:()=>formType,fields:()=>({...secondaryFields(labels,original),...(formType?{workForm:formType}:original?.workForm?{workForm:null}:{})})};
+ return {set,refresh,values:()=>[...labels],form:()=>formType,fields:()=>releaseFilmType({...secondaryFields(labels,original),...(formType?{workForm:formType}:original?.workForm?{workForm:null}:{})})};
 }
