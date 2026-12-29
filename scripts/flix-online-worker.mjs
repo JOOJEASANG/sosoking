@@ -4,7 +4,7 @@ import {channelRenamePlan,channelNamePatches} from './flix-channel-name-sync.mjs
 import {processConsentWithdrawals} from './flix-consent-withdrawal-worker.mjs';
 import {processRightsReports} from './flix-rights-hold.mjs';
 import {hideNewlyIdentifiedWithdrawnChannels} from '../public/flix/creator-studio/channel-consent.js';
-import {registeredLookupIds,readChannelApprovalRecords} from './flix-admin-lookup.mjs';
+import {registeredLookupIds,readChannelApprovalRecords,LOOKUP_WAIT} from './flix-admin-lookup.mjs';
 import {readLookupRequest} from './flix-cost-reads.mjs';
 import {shouldReadScan,compactScan,scanFailed} from './flix-worker-state.mjs';
 import {initializeApp,applicationDefault} from 'firebase-admin/app';import {getFirestore,FieldValue,Timestamp} from 'firebase-admin/firestore';import {getAuth} from 'firebase-admin/auth';import {lookupLinks,parseYouTubeLinks} from './flix-link-lookup.mjs';import {validateCatalog} from './flix-catalog-validation.mjs';import {POLICY_VERSION} from './flix-discovery-policy.mjs';import {cleanCuration,metadataFields,originalIds,compilationItems,visibleCompilations,compilationIdentity} from '../public/flix/curation-core.js';import {dispatchPush} from './flix-push-worker.mjs';import {dispatchAdminAlerts} from './flix-admin-alert-worker.mjs';import {rankWorks,retainCompleteRankings,RECOMMENDATION_VERSION} from './flix-recommendations.mjs';import {dayOf} from './flix-stats-core.mjs';import {searchBudget,reserveSearch,trackingSuggestions,shouldScan} from './flix-operations-core.mjs';import {isFullEpisode} from './flix-discovery-policy.mjs';import {hideAgeRestricted} from './flix-auto-publish.mjs';
@@ -24,7 +24,7 @@ async function processLookup(){
  let result,error,expired=false,input=false;
  try{
   if(!await authorizedOwner(d.owner))throw Error('관리자 권한 없음');
-  if(Date.now()-d.requestedAt.toMillis()>3600000){expired=true;throw Error('조회 요청 만료. 다시 요청하세요.');}
+  if(Date.now()-d.requestedAt.toMillis()>LOOKUP_WAIT){expired=true;throw Error('조회 요청 만료. 다시 요청하세요.');}
   if(!key)throw Error('YOUTUBE_API_KEY 설정 필요');
   if(d.links.startsWith('series:')){
    const link=d.links.slice(7),refs=checkLink(()=>parseYouTubeLinks(link));
@@ -49,7 +49,7 @@ async function processLookup(){
  await db.runTransaction(async tx=>{
   const current=await tx.get(lookupRef);
   if(current.data()?.id!==d.id||current.data()?.status!=='pending')return;
-  tx.set(lookupRef,{owner:d.owner,id:d.id,requestedAt:d.requestedAt,status:error?'error':'done',finishedAt:timestamp(),...(error?{error}:{result:JSON.stringify(result)})});
+  tx.set(lookupRef,{owner:d.owner,id:d.id,links:d.links,requestedAt:d.requestedAt,status:error?'error':'done',finishedAt:timestamp(),...(error?{error}:{result:JSON.stringify(result)})});
  });
  // An expired request or a wrong link is a completed queue outcome. Keep its notice in the admin UI,
  // but reserve worker failures for real processing, authorization or API errors.
