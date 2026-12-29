@@ -274,10 +274,6 @@ html[data-workspace=creator] .creator-rights-access a span{font-size:14px;color:
  html[data-workspace=creator] .creator-rights-access a span{line-height:1.45;font-weight:700}
  html[data-workspace=creator] .studio-editor .studio-proof{margin-bottom:6px}
 }
-@media(max-width:365px){
- html[data-workspace=creator] .creator-rights-access{grid-template-columns:1fr}
- html[data-workspace=creator] .creator-rights-access a{flex-direction:row;min-height:44px}
-}
 #studio-interviews details{padding:0 14px;margin:10px 0;border:1px solid var(--border);border-radius:12px;overflow-wrap:anywhere}
 #studio-interviews summary{padding:13px 0;cursor:pointer;color:#9ce7d5;font-weight:700}
 #studio-interviews h3{font-size:16px;margin:8px 0 4px}
@@ -285,3 +281,15 @@ html[data-workspace=creator] .creator-rights-access a span{font-size:14px;color:
 @media(max-width:1000px){#login,#google{min-height:44px}.creator-owned-card details>summary{padding-block:13px}}
 @media(max-width:900px){html[data-workspace=admin] nav a:has(>.admin-alert-count){position:relative}html[data-workspace=admin] nav .admin-alert-count{position:absolute;top:3px;right:6px;margin:0;padding:3px 4px;min-width:16px;border-radius:4px;font-size:10px;line-height:1}}
 .creator-leave{margin-top:28px;padding-top:12px;border-top:1px solid #ffffff1a;color:#b1b7c5;font-size:14px}.creator-leave summary{min-height:44px;display:flex;align-items:center;cursor:pointer}.creator-leave li{line-height:1.7;overflow-wrap:anywhere}.creator-leave button{min-height:44px;margin-top:8px}.creator-leave [role=alert]:empty{display:none}
+/* The three creator links are one row of equal buttons on every width. */
+.hero .creator-rights-access{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:760px;margin-top:18px}
+.hero .creator-rights-access a{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:48px;padding:8px 12px;text-align:center;border-radius:8px}
+html:not([data-workspace]) .hero .creator-rights-access a{border-color:var(--border);background:#222733;color:#f1f3f8}
+html:not([data-workspace]) .hero .creator-rights-access a:hover{border-color:#e3647b;background:#2b303d;text-decoration:none}
+.hero .creator-rights-access a span{color:inherit;font-size:14px;font-weight:600;line-height:1.4;letter-spacing:-.025em;word-break:keep-all;overflow-wrap:normal;text-wrap:balance}
+html:not([data-workspace]) .hero .creator-rights-access .studio-nav-glyph{color:#f3a9b7}
+@media(max-width:640px){
+ .hero .creator-rights-access{gap:6px;margin-top:14px}
+ .hero .creator-rights-access a{flex-direction:column;justify-content:flex-start;gap:6px;min-height:76px;padding:11px 4px}
+ .hero .creator-rights-access a span{font-size:13px}
+}
