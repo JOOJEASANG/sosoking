@@ -1,3 +1,4 @@
+import {matchesInitials} from '../public/flix/discovery-core.js';
 // Shared rules of the viewer plaza: the monthly vote and shareable watch lists. firestore.rules enforces the vote.
 export const CANDIDATES=8,LIST_MAX=10,LISTS_MAX=20,TITLE_MAX=30;
 export const workPattern=/^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -27,7 +28,7 @@ export function voteBoard(works,counts,month,size=CANDIDATES){
 }
 export function findWorks(works,input,limit=8){
  const plain=v=>String(v||'').normalize('NFKC').toLocaleLowerCase('ko').replace(/\s+/g,''),term=plain(input);
- return term?works.filter(w=>plain(workName(w)+w.title+w.creator).includes(term)).slice(0,limit):[];
+ return term?works.filter(w=>plain(workName(w)+w.title+w.creator).includes(term)||matchesInitials(input,[workName(w),w.title,w.creator])).slice(0,limit):[];
 }
 
 const blocked=/https?:|www\.|[a-z0-9]\.(com|net|org|kr|io|me|ly|gg|shop|site|xyz)|@|\d{2,4}[-.\s]?\d{3,4}[-.\s]?\d{4}/i;
