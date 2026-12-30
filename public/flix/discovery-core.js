@@ -1,6 +1,27 @@
 import {episodeFingerprint} from './publication-view.js';
 
-export function shareUrl(origin,work,episode,knownWorks){
+// "ㅅㅊㄷ" finds "서초동": each query letter is a full character or the first consonant of one, starting at a word.
+const initials='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+// Korean keyboards join some consonants typed in a row, such as ㄱ and ㅅ.
+const joined={ㄳ:'ㄱㅅ',ㄵ:'ㄴㅈ',ㄶ:'ㄴㅎ',ㄺ:'ㄹㄱ',ㄻ:'ㄹㅁ',ㄼ:'ㄹㅂ',ㄽ:'ㄹㅅ',ㄾ:'ㄹㅌ',ㄿ:'ㄹㅍ',ㅀ:'ㄹㅎ',ㅄ:'ㅂㅅ'};
+const initialOf=c=>{const n=c.charCodeAt(0)-0xac00;return n>=0&&n<11172?initials[Math.floor(n/588)]:''};
+export function matchesInitials(query,names){
+ const q=[...String(query||'').normalize('NFC').toLocaleLowerCase('ko').replace(/[ㄳ-ㅄ]/g,c=>joined[c]||c).replace(/\s+/g,'')];
+ if(!q.some(c=>initials.includes(c)))return false;
+ return names.some(name=>{
+  const letters=[],starts=[];let edge=true;
+  for(const c of String(name||'').normalize('NFC').toLocaleLowerCase('ko')){if(/[^\p{L}\p{N}]/u.test(c)){edge=true;continue}if(edge)starts.push(letters.length);letters.push(c);edge=false}
+  return starts.some(at=>q.every((c,i)=>letters[at+i]===c||(initials.includes(c)&&letters[at+i]!==undefined&&initialOf(letters[at+i])===c)));
+ });
+}
+/** A scene link is honoured only inside the shared episode. */
+export function sceneTime(value,episode){
+ if(!/^[1-9]\d{0,4}$/.test(value||''))return null;
+ const t=Number(value),end=episode?.end||(episode?.duration>0?(episode.start||0)+episode.duration:Infinity);
+ return t>=(episode?.start||0)&&t<end-1?t:null;
+}
+export const clock=n=>{const s=Math.max(0,Math.floor(n)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
+export function shareUrl(origin,work,episode,knownWorks,time=0){
  const id=work?.id;
  if(!/^[a-z0-9][a-z0-9-]{0,79}$/.test(id||''))throw Error('Invalid work');
  const indexed=Array.isArray(knownWorks)&&knownWorks.includes(id);
@@ -10,6 +31,7 @@ export function shareUrl(origin,work,episode,knownWorks){
   url.searchParams.set('ep',String(episode.number));
   if(/^[A-Za-z0-9_-]{11}$/.test(episode.videoId||''))url.searchParams.set('source',episodeFingerprint(episode));
  }
+ if(Number.isSafeInteger(time)&&time>0)url.searchParams.set('t',String(time));
  return url.href;
 }
 

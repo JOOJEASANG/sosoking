@@ -84,6 +84,33 @@ try{
  };
  const [allowed,refused,earlier]=await Promise.all([visit(true),visit(false),visit(true,true)]);
  assert.deepEqual(allowed,[first.id,first.id]);assert.deepEqual(refused,[]);assert.deepEqual(earlier,[],'an earlier choice does not cover the new item');
+ // Random pick, first-consonant search and scene links.
+ const scenes=await browser.newContext({viewport:{width:390,height:844}}),sp=await scenes.newPage();await sp.route('https://**',route=>route.abort());
+ const youtube=r=>r.fulfill({contentType:'application/javascript',body:"window.made=[];window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class{constructor(id,o){this.o=o;window.mockPlayer=this;window.made.push({id:o.videoId,...o.playerVars});setTimeout(()=>o.events.onReady(),0)}getCurrentTime(){return this.at||0}getDuration(){return 600}getPlayerState(){return this.s||5}pauseVideo(){}destroy(){}play(at){this.at=at;this.s=1;this.o.events.onStateChange({data:1})}}};setTimeout(()=>window.onYouTubeIframeAPIReady(),0)"});
+ await sp.route('https://www.youtube.com/iframe_api',youtube);
+ await sp.addInitScript(()=>{localStorage.setItem('sosoking.flix.policyConsent','2026-11-30-v1');Object.defineProperty(navigator,'share',{value:undefined});Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.copied=t}}})});
+ const base1={...first,compilations:[],episodes:[{...first.episodes[0],duration:600}]};delete base1.episodes[0].end;delete base1.episodes[0].start;
+ const pair=[{...base1,id:'scene-a',title:'서초동 24시',displayTitle:'서초동 24시',creator:'가나'},{...base1,id:'scene-b',title:'바다의 별',displayTitle:'바다의 별',creator:'다라',episodes:[{...base1.episodes[0],videoId:'sceneBvideo'}]}];
+ await sp.route('**/cloud-catalog.js',route=>route.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(pair)+'}export async function readRecommendations(){return null}'}));
+ await sp.goto(base+'/?tab=search');await sp.locator('#listing .work[data-work="scene-b"]').waitFor();
+ await sp.locator('#search').fill('ㅅㅊㄷ');assert.deepEqual(await sp.locator('#listing .work').evaluateAll(x=>x.map(n=>n.dataset.work)),['scene-a']);
+ if(shots)await sp.screenshot({path:shots+'/v-search.png'});
+ await sp.goto(base);const lucky=sp.locator('#surprise');await lucky.waitFor();
+ for(const width of [320,390,1280]){await sp.setViewportSize({width,height:844});assert.ok(await sp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(shots){await lucky.scrollIntoViewIfNeeded();await sp.screenshot({path:shots+'/v-home-'+width+'.png'})}}
+ await sp.setViewportSize({width:390,height:844});
+ const seenPicks=[];for(let i=0;i<2;i++){await lucky.click();await sp.waitForFunction(n=>window.made?.length===n,i+1);seenPicks.push(new URL(sp.url()).searchParams.get('work'));assert.equal((await sp.evaluate(()=>window.made.at(-1))).autoplay,1);if(!i){await sp.goBack();await lucky.waitFor()}}
+ assert.deepEqual(seenPicks.sort(),['scene-a','scene-b'],'pressing again shows another work');
+ const sceneButton=sp.locator('#shareScene');await sceneButton.click();assert.match(await sp.locator('#playerStatus').textContent(),/재생한 뒤/);assert.equal(await sp.evaluate(()=>window.copied),undefined);
+ await sp.evaluate(()=>window.mockPlayer.play(83));await sceneButton.click();await sp.locator('#playerStatus').filter({hasText:'1:23부터 시작하는 링크를 복사했습니다.'}).waitFor();
+ for(const width of [320,390,1280]){await sp.setViewportSize({width,height:844});assert.ok(await sceneButton.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height>=38),'scene button '+width);assert.ok(await sp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(shots)await sp.locator('#watch .actions').screenshot({path:shots+'/v-actions-'+width+'.png'})}
+ const link=await sp.evaluate(()=>window.copied);assert.equal(new URL(link).searchParams.get('t'),'83');
+ // A friend with an older position of their own still starts at the shared scene, once.
+ const friend=await scenes.newPage();await friend.route('https://**',route=>route.abort());await friend.route('https://www.youtube.com/iframe_api',youtube);await friend.route('**/cloud-catalog.js',route=>route.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(pair)+'}export async function readRecommendations(){return null}'}));
+ const opened=async url=>{await friend.goto(url);await friend.waitForFunction(()=>window.made?.length===1);return friend.evaluate(()=>window.made[0])};
+ await friend.addInitScript(()=>localStorage.setItem('sosoking.flix.policyConsent','2026-11-30-v1'));
+ const player=await opened(link);assert.equal(player.start,83);assert.equal(player.autoplay,0);await friend.locator('#playerStatus').filter({hasText:'1:23 장면부터'}).waitFor();
+ assert.equal((await opened(link.replace('t=83','t=9999'))).start===9999,false,'a time outside the episode is ignored');
+ await scenes.close();
  // A work registered last must be on the first screen of every list, not behind several 'show more' steps.
  const sample=JSON.parse(fs.readFileSync('dist-public/catalog.json','utf8'))[0],works=Array.from({length:60},(_,i)=>({...sample,id:'order-'+i,title:'순서 확인 '+i,displayTitle:'순서 확인 '+i,featured:false,featuredFixed:false,compilations:[],addedAt:new Date(Date.UTC(2026,9,1+i)).toISOString().slice(0,10),episodes:[{...sample.episodes[0],videoId:'order'+String(i).padStart(6,'0')}]}));
  const lists=await browser.newPage();await lists.route('https://**',route=>route.abort());await lists.addInitScript(()=>localStorage.setItem('sosoking.flix.policyConsent','2026-11-30-v1'));
