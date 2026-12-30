@@ -79,11 +79,11 @@ try{
   }
   const row=p.locator('.calendar-soon .calendar-row');await row.waitFor();assert.equal(await row.count(),1);assert.match(await row.textContent(),/월 .*일\(.\).*저녁 7시 다음 화/);if(shots&&allow)await p.locator('#calendarPanel').screenshot({path:shots+'/soon.png'});
   await row.locator('button').click();await p.locator('#original').waitFor({state:'attached'});assert.match(await p.locator('#watchStory').textContent(),/공개 예정 · 저녁 7시 다음 화/);
-  await p.locator('#original').evaluate(a=>{a.addEventListener('click',e=>e.preventDefault());a.click()});await p.waitForTimeout(150);
+  await p.locator('#original').evaluate(a=>{a.addEventListener('click',e=>e.preventDefault());a.click()});await p.locator('#fallbackOriginal').evaluate(a=>{a.addEventListener('click',e=>e.preventDefault());a.click()});await p.waitForTimeout(150);
   const moves=await p.evaluate(()=>window.moves||[]);await context.close();return moves;
  };
  const [allowed,refused,earlier]=await Promise.all([visit(true),visit(false),visit(true,true)]);
- assert.deepEqual(allowed,[first.id]);assert.deepEqual(refused,[]);assert.deepEqual(earlier,[],'an earlier choice does not cover the new item');
+ assert.deepEqual(allowed,[first.id,first.id]);assert.deepEqual(refused,[]);assert.deepEqual(earlier,[],'an earlier choice does not cover the new item');
  // A work registered last must be on the first screen of every list, not behind several 'show more' steps.
  const sample=JSON.parse(fs.readFileSync('dist-public/catalog.json','utf8'))[0],works=Array.from({length:60},(_,i)=>({...sample,id:'order-'+i,title:'순서 확인 '+i,displayTitle:'순서 확인 '+i,featured:false,featuredFixed:false,compilations:[],addedAt:new Date(Date.UTC(2026,9,1+i)).toISOString().slice(0,10),episodes:[{...sample.episodes[0],videoId:'order'+String(i).padStart(6,'0')}]}));
  const lists=await browser.newPage();await lists.route('https://**',route=>route.abort());await lists.addInitScript(()=>localStorage.setItem('sosoking.flix.policyConsent','2026-11-30-v1'));

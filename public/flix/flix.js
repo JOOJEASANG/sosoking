@@ -504,7 +504,7 @@ window.addEventListener('storage',async e=>{if(e.key!=='sosoking.flix.analyticsC
 // Counted only for visitors who allowed statistics after this item was added to the notice.
 for(const type of ['click','auxclick'])document.addEventListener(type,e=>{
  if(type==='auxclick'&&e.button!==1)return;
- const a=e.target.closest?.('#original,.external-video-link,a[data-youtube-channel]'),target=a&&(a.dataset.youtubeChannel||current?.id);
+ const a=e.target.closest?.('#original,#fallbackOriginal,.external-video-link,a[data-youtube-channel]'),target=a&&(a.dataset.youtubeChannel||current?.id);
  if(target&&analyticsConsent&&read('analyticsScope','')==='visits1')void viewerStats?.then(m=>m.sendYoutubeVisit(target)).catch(()=>{});
 },true);
 analyticsLabel();if(analyticsConsent){syncViewerStats();trackViewer('viewer_open');recordCurrentPage();}

@@ -461,3 +461,13 @@ test('YouTube moves are write-once private rows and answer alerts belong to one 
  await assertFails(getDoc(device(studioUser('someone'))));await assertFails(setDoc(device(browser,'mover'),data));await assertFails(getDocs(collection(mine,'flixCreatorPushSubscriptions')));
  await assertSucceeds(deleteDoc(device(mine)));
 });
+test('an answer to the oldest of many requests still reaches its creator',async()=>{
+ const {loadCreatorNews}=await import('./flix-creator-news.mjs'),uid='busy-creator',channel='UC'+'b'.repeat(22);
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore(),batch=writeBatch(db);
+  batch.set(doc(db,'flixCreatorRoles',uid),{enabled:true,name:'제작자',channelId:channel});
+  for(let i=0;i<41;i++)batch.set(doc(db,'flixStudioRequests','90000000000'+String(i).padStart(2,'0')+'-'+'a'.repeat(20)),{uid,channelId:channel,inbox:'',kind:'fix',state:i===40?'completed':'pending',reply:i===40?'고쳤습니다.':'',updatedAt:Timestamp.now()});
+  await batch.commit();
+ });
+ assert.deepEqual((await assertSucceeds(loadCreatorNews(studioUser(uid),uid,channel))).map(x=>x.text),['작품 정보 정정 · 처리 완료']);
+});

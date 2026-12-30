@@ -1,4 +1,4 @@
-import {collection,query,where,orderBy,documentId,limit,doc,getDocsFromServer,getDocFromServer,setDoc,deleteDoc,serverTimestamp} from 'firebase/firestore';
+import {collection,query,where,orderBy,documentId,limit,startAfter,doc,getDocsFromServer,getDocFromServer,setDoc,deleteDoc,serverTimestamp} from 'firebase/firestore';
 import {creatorNews} from './flix-creator-news-core.mjs';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
 const key=uid=>'sosoking.creator.seenNews.'+uid,recent=30*86400000,fresh=5*60000;
@@ -6,7 +6,15 @@ let cache=null;
 const seen=uid=>{try{return Number(localStorage.getItem(key(uid)))||0}catch{return 0}};
 export function markCreatorNews(uid,at){try{localStorage.setItem(key(uid),String(Math.max(at,seen(uid))))}catch{}}
 async function records(db,uid,channel){
- const rows=async(field,value)=>(await getDocsFromServer(query(collection(db,'flixStudioRequests'),where(field,'==',value),orderBy(documentId()),limit(20)))).docs.map(d=>d.data());
+ // Requests are stored newest first, but an old one can be answered last, so every page is checked.
+ const rows=async(field,value)=>{
+  const list=[];let page,last;
+  do{
+   page=await getDocsFromServer(query(collection(db,'flixStudioRequests'),where(field,'==',value),orderBy(documentId()),...(last?[startAfter(last)]:[]),limit(30)));
+   list.push(...page.docs.map(d=>d.data()));last=page.docs.at(-1);
+  }while(page.size===30&&list.length<300);
+  return list;
+ };
  const one=async name=>(await getDocFromServer(doc(db,name,uid))).data();
  const [claim,requests,inbox,review,feedback]=await Promise.all([one('flixCreatorClaims'),rows('uid',uid),rows('inbox',channel),one('flixCreatorReviews'),one('flixCreatorFeedback')]);
  return {claim,requests,inbox,review,feedback};
