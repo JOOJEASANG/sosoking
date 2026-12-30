@@ -10,7 +10,7 @@ const brief=row=>[row.step.group,row.step.next,row.step.turn];
 
 test('operator first: register, send the notice, record the answer, done',()=>{
  const channels=[registered('a')],items=[work('one','a')],records=state=>new Map([[channel('a'),{state,note:''}]]);
- assert.deepEqual(brief(only({channels})),['mine','video','me']);
+ assert.deepEqual(brief(only({channels})),['mine','ask','me']);
  assert.deepEqual(brief(only({channels,items})),['mine','ask','me']);
  for(const state of ['sent','waiting','replied'])assert.deepEqual(brief(only({channels,items,manual:records(state)})),['mine','answer','them']);
  for(const state of ['agreed','agreedPromo'])assert.deepEqual(brief(only({channels,items,manual:records(state)})),['done','','none']);
@@ -103,4 +103,9 @@ test('removal takes every work of one channel and blocks only what is gone',()=>
  assert.deepEqual(plan.settings,{excluded:[video('old'),video('a1'),video('a2'),video('a3')],held:[],trusted:[channel('b')]});assert.equal(plan.settingsChanged,true);
  const none=removeCreatorPlan(items,channel('c'),settings);assert.equal(none.items,items);assert.equal(none.settingsChanged,false);assert.equal(removeCreatorPlan([],channel('a'),undefined).settingsChanged,false);
  assert.throws(()=>removeCreatorPlan(items,channel('a'),{excluded:Array.from({length:499},(_,i)=>String(i).padStart(11,'x'))}),/500/);
+});
+test('a creator asked before any registration: notice, answer, then the videos',()=>{
+ const channels=[{id:'UC'+'z'.repeat(22),name:'새 제작자',url:'',ownerUid:'',at:1}],id=channels[0].id,at=state=>only({channels,...(state?{manual:new Map([[id,{state,note:''}]])}:{})}).step;
+ assert.deepEqual([at().group,at().next],['mine','ask']);assert.equal(at('ready').next,'ask');
+ assert.equal(at('sent').turn,'them');assert.deepEqual([at('agreed').group,at('agreed').next],['mine','video']);assert.equal(at('declined').group,'stopped');
 });

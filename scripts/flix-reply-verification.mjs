@@ -1,3 +1,5 @@
+import {parseYouTubeLinks} from './flix-link-lookup.mjs';
+import {creatorChannel} from './flix-approval-plan.mjs';
 // The channel owner proves control by replying from the channel account on YouTube.
 // The operator's comment must never contain the number: only the signed-in applicant sees it.
 export function verificationNumber(code){
@@ -41,6 +43,21 @@ export async function readReplyTexts(ids,{fetcher=(...a)=>fetch(...a)}={}){
   const response=await fetcher(url).catch(()=>null),data=response?.ok?await response.json().catch(()=>null):null;
   for(const {id,snippet} of data?.items||[])if(wanted.includes(id))found.set(id,String(snippet?.textDisplay||'').trim().slice(0,500));
  }
+ return found;
+}
+/** The creator behind one pasted video or channel address, named by the official API. */
+export async function resolveCreatorLink(input,{fetcher=(...a)=>fetch(...a)}={}){
+ const typed=String(input||'').trim();if(!typed)throw Error('유튜브 영상이나 채널 주소를 붙여넣으세요.');
+ // A phone may share the title together with the address, or leave out https.
+ const text=typed.match(/https?:\/\/\S+/)?.[0]||(/^(?:(?:www|m)\.)?(?:youtube\.com|youtu\.be)\//i.test(typed)?'https://'+typed:typed);
+ let ref=null;try{if(text.includes('://'))ref=parseYouTubeLinks(text)[0]}catch{}
+ if(ref?.type!=='video'){
+  let channel;try{channel=creatorChannel(text)}catch{throw Error('유튜브 영상이나 채널 주소를 확인하세요. (예: https://www.youtube.com/@채널이름)')}
+  return resolveClaimChannel(channel,{fetcher});
+ }
+ if(!await publicKey(fetcher))throw Error('유튜브 조회 키가 설정되지 않았습니다.');
+ const found=(await resolveApplicationVideos([ref.id],{fetcher})).get(ref.id);
+ if(!found)throw Error('유튜브에서 공개된 영상을 찾지 못했습니다. 주소를 확인하거나 채널 주소를 붙여넣으세요.');
  return found;
 }
 /** Resolve the applicant's channel address through the official API with the existing restricted browser key. */
