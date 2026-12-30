@@ -30,7 +30,7 @@ export function mountQuickConsent(root,{config,channelId='',request=fetch,google
   }
   content.replaceChildren(el('h2','제작자 본인 인증 · 동의 및 철회'),el('p','YouTube 계정을 선택하고 본인 채널을 확인한 후 작품 소개에 동의하거나 거부·철회할 수 있습니다.'));
   if(scope)content.append(el('p','안내받은 대상 채널: '+scope));
-  content.append(el('p','별도 회원가입이나 제작자 등급 신청은 필요하지 않습니다. YouTube 읽기 전용 권한만 요청하며 영상이나 댓글을 수정하지 않습니다.'),link('개인정보처리 안내','/privacy/'));
+  content.append(el('p','별도 회원가입이나 제작자 등급 신청은 필요하지 않습니다. YouTube 읽기 전용 권한만 요청하며 영상이나 댓글을 수정하지 않습니다. 만 14세 이상만 이용할 수 있습니다.'),link('개인정보처리 안내','/privacy/'));
   const auth=button('YouTube 계정 연결 · 채널 인증',()=>{
    if(busy||!oauth||!config)return;const g=++generation;busy=true;auth.disabled=true;say('YouTube 계정을 선택하세요.');
    const fail=message=>{if(g!==generation)return;endSession();busy=false;auth.disabled=false;say(message+' · 본인 채널 계정으로 다시 시도하세요.')};

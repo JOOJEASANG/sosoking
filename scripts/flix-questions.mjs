@@ -33,7 +33,7 @@ export function mountQuestions(root,{store,signIn,signOut,works=async()=>[],chan
   const field=(label,input)=>{const wrap=el('label',label);wrap.append(input);return wrap};
   form.append(el('h2','질문하기'));
   if(list.length){select.append(new Option('작품 전체',''),...list.map(w=>new Option(w.displayTitle||w.title,w.id)));form.append(field('어떤 작품인가요?',select))}
-  form.append(field('별명',nick),field('질문',text),count,el('p','별명과 질문은 누구나 볼 수 있습니다. 링크와 연락처는 넣을 수 없습니다. 하루 5개까지 남길 수 있습니다.','talk-help'),send);
+  form.append(field('별명',nick),field('질문',text),count,el('p','별명과 질문은 누구나 볼 수 있습니다. 링크와 연락처는 넣을 수 없습니다. 하루 5개까지, 만 14세 이상만 남길 수 있습니다.','talk-help'),send);
   if(!user)send.textContent='Google 로그인하고 질문 남기기';
   text.oninput=()=>{count.textContent=text.value.length+'/200'};
   form.onsubmit=async event=>{
