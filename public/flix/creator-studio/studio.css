@@ -354,4 +354,4 @@ html body .register-problems a[href]{display:block;min-height:0;margin:0;padding
 @media(max-width:560px){.register-form .register-video{flex-wrap:wrap;justify-content:flex-end}.register-form .register-video a{flex-basis:100%}}
 /* Final, so it is the last button and coloured apart from the other steps. */
 #body .roster-tools [data-tool=remove]{border-color:#7a3a48;color:#ffb3c0}
-@media(max-width:400px){.roster-tools{gap:4px}#body .roster-tools .roster-tool{letter-spacing:-.04em}}
+@media(max-width:400px){.roster-tools{gap:4px}#body .roster-tools .roster-tool{white-space:normal;word-break:keep-all;letter-spacing:-.04em}}
