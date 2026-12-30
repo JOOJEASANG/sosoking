@@ -181,7 +181,7 @@ async function listAdmin(version){
   onTab:tab=>{boardGroup=tab;activeAdminTab='';status('');const url=new URL(location.href);url.searchParams.set('tab',tab);history.replaceState(history.state,'',url.pathname+url.search)},
   onWaiting:n=>{waiting=n;badge()},
   onUnscope:missing=>{leaveScope();if(missing)status('등록되지 않은 채널입니다. 전체 제작자를 표시합니다.')},
-  copyNotice:(row,done)=>copyChannelNotice(row.channelId,row.name,version,done),
+  copyNotice:(row,done,allowed)=>copyChannelNotice(row.channelId,row.name,version,done,allowed),
   openDetails:(row,saved)=>openOutreach(row.channelId,row.name,version,saved),
   findClaim,approveClaim,withdraw:snap=>applyConsentWithdrawal(snap,version)});
 }
@@ -314,7 +314,7 @@ async function registerChannel(){if(!admin)throw Error('관리자 권한 필요'
 
 
 /** Copies the notice for one creator, opens the official channel and calls done() once the text is in the clipboard. */
-async function copyChannelNotice(channelId,name,version,done){
+async function copyChannelNotice(channelId,name,version,done,allowed){
  const current=()=>admin&&!preview&&version===epoch;
  const openTab=()=>window.open('about:blank','_blank');
  let early=false;
@@ -328,7 +328,7 @@ async function copyChannelNotice(channelId,name,version,done){
   const [template,catalog,consentConfig]=await Promise.all([
    getDocFromServer(doc(db,'flixCreatorSettings','outreachTemplate')),
    getDocFromServer(doc(db,'flixPublic','catalog')).catch(()=>null),
-   readQuickConsentConfig()
+   readQuickConsentConfig(),allowed
   ]);
   if(!current())throw Error('로그인 변경');
   let published=false;
