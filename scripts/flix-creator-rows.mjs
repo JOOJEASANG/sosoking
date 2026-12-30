@@ -4,6 +4,9 @@ import {unread} from './flix-creator-replies-core.mjs';
 const CHANNEL=/^UC[A-Za-z0-9_-]{22}$/;
 /** Starts the saved evidence of a creator who applied, so the list still says so after the application is gone. */
 export const APPLIED_NOTE='제작자 신청';
+/** Last line of the record of a creator the operator took off the list. A later work or application brings the creator back. */
+export const REMOVED_NOTE='운영자가 목록에서 제거';
+export const removedFromList=record=>record?.state==='closed'&&String(record.note||'').trim().split('\n').at(-1).startsWith(REMOVED_NOTE);
 export const boardGroups={applied:'제작자가 먼저 신청',mine:'내가 먼저 등록',done:'완료',stopped:'거절·철회'};
 export const boardGuides={
  applied:'확인 댓글 → 동의 확인 → 영상 등록 순서입니다. 제작자 공간에서 온 등록 신청은 내용 확인만 하면 공개됩니다.',
@@ -79,6 +82,7 @@ export function creatorRows({items=[],channels=[],manual=new Map(),online=new Ma
   row.record=manual.get(row.channelId)||null;row.consent=consentOf(row.record,online.get(row.channelId));row.onlineStop=online.get(row.channelId)?.state==='withdrawn';
   if(row.consent==='waiting'){const reply=replies.get(row.channelId);row.reply=reply&&unread(row.record,reply.at)?reply:null;row.noticeMissing=!row.reply&&missing.includes(row.channelId);row.replyFailed=!row.reply&&failed.includes(row.channelId)}
   row.applied||=String(row.record?.note||'').includes(APPLIED_NOTE);
+  row.removed=removedFromList(row.record);if(row.removed&&row.consent==='closed'&&row.works.length+row.hidden.length)row.consent='none';
   row.works.sort((a,b)=>b.addedAt.localeCompare(a.addedAt));
  }
  for(const a of applications){
@@ -95,7 +99,7 @@ export function creatorRows({items=[],channels=[],manual=new Map(),online=new Ma
  }
  // A verified creator's own registration needs one look, whatever else is going on with the channel.
  for(const s of submissions){const base=rows.get(s.channelId);waiting.push({...base||blank({channelId:s.channelId}),key:'submit:'+s.id,at:s.at||0,application:{kind:'submit',id:s.id,title:s.title,work:s.kind,count:s.count}})}
- const list=[...waiting,...[...rows.values()].filter(row=>!covered.has(row.key))].map(row=>({...row,step:creatorStep(row)}));
+ const list=[...waiting,...[...rows.values()].filter(row=>!covered.has(row.key)&&!(row.removed&&!row.studio&&!row.works.length&&!row.hidden.length&&!['stopped','withdrawing'].includes(row.consent)))].map(row=>({...row,step:creatorStep(row)}));
  // An answer comes first, then what waits for the operator, then the newest.
  const order=row=>row.reply?-1:['me','them','none'].indexOf(row.step.turn);
  return {rows:list.sort((a,b)=>order(a)-order(b)||b.at-a.at),finished};

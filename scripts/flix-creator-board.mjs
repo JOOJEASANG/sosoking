@@ -10,7 +10,9 @@ import {replyUrl} from './flix-creator-replies-core.mjs';
 import {WORKS,reviewNotes,checkVideos,orderVideos,submissionForms,submissionKinds,videoIds} from './flix-creator-works-core.mjs';
 import {declineSubmission,lookupVideos,publishSubmission} from './flix-creator-works-store.mjs';
 import {videoRow} from './flix-creator-works.mjs';
-import {APPLIED_NOTE,boardGroups,boardGuides,boardTab,creatorRows,matchesCreator,videoOwners} from './flix-creator-rows.mjs';
+import {removeCreatorPlan} from './flix-moderation.mjs';
+import {saveCatalog} from './flix-studio-requests.mjs';
+import {APPLIED_NOTE,REMOVED_NOTE,boardGroups,boardGuides,boardTab,creatorRows,matchesCreator,videoOwners} from './flix-creator-rows.mjs';
 
 const el=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(text,run,cls='')=>{const b=el('button',text,cls);b.type='button';b.onclick=run;return b};
@@ -153,6 +155,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   const text=a?.kind==='submit'?a.title+' · 영상 '+a.count+'개':a?.kind==='work'?title+(a.live?' · 공개 중':''):works?'공개 중 '+works+'개 · '+title:a?a.url?decodeURI(a.url).replace('https://www.',''):'신청한 주소가 유튜브 채널과 맞지 않습니다':row.hidden.length?'숨긴 작품 '+row.hidden.length+'개':'공개 작품 없음';
   if(open){const link=el('a',text,'roster-public');link.href='/?work='+encodeURIComponent(open);link.target='_blank';link.rel='noopener';link.setAttribute('aria-label',text+' · 사이트에서 보기');link.append(icon('open'));info.append(link)}
   else info.append(el('span',text));
+  if(!a&&row.step.group==='mine'){const remove=button('제거',()=>act(remove,()=>removeCreator(row)),'roster-remove');remove.setAttribute('aria-label',(row.name||'제작자')+' 제거');info.append(remove)}
   const tools=el('div','','roster-tools');for(const key of toolKeys(row))tools.append(tool(row,key));
   box.append(head,info,tools);
   if(row.reply)box.append(replyBox(row.reply));
@@ -240,6 +243,30 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
    for(const x of data.applications)if(x.status==='pending'&&(owners.get(x.videoId)||data.videos.get(x.videoId))?.channelId===row.channelId)void settle(x.id,'declined');
   }
   data.manual.set(row.channelId,(await getDocFromServer(ref)).data());
+ }
+
+ /** Deletes the works, keeps their originals from coming back and takes the creator off the list, all or nothing. */
+ async function removeCreator(row){
+  const all=[...row.works,...row.hidden],titles=all.slice(0,5).map(w=>w.title).join(', ')+(all.length>5?' 외 '+(all.length-5)+'개':'');
+  if(!confirm('‘'+row.name+'’ 제작자를 제거할까요?\n\n'+(all.length?'작품 '+all.length+'개를 홈페이지에서 삭제합니다: '+titles+'\n이 영상들은 자동으로 다시 등록되지 않습니다. 유튜브 원본은 그대로이고, 30일 안에는 관리자 기록에서 복구할 수 있습니다.':'등록된 작품이 없어 목록에서만 뺍니다.')))return;
+  await register(row);
+  const at=(name,id)=>doc(db,name,id),cat=at('flixPublic','catalog'),curationRef=at('flixAutomation','curation'),ref=at('flixCreatorOutreach',row.channelId),old=row.record;
+  const plan=await runTransaction(db,async tx=>{
+   const [snap,curation,fresh]=await Promise.all([cat,curationRef,ref].map(r=>tx.get(r)));
+   if(!active())throw Error('로그인이 변경되었습니다.');
+   if(!snap.exists())throw Error('운영 공개 목록을 확인할 수 없습니다.');
+   const catalog=snap.data(),next=removeCreatorPlan(validateCatalog(JSON.parse(catalog.json)),row.channelId,curation.data());
+   // Only what the confirmation named may be deleted.
+   if(fresh.exists()!==!!old||old&&!fresh.data().updatedAt.isEqual(old.updatedAt)||next.works.map(w=>w.id).sort().join()!==all.map(w=>w.id).sort().join())throw Error('다른 화면에서 작품이나 기록이 바뀌었습니다. 목록을 새로고침하세요.');
+   if(next.works.length)saveCatalog(tx,db,uid,cat,catalog,next.items,'delete');
+   if(next.settingsChanged)tx.set(curationRef,{...next.settings,updatedAt:serverTimestamp()});
+   tx.set(ref,{name:row.name.slice(0,120),state:'closed',method:old?.method&&old.method!=='none'?old.method:'other',note:[String(old?.note||'').trim(),REMOVED_NOTE+' · 작품 '+next.works.length+'개 삭제'].filter(Boolean).join('\n').slice(-500),promoPostedAt:old?.promoPostedAt||null,sentAt:old?.sentAt||serverTimestamp(),updatedAt:serverTimestamp()});
+   return next;
+  });
+  if(plan.works.length){data.items=plan.items;forgetHidden({count:1,items:plan.items})}
+  data.manual.set(row.channelId,(await getDocFromServer(ref)).data());
+  if(!active())return;
+  render();status(row.name+' · '+(plan.works.length?'작품 '+plan.works.length+'개를 삭제하고 ':'')+'목록에서 제거했습니다.');
  }
 
  function openDialog(title,...content){

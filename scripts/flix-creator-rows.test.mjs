@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {APPLIED_NOTE,boardGroups,boardGuides,boardTab,claimAddress,consentOf,creatorRows,matchesCreator,videoOwners} from './flix-creator-rows.mjs';
+import {APPLIED_NOTE,REMOVED_NOTE,removedFromList,boardGroups,boardGuides,boardTab,claimAddress,consentOf,creatorRows,matchesCreator,videoOwners} from './flix-creator-rows.mjs';
+import {removeCreatorPlan} from './flix-moderation.mjs';
 const channel=letter=>'UC'+letter.repeat(22);
 const work=(id,letter,extra={})=>({id,title:id+' 원제목',displayTitle:id,creator:letter+' 제작자',sourceChannelId:channel(letter),addedAt:'2026-12-01',episodes:[{videoId:(id+'-episode').padEnd(11,'0').slice(0,11)}],...extra});
 const registered=(letter,extra={})=>({id:channel(letter),name:letter+' 제작자',url:'https://www.youtube.com/@'+letter,ownerUid:'',at:1,...extra});
@@ -86,4 +87,20 @@ test('a creator is found by name, work or applied video',()=>{
  const row=only({items:[work('북부의 작은 태양','a',{creator:'리엘온'})]});
  for(const word of ['리엘','작은태양','북부의 작은','',' '])assert.ok(matchesCreator(row,word),word);
  assert.ok(!matchesCreator(row,'없는 이름'));
+});
+test('a removed creator leaves the list and returns only with a work or an application',()=>{
+ const channels=[registered('a')],record={state:'closed',note:'답글 확인\n'+REMOVED_NOTE+' · 작품 2개 삭제'},manual=new Map([[channel('a'),record]]);
+ assert.equal(removedFromList(record),true);assert.equal(removedFromList({...record,state:'sent'}),false);assert.equal(removedFromList({...record,note:record.note+'\n연락 종료'}),false);
+ assert.deepEqual(creatorRows({channels,manual}).rows,[]);
+ assert.deepEqual(brief(only({channels,manual,items:[work('new','a')]})),['mine','ask','me']);assert.equal(only({channels,manual,items:[work('kept','a',{hidden:true})]}).step.group,'mine');
+ assert.equal(creatorRows({channels:[registered('a',{ownerUid:'me'})],manual}).rows.length,1,'a creator with a studio stays');
+ assert.equal(only({channels,manual,applications:[{id:'app',videoId:'newvideo001',status:'pending',at:5}],videos:new Map([['newvideo001',{channelId:channel('a'),name:'a',title:'새 영상'}]])}).step.group,'applied');
+ assert.equal(only({channels,manual,online:new Map([[channel('a'),{state:'withdrawn',processedAt:1}]])}).step.group,'stopped','a refusal stays on record');
+});
+test('removal takes every work of one channel and blocks only what is gone',()=>{
+ const video=id=>id.padEnd(11,'0'),items=[work('one','a',{episodes:[{videoId:video('a1')},{videoId:video('a2')}]}),work('two','a',{hidden:true,episodes:[{videoId:video('a3')}]}),work('other','b',{episodes:[{videoId:video('b1')}]})],settings={excluded:[video('old')],trusted:[channel('a'),channel('b')],held:[video('a3')]};
+ const plan=removeCreatorPlan(items,channel('a'),settings);assert.deepEqual(plan.items.map(w=>w.id),['other']);assert.deepEqual(plan.works.map(w=>w.id),['one','two']);
+ assert.deepEqual(plan.settings,{excluded:[video('old'),video('a1'),video('a2'),video('a3')],held:[],trusted:[channel('b')]});assert.equal(plan.settingsChanged,true);
+ const none=removeCreatorPlan(items,channel('c'),settings);assert.equal(none.items,items);assert.equal(none.settingsChanged,false);assert.equal(removeCreatorPlan([],channel('a'),undefined).settingsChanged,false);
+ assert.throws(()=>removeCreatorPlan(items,channel('a'),{excluded:Array.from({length:499},(_,i)=>String(i).padStart(11,'x'))}),/500/);
 });
