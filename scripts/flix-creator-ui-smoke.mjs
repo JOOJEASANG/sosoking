@@ -336,6 +336,17 @@ try{
  await details.getByLabel('동의·거부 증빙 (댓글 주소 또는 실제 회신 내용, 개인정보 입력 금지)').fill('답글 주소 확인');await details.getByRole('button',{name:'연락 상태 저장',exact:true}).click();await details.locator('#status').filter({hasText:'연락 기록을 저장했습니다'}).waitFor();
  await details.locator('[data-tool=record]').click();assert.match(await details.locator('.roster-answer-past').textContent(),/답글 주소 확인$/);await details.close();
  // Links from other pages open one creator or one record list; without the public list nothing is guessed.
+ // Removing a creator deletes the works for good, one creator at a time, and leaves the undo record.
+ for(const width of [320,390,1280]){
+  const page=await openCreators(answered,{width,path:'?tab=mine'}),target=page.locator('.roster-row').filter({hasText:'m 제작자'}),remove=target.getByRole('button',{name:'m 제작자 제거',exact:true});
+  await remove.evaluate(x=>x.scrollIntoView({block:'center'}));const box=await remove.boundingBox();assert.ok(box.height>=44&&box.width>=36,'remove touch size at '+width);
+  assert.ok(await target.evaluate(x=>{const r=x.querySelector('.roster-remove').getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+4);return !!hit?.closest('.roster-remove')}),'the link above must not cover the button at '+width);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(shots)await page.screenshot({path:shots+'/remove-'+width+'.png'});
+  if(width===1280){page.removeAllListeners('dialog');page.once('dialog',d=>{assert.match(d.message(),/작품 1개를 홈페이지에서 삭제/);void d.dismiss()});await remove.click();assert.equal(await target.count(),1);page.on('dialog',d=>d.accept())}
+  await remove.click();await target.waitFor({state:'detached'});
+  const left=await page.evaluate(()=>window.adminFixture.records),items=JSON.parse(left.flixPublic.catalog.json);assert.deepEqual(items.map(w=>w.id),['work-r','work-w','work-q']);
+  assert.deepEqual(left.flixAutomation.curation.excluded,['work-m00000']);assert.equal(left.flixCreatorOutreach[channelOf('m')].state,'closed');assert.equal(Object.values(left.flixOperations)[0].kind,'delete');await page.close();
+ }
  const single=await openCreators(sampleRecords(),{path:'?tab=channels&channel='+channelOf('d'),width:1280,youtube});
  assert.deepEqual(await single.locator('.roster-row h3').allTextContents(),['d 제작자']);const name=await single.locator('.roster-row h3').boundingBox(),side=await single.locator('.roster-tools').boundingBox();assert.ok(side.x>name.x+name.width&&side.y<name.y+name.height,'buttons sit beside the name on a wide screen');
  await single.getByRole('button',{name:'전체 제작자 보기',exact:true}).click();assert.doesNotMatch(single.url(),/channel=/);assert.ok(await single.locator('.roster-groups').isVisible());await single.close();

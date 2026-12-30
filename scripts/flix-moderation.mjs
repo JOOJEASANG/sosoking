@@ -18,6 +18,12 @@ export function deleteWorksPlan(items,ids,settings) {
  return {items:next,removed,settings:excludeOriginals(settings,removed)};
 }
 
+/** Takes one creator off the site: every work goes, its originals stay excluded and the channel is no longer trusted. */
+export function removeCreatorPlan(items,channelId,settings) {
+ const works=items.filter(w=>w.sourceChannelId===channelId),clean=cleanCuration(settings),plan=works.length?deleteWorksPlan(items,works.map(w=>w.id),clean):{items,removed:[],settings:clean},trusted=plan.settings.trusted.filter(id=>id!==channelId);
+ return {...plan,works,settings:{...plan.settings,trusted},settingsChanged:!!plan.removed.length||trusted.length!==clean.trusted.length};
+}
+
 // Rights notices are not treated as proof of infringement. An authenticated owner
 // may promptly suspend access while verifying the notice, without erasing history.
 export function suspendRightsVideo(items,videoId,settings={},{whole=false}={}){
