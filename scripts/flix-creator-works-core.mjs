@@ -76,7 +76,8 @@ export function applySubmission(items,submission,lookup,{now=Date.now()}={}){
   const w=items.find(x=>x.id===submission.workId);
   if(!w||w.sourceChannelId!==submission.channelId)throw Error('회차를 추가할 작품을 찾지 못했습니다.');
   const {ready}=evidence(submission,lookup,items,w.id),finished=submission.form==='finished';
-  if(!ready.length)return {items,workId:w.id,added:0};
+  // Every episode may have arrived another way; the creator's final mark still has to be kept.
+  if(!ready.length&&!(finished&&openSeries([w]).length))return {items,workId:w.id,added:0};
   if(!openSeries([w]).length)throw Error('연재 중으로 공개된 작품에만 회차를 추가할 수 있습니다. 작품 상태를 먼저 확인하세요.');
   const next={...w,adminReviewed:true,...(finished?{status:'완결',tracking:{...(w.tracking||{matchTitle:w.title.slice(0,200)}),enabled:false,autoPublish:false}}:{}),episodes:appended(w.episodes,ready)};
   return {items:validateCatalog(items.map(x=>x.id===w.id?next:x)),workId:w.id,added:ready.length};

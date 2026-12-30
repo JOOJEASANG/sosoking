@@ -279,7 +279,9 @@ try{
   const answered=await board.evaluate(()=>window.adminFixture.records);await board.close();
   const made=JSON.parse(answered.flixPublic.catalog.json).at(-1);assert.deepEqual([made.title,made.description,made.status,made.episodes.map(e=>e.videoId)],['달빛 여관','운영자가 다듬은 소개','연재 중',['newseries01','newseries02']]);
   assert.equal(answered.flixAutomation.newWorkBudget.used,1);assert.ok(answered.flixOperations.v7||Object.keys(answered.flixOperations).length,'the publication can be undone');
-  const after=await openCreators(answered,{uid:'maker',path:'?tab=works',width});await after.locator('.register-list article').nth(1).waitFor();assert.match(await after.locator('.register-list').textContent(),/반려 이유: 영상이 비공개입니다/);assert.equal(await after.locator('.register-list a').getAttribute('href'),'/?work='+made.id);
+  // More than three hundred old applications must not push out the newest ones.
+  if(width===390)for(let i=0;i<310;i++)answered.flixCreatorWorks['maker_1'+String(i).padStart(4,'0')+'_1']={uid:'maker',channelId:channelOf('d'),kind:'new',workId:'',title:'옛 신청',form:'single',genre:'SF',description:'소개',videos:'oldvideo001',state:'declined',reply:'x',createdAt:{ts:i+1},updatedAt:{ts:i+1}};
+  const after=await openCreators(answered,{uid:'maker',path:'?tab=works',width});await after.locator('.register-list article').nth(1).waitFor();assert.match(await after.locator('.register-list').textContent(),/반려 이유: 영상이 비공개입니다/);if(width===390)assert.match(await after.locator('.register-history').textContent(),/더 보기 · 307건/);assert.equal(await after.locator('.register-list a').getAttribute('href'),'/?work='+made.id);
   await after.locator('#creatorNews').waitFor();assert.match(await after.locator('#creatorNews').textContent(),/공개됨 · 달빛 여관/);assert.equal(await after.locator('.creator-news-count').locator('..').locator('span').textContent(),'내 작품');if(process.env.TOOL_SHOTS)await after.screenshot({path:process.env.TOOL_SHOTS+'/registered-'+width+'.png',fullPage:true});await after.close();
  }
  const creators=await openCreators(sampleRecords(),{youtube});

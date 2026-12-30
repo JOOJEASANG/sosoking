@@ -44,6 +44,7 @@ test('episodes are added once, in order, and only to an open series of the same 
  assert.equal(add([ep(2)],{form:'finished'}).items[0].status,'완결');
  // The scheduled check may have added the same episode while the application waited.
  const again=add([ep(1),ep(2)]);assert.equal(again.added,1);const same=add([ep(1)]);assert.equal(same.added,0);assert.equal(same.items,items);
+ const closed=add([ep(1)],{form:'finished'});assert.equal(closed.added,0);assert.equal(closed.items[0].status,'완결');assert.equal(closed.items[0].episodes.length,1);assert.equal(closed.items[0].tracking.enabled,false);assert.doesNotThrow(()=>adminPublicationWorks(items,closed.items,[ep(1)]));assert.equal(add([ep(1)],{form:'finished'},closed.items).items,closed.items);
  assert.throws(()=>add([ep(2)],{channelId:other}),/찾지 못했/);assert.throws(()=>add([ep(2)],{},[work({status:'완결'})]),/연재 중/);assert.throws(()=>add([ep(2,{channelId:other})]),/인증한 채널/);
 });
 test('an incomplete or forged application is never published',()=>{

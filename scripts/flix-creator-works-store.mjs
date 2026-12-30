@@ -16,11 +16,12 @@ export async function lookupVideos(ids){
  return lookupLinks(ids.join(' '),{key:config.publicApiKey});
 }
 export async function ownSubmissions(db,uid){
+ // The ids run oldest first, so a cap would hide the newest applications and today's used slots.
  const rows=[];let last=null,page;
  do{
   page=await getDocsFromServer(query(collection(db,WORKS),where('uid','==',uid),orderBy(documentId()),...(last?[startAfter(last)]:[]),limit(30)));
   rows.push(...page.docs.map(d=>({...d.data(),id:d.id})));last=page.docs.at(-1);
- }while(page.docs.length===30&&rows.length<300);
+ }while(page.docs.length===30);
  return rows.sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
 }
 export const channelConsent=async(db,channelId)=>(await getDocFromServer(doc(db,'flixCreatorConsent',channelId))).data();
@@ -50,7 +51,7 @@ export async function publishSubmission({db,uid,active},submission,edits,lookup)
   if(fresh.data()?.state!=='pending')throw Error(changed);
   if(!snap.exists())throw Error('운영 공개 목록을 확인할 수 없습니다.');
   const data=snap.data(),before=validateCatalog(JSON.parse(data.json)),settings=curation.data()||{},plan=applySubmission(before,{...fresh.data(),...edits},lookup);
-  if(plan.added){
+  if(plan.items!==before){
    adminPublicationWorks(before,plan.items,lookup,{...settings,excluded:[...new Set([...(settings.excluded||[]),...registeredLookupIds([],refused)])]});
    await assertChannelPublicationAllowed(before,plan.items,async()=>['declined','withdrawn'].includes(manual.data()?.state)?{state:'withdrawn'}:account.data());
    const next=newWorkRegistrationBudget(before,plan.items,budget.data());

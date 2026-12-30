@@ -288,7 +288,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
    const yes=button('확인했어요 · 공개',()=>save(async()=>{
     const plan=await publishSubmission({db,uid,active},s,fresh?{title:title.input.value,description:description.input.value}:{},found.items);
     forgetHidden({count:1,items:plan.items});data.items=plan.items;drop();
-    return s.title+' · '+(plan.added?'영상 '+plan.added+'개를 공개했습니다. 제작자에게는 제작자 공간에서 알려드립니다.':'이미 모두 등록된 영상이라 신청만 마쳤습니다.');
+    return s.title+' · '+(plan.added?'영상 '+plan.added+'개를 공개했습니다. 제작자에게는 제작자 공간에서 알려드립니다.':(plan.items.find(w=>w.id===plan.workId)?.status==='완결'?'이미 모두 등록된 영상입니다. 작품은 완결로 표시됩니다.':'이미 모두 등록된 영상이라 신청만 마쳤습니다.'));
    }));yes.dataset.tone='primary';actions.append(el('p','영상을 열어 AI 작품인지, 권리와 내용에 문제가 없는지 확인한 뒤 누르세요.'),yes);
   }
   const back=button('반려',()=>save(async()=>{await declineSubmission({db,active},s,reply.input.value);drop();return s.title+' · 신청을 반려했습니다.'}));
