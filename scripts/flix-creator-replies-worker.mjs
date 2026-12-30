@@ -3,16 +3,19 @@ const API='https://www.googleapis.com/youtube/v3/',HOUR=3600000,DAY=24*HOUR;
 // These concern one channel. Anything else (quota, key, outage) stops the round and is tried again later.
 const channelOnly=new Set(['commentsDisabled','channelNotFound','videoNotFound','forbidden']);
 async function read(fetcher,name,params){
- const url=new URL(API+name);url.search=new URLSearchParams(params).toString();
- const response=await fetcher(url,{signal:AbortSignal.timeout(15000)}),data=await response.json().catch(()=>({}));
- if(response.ok)return data.items||[];
- const reason=String(data.error?.errors?.[0]?.reason||response.status).slice(0,60);
- throw Object.assign(Error('YouTube '+reason),{channelOnly:channelOnly.has(reason)});
+ const items=[];
+ for(let page=0,token='';page<10;page++){
+  const url=new URL(API+name);url.search=new URLSearchParams({...params,...token?{pageToken:token}:{}}).toString();
+  const response=await fetcher(url,{signal:AbortSignal.timeout(15000)}),data=await response.json().catch(()=>({}));
+  if(!response.ok){const reason=String(data.error?.errors?.[0]?.reason||response.status).slice(0,60);throw Object.assign(Error('YouTube '+reason),{channelOnly:channelOnly.has(reason)})}
+  items.push(...data.items||[]);token=data.nextPageToken||'';if(!token)break;
+ }
+ return items;
 }
-/** One request covers every video of the channel; a second one only when a notice has more replies than it carries. */
+/** One request usually covers every video of the channel; more only for further pages or a notice with more replies than it carries. */
 export async function findReplies(channelId,{key,fetcher=fetch}){
  const threads=noticeThreads(await read(fetcher,'commentThreads',{part:'snippet,replies',allThreadsRelatedToChannelId:channelId,searchTerms:'소소킹',maxResults:'100',textFormat:'plainText',key}),channelId),replies=[];
- for(const t of threads.slice(0,3)){
+ for(const t of threads){
   let comments=t.replies?.comments||[];
   if((t.snippet.totalReplyCount||0)>comments.length)comments=await read(fetcher,'comments',{part:'snippet',parentId:t.id,maxResults:'100',textFormat:'plainText',key});
   replies.push(...ownerReplies(t,comments,channelId));

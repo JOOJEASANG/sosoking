@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {isNotice,noticeThreads,ownerReplies,replyDue,replyUrl,unread,watched} from './flix-creator-replies-core.mjs';
-import {checkCreatorReplies} from './flix-creator-replies-worker.mjs';
+import {checkCreatorReplies,findReplies} from './flix-creator-replies-worker.mjs';
 import {outreachDraft} from './flix-creator-outreach.mjs';
 import {claimComment,submissionComment,readReplyTexts} from './flix-reply-verification.mjs';
 import {shouldNotifyCreator} from './flix-admin-alert-core.mjs';
@@ -57,6 +57,14 @@ test('a new answer is announced once; the operator still decides',async()=>{
  assert.equal((await run(db,answers,now+8*HOUR)).found,1);assert.deepEqual(reply(db,'a').ids,['reply-first1','reply-second']);
  db.data.set('flixCreatorOutreach/'+a,record('waiting',{updatedAt:time(now+9*HOUR)}));await run(db,answers,now+12*HOUR);assert.equal(reply(db,'a'),undefined,'set aside by the operator');
  db.data.set('flixCreatorReplies/'+a,{ids:['reply-first1'],at:1});db.data.set('flixCreatorOutreach/'+a,record('agreed'));await run(db,answers,now+16*HOUR);assert.equal(reply(db,'a'),undefined);assert.deepEqual(status(db).checked,{});
+});
+test('every notice and every page is read before saying there is no answer',async()=>{
+ const a=channel('a'),notices=Array.from({length:4},(_,i)=>thread(a,i===3?[comment('reply-fourth',a,'동의합니다')]:[],{id:'thread-'+i}));
+ assert.deepEqual((await findReplies(a,{key:'k',fetcher:youtube({[a]:notices})})).replies.map(r=>r.id),['reply-fourth']);
+ const tokens=[],paged=async url=>{const u=new URL(url),token=u.searchParams.get('pageToken');tokens.push(u.pathname.split('/').at(-1)+':'+(token||''));
+  if(u.pathname.endsWith('/comments'))return {ok:true,json:async()=>token?{items:[comment('reply-page02',a,'좋아요')]}:{items:[comment('viewer-reply',channel('b'),'우와')],nextPageToken:'c2'}};
+  return {ok:true,json:async()=>token?{items:[thread(a,[],{id:'thread-late',total:150})]}:{items:[thread(a,[],{id:'thread-first'})],nextPageToken:'t2'}}};
+ const r=await findReplies(a,{key:'k',fetcher:paged});assert.deepEqual(r.replies.map(x=>x.id),['reply-page02']);assert.deepEqual(tokens,['commentThreads:','commentThreads:t2','comments:','comments:c2']);
 });
 test('invisible notices and closed comments are told apart, and an outage keeps what is known',async()=>{
  const [a,b,c]=['a','b','c'].map(channel),db=store({['flixCreatorOutreach/'+a]:record(),['flixCreatorOutreach/'+b]:record('sent',{sentAt:time(now-HOUR)}),['flixCreatorOutreach/'+c]:record()});
