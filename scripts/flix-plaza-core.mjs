@@ -1,6 +1,6 @@
 import {matchesInitials} from '../public/flix/discovery-core.js';
-// Shared rules of the viewer plaza: the monthly vote and shareable watch lists. firestore.rules enforces the vote.
-export const CANDIDATES=8,LIST_MAX=10,LISTS_MAX=20,TITLE_MAX=30;
+// Shared rules of the viewer plaza: the monthly vote, which firestore.rules enforces, and the work search.
+export const CANDIDATES=8;
 export const workPattern=/^[a-z0-9][a-z0-9-]{0,79}$/;
 const seoul=now=>new Date(now+32400000);
 export const monthOf=now=>seoul(now).toISOString().slice(0,7);
@@ -29,26 +29,4 @@ export function voteBoard(works,counts,month,size=CANDIDATES){
 export function findWorks(works,input,limit=8){
  const plain=v=>String(v||'').normalize('NFKC').toLocaleLowerCase('ko').replace(/\s+/g,''),term=plain(input);
  return term?works.filter(w=>plain(workName(w)+w.title+w.creator).includes(term)||matchesInitials(input,[workName(w),w.title,w.creator])).slice(0,limit):[];
-}
-
-const blocked=/https?:|www\.|[a-z0-9]\.(com|net|org|kr|io|me|ly|gg|shop|site|xyz)|@|\d{2,4}[-.\s]?\d{3,4}[-.\s]?\d{4}/i;
-const rude=/씨발|시발놈|병신|개새끼|좆|ㅅㅂ|ㅄ/;
-export function listTitle(value){
- const text=String(value??'').replace(/\s+/g,' ').trim();
- if(!text||[...text].length>TITLE_MAX)throw Error('목록 이름은 1자에서 '+TITLE_MAX+'자로 써 주세요.');
- if(blocked.test(text))throw Error('목록 이름에는 링크나 연락처를 넣을 수 없습니다.');
- if(rude.test(text))throw Error('목록 이름에 쓸 수 없는 표현이 있습니다.');
- return text;
-}
-const listIds=ids=>[...new Set(ids)].filter(id=>typeof id==='string'&&workPattern.test(id)).slice(0,LIST_MAX);
-export function listPath({title,ids}){return '/plaza/?'+new URLSearchParams({t:title,w:ids.join('.')})}
-/** Anyone can write an address, so an unsuitable name is replaced instead of shown. */
-export function parseList(search){
- const p=new URLSearchParams(search),ids=listIds((p.get('w')||'').split('.'));if(!ids.length)return null;
- let title='정주행 목록';try{title=listTitle(p.get('t'))}catch{}
- return {title,ids};
-}
-export function savedLists(value){
- const seen=new Set();
- return (Array.isArray(value)?value:[]).flatMap(row=>{try{const list={title:listTitle(row?.title),ids:listIds(Array.isArray(row?.ids)?row.ids:[])},key=listPath(list);if(!list.ids.length||seen.has(key))return [];seen.add(key);return [list]}catch{return []}}).slice(0,LISTS_MAX);
 }
