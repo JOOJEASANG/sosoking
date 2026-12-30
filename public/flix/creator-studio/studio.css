@@ -352,6 +352,6 @@ html body .register-problems a[href]{display:block;min-height:0;margin:0;padding
 .register-review textarea{display:block;width:100%;margin-top:6px}
 .register-review>button{margin:0 8px 0 0}
 @media(max-width:560px){.register-form .register-video{flex-wrap:wrap;justify-content:flex-end}.register-form .register-video a{flex-basis:100%}}
-/* Rare and final, so it stays apart from the row of steps. */
-.roster-row{position:relative}
-#body .roster-row .roster-remove{position:relative;z-index:1;justify-self:start;min-height:44px;margin:0 0 -8px;padding:0 10px 0 0;border:0;background:none;color:#ffb3c0;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+/* Final, so it is the last button and coloured apart from the other steps. */
+#body .roster-tools [data-tool=remove]{border-color:#7a3a48;color:#ffb3c0}
+@media(max-width:400px){.roster-tools{gap:4px}#body .roster-tools .roster-tool{white-space:normal;word-break:keep-all;letter-spacing:-.04em}}

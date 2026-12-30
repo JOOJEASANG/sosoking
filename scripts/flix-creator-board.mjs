@@ -16,7 +16,7 @@ import {APPLIED_NOTE,REMOVED_NOTE,boardGroups,boardGuides,boardTab,creatorRows,m
 
 const el=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(text,run,cls='')=>{const b=el('button',text,cls);b.type='button';b.onclick=run;return b};
-const paths={ask:'M4 5h16v11H9l-5 4z M8 9h8 M8 12h5',answer:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',verify:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',review:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',record:'M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4',video:'M12 5v14 M5 12h14',work:'M4 5h16v14H4z M4 9h16',watch:'M8 5v14l11-7z',channel:'M3 6h18v12H3z M10 9.5l4.5 2.5-4.5 2.5z',drop:'M6 6l12 12 M18 6L6 18',stop:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M6 6l12 12',open:'M9 5h10v10 M19 5L8 16 M5 9v10h10',reload:'M20 6v5h-5 M19 11a7.5 7.5 0 1 0 1 5'};
+const paths={ask:'M4 5h16v11H9l-5 4z M8 9h8 M8 12h5',answer:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',verify:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',review:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',record:'M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4',video:'M12 5v14 M5 12h14',work:'M4 5h16v14H4z M4 9h16',watch:'M8 5v14l11-7z',channel:'M3 6h18v12H3z M10 9.5l4.5 2.5-4.5 2.5z',drop:'M6 6l12 12 M18 6L6 18',remove:'M5 7h14 M10 4h4 M7 7l1 13h8l1-13 M10 11v5 M14 11v5',stop:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M6 6l12 12',open:'M9 5h10v10 M19 5L8 16 M5 9v10h10',reload:'M20 6v5h-5 M19 11a7.5 7.5 0 1 0 1 5'};
 function icon(name){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');
  for(const [key,value] of Object.entries({viewBox:'0 0 24 24','aria-hidden':'true',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round'}))svg.setAttribute(key,value);
@@ -155,8 +155,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   const text=a?.kind==='submit'?a.title+' · 영상 '+a.count+'개':a?.kind==='work'?title+(a.live?' · 공개 중':''):works?'공개 중 '+works+'개 · '+title:a?a.url?decodeURI(a.url).replace('https://www.',''):'신청한 주소가 유튜브 채널과 맞지 않습니다':row.hidden.length?'숨긴 작품 '+row.hidden.length+'개':'공개 작품 없음';
   if(open){const link=el('a',text,'roster-public');link.href='/?work='+encodeURIComponent(open);link.target='_blank';link.rel='noopener';link.setAttribute('aria-label',text+' · 사이트에서 보기');link.append(icon('open'));info.append(link)}
   else info.append(el('span',text));
-  if(!a&&row.step.group==='mine'){const remove=button('제거',()=>act(remove,()=>removeCreator(row)),'roster-remove');remove.setAttribute('aria-label',(row.name||'제작자')+' 제거');info.append(remove)}
-  const tools=el('div','','roster-tools');for(const key of toolKeys(row))tools.append(tool(row,key));
+  const tools=el('div','','roster-tools');for(const key of [...toolKeys(row),...(!a&&row.step.group==='mine'?['remove']:[])])tools.append(tool(row,key));
   box.append(head,info,tools);
   if(row.reply)box.append(replyBox(row.reply));
   if(copied.has(row.key)){
@@ -177,7 +176,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   return ['ask','answer','video','channel'];
  }
  function tool(row,key){
-  const a=row.application,label={ask:a?'확인 댓글':'안내문',answer:row.applied?'동의 확인':'답변 기록',verify:'번호 확인',review:'신청 확인',record:'기록',video:a||!row.works.length?'영상 등록':'영상 추가',work:'작품 열기',watch:'영상 보기',channel:'채널',drop:'제외',stop:'공개 중단'}[key];
+  const a=row.application,label={ask:a?'확인 댓글':'안내문',answer:row.applied?'동의 확인':'답변 기록',verify:'번호 확인',review:'신청 확인',record:'기록',video:a||!row.works.length?'영상 등록':'영상 추가',work:'작품 열기',watch:'영상 보기',channel:'채널',drop:'제외',remove:'제거',stop:'공개 중단'}[key];
   const address={video:row.registered&&'/admin/?channel='+encodeURIComponent(row.channelId),work:'/admin/?work='+encodeURIComponent(row.hidden[0]?.id||''),watch:a?.videoId&&'https://www.youtube.com/watch?v='+a.videoId,channel:row.channelId?officialChannelLink(row.channelId):a?.url}[key];
   const item=address?el('a','','roster-tool'):button('',()=>run[key](row,item),'roster-tool');
   if(address){item.href=address;if(['watch','channel'].includes(key)){item.target='_blank';item.rel='noopener noreferrer'}}
@@ -196,6 +195,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
    }}));
    render();
   }),
+  remove:(row,b)=>act(b,()=>removeCreator(row)),
   answer:row=>openAnswer(row),record:row=>openAnswer(row),
   verify:(row,b)=>act(b,()=>openNumber(row)),
   review:(row,b)=>act(b,()=>openSubmission(row)),

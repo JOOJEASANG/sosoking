@@ -338,9 +338,10 @@ try{
  // Links from other pages open one creator or one record list; without the public list nothing is guessed.
  // Removing a creator deletes the works for good, one creator at a time, and leaves the undo record.
  for(const width of [320,390,1280]){
-  const page=await openCreators(answered,{width,path:'?tab=mine'}),target=page.locator('.roster-row').filter({hasText:'m 제작자'}),remove=target.getByRole('button',{name:'m 제작자 제거',exact:true});
+  const page=await openCreators(answered,{width,path:'?tab=mine'}),target=page.locator('.roster-row').filter({hasText:'m 제작자'}),remove=target.getByRole('button',{name:'제거 · m 제작자',exact:true});
   await remove.evaluate(x=>x.scrollIntoView({block:'center'}));const box=await remove.boundingBox();assert.ok(box.height>=44&&box.width>=36,'remove touch size at '+width);
-  assert.ok(await target.evaluate(x=>{const r=x.querySelector('.roster-remove').getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+4);return !!hit?.closest('.roster-remove')}),'the link above must not cover the button at '+width);
+  const five=await target.locator('.roster-tool').evaluateAll(all=>all.map(x=>({label:x.textContent,top:x.getBoundingClientRect().top,fits:x.scrollWidth<=x.clientWidth&&x.lastElementChild.getBoundingClientRect().width<=x.clientWidth})));
+  assert.equal(five.length,5);assert.equal(five[4].label,'제거');assert.equal(new Set(five.map(x=>x.top)).size,1,'five buttons share one line at '+width);assert.ok(five.every(x=>x.fits),'button labels fit at '+width+JSON.stringify(five));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(shots)await page.screenshot({path:shots+'/remove-'+width+'.png'});
   if(width===1280){page.removeAllListeners('dialog');page.once('dialog',d=>{assert.match(d.message(),/작품 1개를 홈페이지에서 삭제/);void d.dismiss()});await remove.click();assert.equal(await target.count(),1);page.on('dialog',d=>d.accept())}
   await remove.click();await target.waitFor({state:'detached'});
