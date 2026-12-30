@@ -692,6 +692,33 @@ service cloud.firestore {
     && request.resource.data.updatedAt == request.time;
   }
   // END FLIX CREATOR TOOLS
+  // BEGIN FLIX CREATOR WORKS
+  // A verified creator applies with own videos. Only the operator publishes, and the record id allows three a day.
+  match /flixCreatorWorks/{id} {
+   function ownWork() { return verifiedGoogle() && resource.data.uid == request.auth.uid; }
+   function validWork(d) {
+    let slot = request.auth.uid + '_' + string(flixDay()) + '_';
+    return activeCreator() && id in [slot + '1', slot + '2', slot + '3']
+     && d.keys().hasOnly(['uid','channelId','kind','workId','title','form','genre','description','videos','state','reply','createdAt','updatedAt'])
+     && d.uid == request.auth.uid && d.channelId == creatorRole(request.auth.uid).channelId
+     && d.videos is string && d.videos.matches('^[A-Za-z0-9_-]{11}( [A-Za-z0-9_-]{11}){0,29}$')
+     && studioText(d.title,120) && d.title.size() > 0 && studioText(d.genre,80) && studioText(d.description,500)
+     && ((d.kind == 'new' && d.workId == '' && d.form in ['single','ongoing','finished'] && d.genre.size() > 0 && d.description.size() > 0)
+      || (d.kind == 'episodes' && d.workId.matches('^[a-z0-9][a-z0-9-]{0,79}$') && d.form in ['ongoing','finished']))
+     && d.state == 'pending' && d.reply == '' && d.createdAt == request.time && d.updatedAt == request.time
+     && getAfter(/databases/$(database)/documents/flixCreatorConsent/$(d.channelId)).data.state == 'agreed';
+   }
+   allow get: if flixAdmin() || ownWork();
+   allow list: if (flixAdmin() || ownWork()) && request.query.limit <= 30;
+   allow create: if validWork(request.resource.data);
+   allow update: if flixAdmin() && resource.data.state == 'pending'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','reply','workId','updatedAt'])
+    && request.resource.data.state in ['approved','declined'] && studioText(request.resource.data.reply,300)
+    && (request.resource.data.state == 'approved' || request.resource.data.reply.size() > 0)
+    && request.resource.data.workId.matches('^[a-z0-9-]{0,80}$') && request.resource.data.updatedAt == request.time;
+   allow delete: if ownWork() && resource.data.state == 'pending';
+  }
+  // END FLIX CREATOR WORKS
   // BEGIN FLIX CREATOR REPLIES
   // Answers found on YouTube by the scheduled worker. Browsers can never write them.
   match /flixCreatorReplies/{id} {

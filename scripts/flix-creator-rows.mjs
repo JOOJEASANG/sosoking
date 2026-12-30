@@ -6,13 +6,13 @@ const CHANNEL=/^UC[A-Za-z0-9_-]{22}$/;
 export const APPLIED_NOTE='제작자 신청';
 export const boardGroups={applied:'제작자가 먼저 신청',mine:'내가 먼저 등록',done:'완료',stopped:'거절·철회'};
 export const boardGuides={
- applied:'확인 댓글 → 동의 확인 → 영상 등록 순서입니다. 색칠된 버튼만 차례로 누르세요.',
+ applied:'확인 댓글 → 동의 확인 → 영상 등록 순서입니다. 제작자 공간에서 온 등록 신청은 내용 확인만 하면 공개됩니다.',
  mine:'영상 등록 → 안내문 → 답변 기록 순서입니다. 유튜브 답글은 자동으로 찾아 맨 위에 보여드립니다.',
  done:'동의도 받고 영상도 공개한 제작자입니다.',
  stopped:'소개를 원하지 않는 제작자입니다. 작품은 숨기고 다시 공개하지 않습니다.'
 };
 /** Addresses from before the lists were merged still open the matching group. */
-const oldTabs=new Map([['claims','applied'],['consent','stopped']]);
+const oldTabs=new Map([['claims','applied'],['works','applied'],['consent','stopped']]);
 export function boardTab(tab){return Object.hasOwn(boardGroups,tab||'')?tab:oldTabs.get(tab)||''}
 
 /** A refusal on either record wins, exactly like the check that runs before every publication. */
@@ -42,6 +42,7 @@ export function claimAddress(claim){
 /** What is left for one creator: the group, whose turn it is, and the single button to press next. */
 export function creatorStep(row){
  const a=row.application,step=(group,label,next='',turn=next?'me':'none')=>({group,label,next,turn});
+ if(a?.kind==='submit')return step('applied','등록 신청 확인할 차례','review');
  if(a?.kind==='studio'&&!a.url)return step('applied','주소를 확인할 수 없음','drop');
  if(a?.kind==='studio')return a.asked?step('applied','답변 기다리는 중','verify','them'):step('applied','확인 댓글 남길 차례','ask');
  if(a&&row.consent==='agreed')return step('applied','영상 등록할 차례','video');
@@ -63,7 +64,7 @@ const blank=(found={})=>({channelId:CHANNEL.test(found.channelId||'')?found.chan
  * Joins the public list with the private records. A pending application is its own row;
  * one whose creator agreed and whose video is public has nothing left and is returned as finished.
  */
-export function creatorRows({items=[],channels=[],manual=new Map(),online=new Map(),applications=[],claims=[],videos=new Map(),asked={},replies=new Map()}={}){
+export function creatorRows({items=[],channels=[],manual=new Map(),online=new Map(),applications=[],claims=[],submissions=[],videos=new Map(),asked={},replies=new Map()}={}){
  const {missing=[],failed=[]}=replies.get('status')||{};
  const rows=new Map(),owners=videoOwners(items),waiting=[],finished=[],covered=new Set();
  for(const c of channels)rows.set(c.id,{...blank({channelId:c.id,name:c.name}),key:c.id,url:c.url||'',registered:true,studio:!!c.ownerUid,applied:!!c.ownerUid,application:null,at:c.at||0});
@@ -92,6 +93,8 @@ export function creatorRows({items=[],channels=[],manual=new Map(),online=new Ma
   const url=claimAddress(c),base=url&&(rows.get(c.key)||[...rows.values()].find(row=>claimAddress({key:c.key,url:row.url})));
   waiting.push({...base||blank(url?{channelId:c.key,name:url.includes('/@')?decodeURIComponent(url.split('/').pop()):''}:{}),key:'studio:'+c.id,at:c.at||0,application:{kind:'studio',id:c.id,url,code:c.code,asked:!!asked[c.id]}});
  }
+ // A verified creator's own registration needs one look, whatever else is going on with the channel.
+ for(const s of submissions){const base=rows.get(s.channelId);waiting.push({...base||blank({channelId:s.channelId}),key:'submit:'+s.id,at:s.at||0,application:{kind:'submit',id:s.id,title:s.title,work:s.kind,count:s.count}})}
  const list=[...waiting,...[...rows.values()].filter(row=>!covered.has(row.key))].map(row=>({...row,step:creatorStep(row)}));
  // An answer comes first, then what waits for the operator, then the newest.
  const order=row=>row.reply?-1:['me','them','none'].indexOf(row.step.turn);

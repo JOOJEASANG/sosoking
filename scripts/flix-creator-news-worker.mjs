@@ -11,11 +11,11 @@ export async function dispatchCreatorNews(db,{send=x=>getMessaging().send(x)}={}
   if(typeof data.token!=='string'||data.token.length<20||data.token.length>4096||!data.updatedAt?.toMillis)continue;
   const stateRef=db.doc('flixCreatorPushState/'+uid),prior=(await stateRef.get()).data(),since=prior?.registeredAt===data.updatedAt.toMillis()?prior.at:data.updatedAt.toMillis();
   const one=async name=>(await db.doc(name+'/'+uid).get()).data();
-  const rows=async(field,value)=>(await db.collection('flixStudioRequests').where(field,'==',value).orderBy('__name__').limit(300).get()).docs.map(d=>d.data());
+  const rows=async(field,value,name='flixStudioRequests')=>(await db.collection(name).where(field,'==',value).orderBy('__name__').limit(300).get()).docs.map(d=>d.data());
   const [role,claim]=await Promise.all([one('flixCreatorRoles'),one('flixCreatorClaims')]);
   // A closed studio still hears about its own channel verification, nothing else.
-  const [requests,inbox,review,feedback]=role?.enabled?await Promise.all([rows('uid',uid),rows('inbox',role.channelId),one('flixCreatorReviews'),one('flixCreatorFeedback')]):[];
-  const news=creatorNews({claim,requests,inbox,review,feedback},since);
+  const [requests,inbox,works,review,feedback]=role?.enabled?await Promise.all([rows('uid',uid),rows('inbox',role.channelId),rows('uid',uid,'flixCreatorWorks'),one('flixCreatorReviews'),one('flixCreatorFeedback')]):[];
+  const news=creatorNews({claim,requests,inbox,works,review,feedback},since);
   if(!news.length)continue;
   const current=await sub.ref.get();if(!current.exists||current.data().token!==data.token)continue;
   await send({token:data.token,data:{kind:'sosoking-creator-news',count:String(Math.min(news.length,999))},webpush:{headers:{TTL:'86400',Urgency:'normal'}}});

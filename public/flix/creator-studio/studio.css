@@ -306,3 +306,49 @@ html:not([data-workspace]) .hero .creator-rights-access .studio-nav-glyph{color:
 .creator-news button{min-height:44px}
 #creatorWorkspaceNav .creator-news-count{min-width:20px;padding:1px 6px;border-radius:10px;background:#c22f4e;color:#fff;font-size:12px;line-height:18px;text-align:center}
 .studio-numbers{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+
+/* Works a creator registers, and the operator's look at them. */
+.creator-register{margin:14px 0 20px;padding:16px;border:1px solid #303641;border-radius:6px;background:#171b23}
+.creator-register h2{margin:0 0 6px;font-size:19px}
+.creator-register h3{margin:18px 0 8px;font-size:16px;overflow-wrap:anywhere}
+.creator-register p{margin:0 0 10px;color:#c0c6d2;font-size:14px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+.creator-register .studio-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:420px}
+#body .creator-register button{min-height:44px;margin:0;font-size:14px}
+#body .creator-register button[aria-pressed=true]{border-color:#e3647b;background:#482632;color:#ffd1da}
+#body .creator-register button[data-tone=primary]{width:100%;max-width:320px;min-height:48px;font-size:15px}
+#body>.creator-register form,#body .register-form{margin:14px 0 0;padding:14px 0 0;border:0;border-top:1px solid #303641;border-radius:0;background:none;max-width:760px}
+.register-form>label,.register-rest>label:not(.register-check){display:grid;gap:6px;margin:0 0 14px;color:#eef1f7;font-size:14px;font-weight:650}
+.register-form :is(textarea,select,input:not([type=checkbox])){width:100%;min-width:0;margin:0;font-weight:400}
+.register-form small{color:#a9b0be;font-weight:400;word-break:keep-all}
+.register-form .studio-message{margin:10px 0 0}
+.register-form .studio-message:empty{display:none}
+.register-rest:empty{display:none}
+.register-check{display:flex;gap:10px;align-items:flex-start;min-height:44px;margin:10px 0;font-size:14px;line-height:1.6;word-break:keep-all}
+.register-check input{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:#d8425f}
+.register-genres{display:flex;flex-wrap:wrap;gap:6px;min-width:0;margin:0 0 14px;padding:0;border:0}
+.register-genres legend{padding:0;margin-bottom:6px;font-size:14px;font-weight:650}
+#body .register-genres label{position:relative;display:inline-flex;margin:0}
+.register-genres input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.register-genres span{display:flex;align-items:center;min-height:44px;padding:0 13px;border:1px solid #414754;border-radius:4px;background:#20242e;font-size:14px}
+.register-genres input:checked+span{border-color:#e3647b;background:#482632;color:#ffd1da}
+.register-genres input:disabled+span{opacity:.45}
+.register-genres input:focus-visible+span{outline:2px solid #ff9aad;outline-offset:2px}
+.register-videos,.register-problems,.register-notes{margin:0 0 14px;padding:0;list-style:none}
+.register-video{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #ffffff14}
+.register-video a{display:flex;flex:1;gap:10px;align-items:center;min-width:0;min-height:54px;color:#eef1f7;font-size:14px;line-height:1.5;text-decoration:none;overflow-wrap:anywhere}
+.register-video a:hover span{text-decoration:underline}
+.register-video img{display:block;flex:none;width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:4px;background:#20242e}
+.register-video span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.register-problems li{display:grid;gap:2px;padding:8px 0;border-bottom:1px solid #ffffff14;font-size:14px;overflow-wrap:anywhere}
+html body .register-problems a[href]{display:block;min-height:0;margin:0;padding:0;border:0;background:none;color:#eef1f7;font-size:14px;text-align:left;text-decoration:underline;text-underline-offset:3px}
+.register-problems span{color:#ffbcc8;word-break:keep-all}
+.register-notes{padding:10px 12px 10px 28px;border-radius:4px;background:#3a2f1c;color:#ffe2b0;list-style:disc;font-size:14px;line-height:1.6;word-break:keep-all}
+.register-terms ul{margin:0 0 12px;padding-left:20px;color:#c0c6d2;font-size:14px;line-height:1.6;word-break:keep-all}
+.register-list{display:grid;gap:8px}
+.register-list article{margin:0;padding:12px}
+.register-list h3{margin:6px 0 2px}
+.register-list article p{margin:0 0 6px}
+.register-review{width:min(620px,calc(100% - 28px))}
+.register-review textarea{display:block;width:100%;margin-top:6px}
+.register-review>button{margin:0 8px 0 0}
+@media(max-width:560px){.register-form .register-video{flex-wrap:wrap;justify-content:flex-end}.register-form .register-video a{flex-basis:100%}}
