@@ -692,6 +692,13 @@ service cloud.firestore {
     && request.resource.data.updatedAt == request.time;
   }
   // END FLIX CREATOR TOOLS
+  // BEGIN FLIX CREATOR REPLIES
+  // Answers found on YouTube by the scheduled worker. Browsers can never write them.
+  match /flixCreatorReplies/{id} {
+   allow get: if flixAdmin();
+   allow list: if flixAdmin() && request.query.limit <= 30;
+  }
+  // END FLIX CREATOR REPLIES
   // BEGIN FLIX CREATOR QUESTIONS
   // A creator opens the board first. Public questions never contain an account identifier.
   function questionLine(v, low, high) {
