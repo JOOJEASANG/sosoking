@@ -8,11 +8,25 @@ export const clean=(value,max)=>typeof value==='string'?value.trim().slice(0,max
 export const storyFields={hook:60,point:150,entry:60,news:120,answer1:300,answer2:300};
 export const storyText=d=>Object.fromEntries(Object.entries(storyFields).map(([k,n])=>[k,clean(d?.[k],n)]));
 export const monthOf=(time=Date.now())=>new Date(time+32400000).toISOString().slice(0,7);
+// A dated notice is kept inside the reviewed news text as "2027-01-15 공개 예정 · 설명".
+const premiereForm=/^(\d{4}-\d{2}-\d{2}) 공개 예정(?: · (.*))?$/s,koreanDay=now=>new Date(now+32400000).toISOString().slice(0,10);
+export const premiereNote=100;
+export const joinPremiere=(date,note)=>date?date+' 공개 예정'+(note?' · '+note:''):note;
+export function premiereOf(news){
+ const m=premiereForm.exec(news||'');if(!m)return null;
+ const at=new Date(m[1]+'T00:00:00Z');
+ return Number.isFinite(at.getTime())&&at.toISOString().slice(0,10)===m[1]?{date:m[1],note:m[2]||''}:null;
+}
+export const premiereDay=date=>{const d=new Date(date+'T00:00:00Z');return d.getUTCMonth()+1+'월 '+d.getUTCDate()+'일('+'일월화수목금토'[d.getUTCDay()]+')'};
+export const newsText=news=>{const p=premiereOf(news);return p?premiereDay(p.date)+' 공개 예정'+(p.note?' · '+p.note:''):news};
+export const upcomingWorks=(works,now=Date.now())=>works.flatMap(w=>{const p=premiereOf(getStory(w,now)?.news);return p?[{w,...p}]:[]}).sort((a,b)=>a.date.localeCompare(b.date)||a.w.title.localeCompare(b.w.title));
 export function getStory(work,now=Date.now()){
  const s=work?.creatorStory;
  if(!s||work.hidden||!work.sourceChannelId||work.sourceChannelId!==s.channelId)return null;
  const pick=Object.hasOwn(picks,s.pick)&&(s.pick!=='month'||s.month===monthOf(now))?s.pick:'';
- return {...storyText(s),pick,reason:pick?clean(s.reason,180):'',profile:/^[a-f0-9-]{36}$/.test(s.profile||'')?s.profile:''};
+ const text=storyText(s),dated=premiereOf(text.news);
+ if(dated&&dated.date<koreanDay(now))text.news='';
+ return {...text,pick,reason:pick?clean(s.reason,180):'',profile:/^[a-f0-9-]{36}$/.test(s.profile||'')?s.profile:''};
 }
 export function reviewedStory(work,request,selection,profile='',now=Date.now()){
  if(!work||work.hidden||!request.channelId||work.sourceChannelId!==request.channelId||work.id!==request.workId)throw Error('공개 작품과 인증 채널을 다시 확인하세요.');

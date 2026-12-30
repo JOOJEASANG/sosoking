@@ -293,3 +293,10 @@ html:not([data-workspace]) .hero .creator-rights-access .studio-nav-glyph{color:
  .hero .creator-rights-access a{flex-direction:column;justify-content:flex-start;gap:6px;min-height:76px;padding:11px 4px}
  .hero .creator-rights-access a span{font-size:13px}
 }
+
+/* New answers and the optional alert switch */
+.creator-news{border:1px solid #3f6f68;border-radius:12px;background:#16282a;padding:14px 16px;margin:0 0 14px}
+.creator-news h2{font-size:18px;margin:0 0 6px}.creator-news ul{margin:0 0 10px;padding-left:20px}.creator-news li,.creator-news p{word-break:keep-all;overflow-wrap:anywhere}
+.creator-news button{min-height:44px}
+#creatorWorkspaceNav .creator-news-count{min-width:20px;padding:1px 6px;border-radius:10px;background:#c22f4e;color:#fff;font-size:12px;line-height:18px;text-align:center}
+.studio-numbers{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}

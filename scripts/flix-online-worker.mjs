@@ -1,4 +1,5 @@
 import {publishReports} from './flix-studio-reports.mjs';
+import {dispatchCreatorNews} from './flix-creator-news-worker.mjs';
 import {runDaily,dailyPlan} from './flix-operator-daily.mjs';
 import {channelRenamePlan,channelNamePatches} from './flix-channel-name-sync.mjs';
 import {processConsentWithdrawals} from './flix-consent-withdrawal-worker.mjs';
@@ -204,6 +205,7 @@ try{
   if(await runDaily(db,authorizedOwner,now))await scanStateRef.set({operationsDay:dailyPlan(now).day},{merge:true});
  }
 }catch(e){operationFailed=true;console.error('Daily operations failed',e.code||'unknown')}
+try{await dispatchCreatorNews(db)}catch(e){console.log('Creator answer check failed:',String(e.code||'unknown').slice(0,100))}
 try{await dispatchAdminAlerts(db,authorizedOwner)}catch(e){console.log('Admin notification check failed:',String(e.code||'unknown').slice(0,100))}
 const result=latestScan||{};
 const logTime=value=>value?.toDate?.().toISOString()||null;

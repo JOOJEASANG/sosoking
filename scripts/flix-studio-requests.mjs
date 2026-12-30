@@ -1,7 +1,7 @@
 import {collection,doc,getDocsFromServer,where,query,limit,orderBy,documentId,startAfter,writeBatch,serverTimestamp,runTransaction} from 'firebase/firestore';
 import {validateCatalog} from './flix-catalog-validation.mjs';
 import {cachePublicValue,CATALOG_CACHE} from '../public/flix/data-cache.js';
-import {requestKinds,requestStates,questions,picks,socialUrl,reviewedStory,storyText,getStory,monthOf} from '../public/flix/creator-stories.js';
+import {newsText,requestKinds,requestStates,questions,picks,socialUrl,reviewedStory,storyText,getStory,monthOf} from '../public/flix/creator-stories.js';
 import {node,button,field,select,announce,saveAction} from '../public/flix/creator-studio/promotion.js';
 const tickets='flixStudioRequests';
 const display=w=>w?.displayTitle||w?.title||'';
@@ -38,7 +38,7 @@ function describe(root,d,w){
  const stamp=d.createdAt?.toDate?.().toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'})||'';
  root.append(node('h3',[requestKinds[d.kind],display(w)||d.workId,stamp].filter(Boolean).join(' · ')));
  if(isArticle(d))for(const [key,label] of [['hook','한 줄 소개'],['point','관전 포인트'],['entry','시청 순서'],['news','연재 소식'],['answer1',questions[0]],['answer2',questions[1]]]){
-  if(d[key])root.append(node('strong',label),node('p',d[key]));
+  if(d[key])root.append(node('strong',label),node('p',key==='news'?newsText(d[key]):d[key]));
  }
  if(d.body)root.append(node('p',(isArticle(d)?'비공개 메모 · ':'')+d.body));
  if(d.reply)root.append(node('p','답변 · '+d.reply,'studio-message'));

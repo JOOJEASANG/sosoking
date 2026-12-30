@@ -45,7 +45,11 @@ async function start(){
  });
 }
 accept.onclick=()=>{
- try{localStorage.setItem(KEY,VERSION)}catch{}
+ try{
+  localStorage.setItem(KEY,VERSION);
+  // Statistics stay off unless this separate box was ticked by the visitor.
+  if(document.getElementById('viewerConsentStats').checked){localStorage.setItem('sosoking.flix.analyticsConsent','true');localStorage.setItem('sosoking.flix.analyticsScope','"visits1"')}
+ }catch{}
  accept.disabled=true;
  status.textContent='서비스 연결 중…';
  void start();

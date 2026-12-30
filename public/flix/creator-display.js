@@ -1,4 +1,4 @@
-import {getStory,picks,questions,reactions} from './creator-stories.js';
+import {getStory,newsText,picks,questions,reactions} from './creator-stories.js';
 const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text||'';return n};
 export function studioLink(profile){
  const a=el('a','제작자 공식 소개');a.href='/creator-studio/?id='+encodeURIComponent(profile);return a;
@@ -18,7 +18,7 @@ export function showStory(parent,w){
  if(s.pick){
   parent.append(el('strong',picks[s.pick]),el('p',s.reason));
  }
- for(const [name,value] of [['관전 포인트',s.point],['추천 시청 순서',s.entry],['연재 소식',s.news]]){
+ for(const [name,value] of [['관전 포인트',s.point],['추천 시청 순서',s.entry],['연재 소식',newsText(s.news)]]){
   if(value)parent.append(el('strong',name),el('p',value));
  }
  appendInterview(parent,s);

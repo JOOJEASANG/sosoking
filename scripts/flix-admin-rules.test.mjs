@@ -448,3 +448,26 @@ test('viewer plaza: one private anonymous ballot a month, counted only together 
  await env.withSecurityRulesDisabled(c=>updateDoc(ballot(c.firestore(),'p3'),{updatedAt:Timestamp.fromMillis(Date.now()-60000)}));
  await assertSucceeds(saveVote(as('p3'),'p3','work-a'));assert.deepEqual(await counts(),{'work-a':2,'work-b':1});
 });
+test('YouTube moves are write-once private rows and answer alerts belong to one verified creator',async()=>{
+ const day=Math.floor((Date.now()+32400000)/86400000),anonymous={firebase:{sign_in_provider:'anonymous'}},browser=env.authenticatedContext('mover',anonymous).firestore();
+ const row=(db,target,{uid='mover',d=day,extra={}}={})=>setDoc(doc(db,'flixYoutubeVisits',uid+'_'+d+'_'+target),{uid,day:d,target,updatedAt:serverTimestamp(),...extra});
+ await assertSucceeds(row(browser,'work-one'));await assertSucceeds(row(browser,'UC'+'m'.repeat(22)));
+ await assertFails(row(browser,'work-one'));await assertFails(row(browser,'BAD ID'));await assertFails(row(browser,'work-two',{d:day-1}));await assertFails(row(browser,'work-two',{uid:'other'}));await assertFails(row(browser,'work-two',{extra:{note:'x'}}));
+ await assertFails(row(studioUser('mover'),'work-two'));await assertFails(row(env.unauthenticatedContext().firestore(),'work-two'));
+ const saved=doc(browser,'flixYoutubeVisits','mover_'+day+'_work-one');await assertFails(getDoc(saved));await assertFails(deleteDoc(saved));await assertFails(getDocs(collection(browser,'flixYoutubeVisits')));
+ const device=(db,uid='push-creator')=>doc(db,'flixCreatorPushSubscriptions',uid),mine=studioUser('push-creator'),data={token:'t'.repeat(40),updatedAt:serverTimestamp()};
+ await assertSucceeds(setDoc(device(mine),data));await assertSucceeds(getDoc(device(mine)));
+ await assertFails(setDoc(device(mine),{...data,note:'x'}));await assertFails(setDoc(device(mine),{...data,token:'short'}));await assertFails(setDoc(device(mine,'other'),data));
+ await assertFails(getDoc(device(studioUser('someone'))));await assertFails(setDoc(device(browser,'mover'),data));await assertFails(getDocs(collection(mine,'flixCreatorPushSubscriptions')));
+ await assertSucceeds(deleteDoc(device(mine)));
+});
+test('an answer to the oldest of many requests still reaches its creator',async()=>{
+ const {loadCreatorNews}=await import('./flix-creator-news.mjs'),uid='busy-creator',channel='UC'+'b'.repeat(22);
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore(),batch=writeBatch(db);
+  batch.set(doc(db,'flixCreatorRoles',uid),{enabled:true,name:'제작자',channelId:channel});
+  for(let i=0;i<41;i++)batch.set(doc(db,'flixStudioRequests','90000000000'+String(i).padStart(2,'0')+'-'+'a'.repeat(20)),{uid,channelId:channel,inbox:'',kind:'fix',state:i===40?'completed':'pending',reply:i===40?'고쳤습니다.':'',updatedAt:Timestamp.now()});
+  await batch.commit();
+ });
+ assert.deepEqual((await assertSucceeds(loadCreatorNews(studioUser(uid),uid,channel))).map(x=>x.text),['작품 정보 정정 · 처리 완료']);
+});
