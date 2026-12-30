@@ -1,8 +1,8 @@
 import {getMessaging} from 'firebase-admin/messaging';
 import {FieldPath} from 'firebase-admin/firestore';
 import {alertKinds,shouldNotifyCreator} from './flix-admin-alert-core.mjs';
-// Rights reports gain updatedAt only when the worker has processed them.
-const workerKinds={...alertKinds,rights:['flixSubmissions']};
+// Rights reports gain updatedAt only when the worker has processed them. Replies are written by the worker itself.
+const workerKinds={...alertKinds,rights:['flixSubmissions'],replies:['flixCreatorReplies']};
 // Read only new/changed records since this device enrolled; cap batches and resume.
 export async function dispatchAdminAlerts(db,authorizedOwner,{send=x=>getMessaging().send(x)}={}){
  if(process.env.FLIX_PUSH_ENABLED!=='true')return;

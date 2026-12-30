@@ -230,6 +230,22 @@ try{
   flixCreatorClaims:{member:{key:'@studio',url:'https://www.youtube.com/@studio',code:'0a1b2c3d-0000-4000-8000-000000000000',state:'pending',updatedAt:before}}
  });
  const youtube={videos:[{id:'newvideo001',snippet:{title:'새로 신청한 영상',channelId:channelOf('n'),channelTitle:'n 제작자'}}],channels:[{id:channelOf('s'),snippet:{title:'s 제작자'}}]};
+ const shots=process.env.TOOL_SHOTS,answered=sampleRecords(),sentRecord=letter=>[channelOf(letter),{name:letter+' 제작자',state:'sent',method:'channel',note:'',sentAt:before,updatedAt:before,promoPostedAt:null}];
+ answered.flixPublic.catalog.json=JSON.stringify(['m','r','w','q'].map(l=>sampleWork('work-'+l,l)));answered.flixCreatorChannels=Object.fromEntries(['m','r','w','q'].map(sampleChannel));answered.flixSubmissions={};answered.flixCreatorClaims={};answered.flixCreatorConsent={};
+ answered.flixCreatorOutreach=Object.fromEntries(['r','w','q'].map(sentRecord));
+ answered.flixCreatorReplies={[channelOf('r')]:{ids:['thread.reply-1'],videoId:'abcdefghijk',at:before.ts+3600000,seenAt:before.ts,updatedAt:before},status:{checkedAt:before,checked:{},missing:[channelOf('w')],failed:[]}};
+ for(const width of [320,390,1280]){
+  const inbox=await openCreators(answered,{width,path:'?tab=mine',youtube:{comments:[{id:'thread.reply-1',snippet:{textDisplay:'네, 소개 동의합니다 <b>감사합니다</b>'}}]}}),rows=inbox.locator('.roster-row'),part=name=>inbox.locator('.roster-parts button').filter({hasText:name});
+  assert.equal(await rows.count(),2);assert.match(await rows.first().textContent(),/r 제작자답글 도착/);assert.match(await rows.first().locator('.roster-reply p').textContent(),/동의합니다 <b>/);assert.equal(await rows.first().locator('.roster-reply a').getAttribute('href'),'https://www.youtube.com/watch?v=abcdefghijk&lc=thread.reply-1');
+  assert.match(await inbox.locator('.roster-guide').first().textContent(),/마지막 확인: 12월 20일/);if(shots)await inbox.screenshot({path:shots+'/v-replies-'+width+'.png'});
+  await part('답변 기다리는 중').click();assert.equal(await rows.count(),2);assert.match(await rows.filter({hasText:'w 제작자'}).textContent(),/유튜브에 보이지 않습니다/);assert.doesNotMatch(await rows.filter({hasText:'q 제작자'}).textContent(),/보이지 않습니다/);
+  assert.ok(await inbox.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(shots&&width===390)await inbox.screenshot({path:shots+'/v-waiting.png'});
+  await part('할 일').click();await rows.first().locator('[data-next]').click();if(shots&&width===390)await inbox.screenshot({path:shots+'/v-answer.png'});
+  const choose=name=>inbox.locator('.roster-answer').getByRole('button',{name}).click(),kept=()=>inbox.evaluate(id=>window.adminFixture.records.flixCreatorOutreach[id],channelOf('r'));
+  if(width===320){await choose(/더 기다리기/);await inbox.locator('.roster-answer').waitFor({state:'detached'});assert.equal((await kept()).state,'waiting');assert.equal(await part('답변 기다리는 중').locator('b').textContent(),'3');assert.equal(await inbox.locator('.roster-reply').count(),0)}
+  else{await choose('동의했어요');await inbox.locator('.roster-answer').waitFor({state:'detached'});assert.equal((await kept()).state,'agreed');assert.match((await kept()).note,/동의 확인 · https:\/\/www\.youtube\.com\/watch\?v=abcdefghijk&lc=thread\.reply-1$/)}
+  await inbox.close();
+ }
  const creators=await openCreators(sampleRecords(),{youtube});
  const saved=(col,id)=>creators.evaluate(([col,id])=>window.adminFixture.records[col]?.[id],[col,id]),publicWorks=async()=>JSON.parse((await saved('flixPublic','catalog')).json);
  const group=name=>creators.locator('.roster-groups button').filter({hasText:name}),row=name=>creators.locator('.roster-row').filter({hasText:name}),next=name=>row(name).locator('[data-next]'),tool=(name,label)=>row(name).locator('.roster-tool').filter({hasText:label});

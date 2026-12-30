@@ -32,6 +32,17 @@ export async function resolveApplicationVideos(ids,{fetcher=(...a)=>fetch(...a)}
   found.set(id,{channelId:snippet.channelId,name:String(snippet.channelTitle||'').trim().slice(0,120)||'제작자',title:String(snippet.title||'').trim()});
  return found;
 }
+/** The words of the found replies, read from YouTube each time and never saved. */
+export async function readReplyTexts(ids,{fetcher=(...a)=>fetch(...a)}={}){
+ const wanted=[...new Set(ids)].filter(id=>/^[A-Za-z0-9_.-]{10,120}$/.test(id)),found=new Map(),key=wanted.length?await publicKey(fetcher):'';
+ for(let i=0;key&&i<wanted.length;i+=50){
+  const url=new URL('https://www.googleapis.com/youtube/v3/comments');
+  url.search=new URLSearchParams({part:'snippet',id:wanted.slice(i,i+50).join(','),textFormat:'plainText',fields:'items(id,snippet(textDisplay))',key}).toString();
+  const response=await fetcher(url).catch(()=>null),data=response?.ok?await response.json().catch(()=>null):null;
+  for(const {id,snippet} of data?.items||[])if(wanted.includes(id))found.set(id,String(snippet?.textDisplay||'').trim().slice(0,500));
+ }
+ return found;
+}
 /** Resolve the applicant's channel address through the official API with the existing restricted browser key. */
 export async function resolveClaimChannel(claim,{fetcher=(...a)=>fetch(...a)}={}){
  const key=String(claim?.key||''),byId=/^UC[A-Za-z0-9_-]{22}$/.test(key);

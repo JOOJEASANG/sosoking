@@ -74,6 +74,12 @@ test('the creators list can read every group and save an agreement, a notice and
  refusal.set(catalog,{json:'[]',revision,updatedAt:serverTimestamp()});refusal.set(doc(admin,'flixAutomation','catalogSignal'),{revision,updatedAt:serverTimestamp()});refusal.set(ref,{...record('withdrawn'),sentAt});
  await assertSucceeds(refusal.commit());assert.equal((await getDoc(ref)).data().state,'withdrawn');
 });
+test('found creator replies are read by the operator only and written by no browser',async()=>{const admin=env.authenticatedContext('owner').firestore(),other=env.authenticatedContext('ordinary').firestore(),guest=env.unauthenticatedContext().firestore(),ref=db=>doc(db,'flixCreatorReplies','UC'+'r'.repeat(22));
+ await env.withSecurityRulesDisabled(c=>setDoc(ref(c.firestore()),{ids:['reply'],at:1}));
+ await assertSucceeds(getDoc(ref(admin)));await assertSucceeds(getDocs(query(collection(admin,'flixCreatorReplies'),limit(30))));await assertFails(getDocs(collection(admin,'flixCreatorReplies')));
+ for(const db of [other,guest]){await assertFails(getDoc(ref(db)));await assertFails(getDocs(query(collection(db,'flixCreatorReplies'),limit(30))))}
+ for(const db of [admin,other,guest]){await assertFails(setDoc(ref(db),{ids:['forged'],at:2}));await assertFails(deleteDoc(ref(db)))}
+});
 test('creator outreach records are admin-only and tied to registered channel',async()=>{const admin=env.authenticatedContext('owner').firestore(),member=env.authenticatedContext('outreach-member',{email_verified:true,firebase:{sign_in_provider:'google.com'}}).firestore(),guest=env.unauthenticatedContext().firestore(),channel='UC'+'o'.repeat(22),ref=db=>doc(db,'flixCreatorOutreach',channel);const d={name:'제작자',state:'ready',method:'none',note:'',sentAt:null,updatedAt:serverTimestamp()};await assertFails(setDoc(ref(admin),d));await assertSucceeds(setDoc(doc(admin,'flixCreatorChannels',channel),{name:'제작자',url:'https://www.youtube.com/channel/'+channel,ownerUid:'',updatedAt:serverTimestamp()}));await assertFails(setDoc(ref(member),d));await assertSucceeds(setDoc(ref(admin),d));await assertFails(getDoc(ref(guest)));await assertFails(getDoc(ref(member)));await assertFails(setDoc(ref(admin),{...d,state:'sent'}));await assertSucceeds(setDoc(ref(admin),{...d,state:'sent',method:'email',sentAt:serverTimestamp()}));await assertSucceeds(getDoc(ref(admin)));await assertFails(setDoc(ref(admin),{...d,state:'sent',method:'none',sentAt:serverTimestamp()}));await assertSucceeds(deleteDoc(ref(admin)))});
 
 import {readApprovalPages} from './flix-admin-lookup.mjs';
