@@ -15,6 +15,7 @@ import {verificationNumber,resolveClaimChannel} from './flix-reply-verification.
 import {mountCreatorBoard,channelHide,forgetHidden} from './flix-creator-board.mjs';
 import {claimAddress} from './flix-creator-rows.mjs';
 import {leaveStudio,mountLeave} from './flix-creator-leave.mjs';
+import {mountWorkRegister} from './flix-creator-works.mjs';
 import {readQuickConsentConfig,mountQuickConsent} from '../public/flix/creator-studio/quick-consent.js';
 import {readChannelDescription} from '../public/flix/creator-studio/channel-description.js';
 import {sendTicket,profileInputs,requestPanel,adminRequest,editorialPanel} from './flix-studio-requests.mjs';
@@ -89,7 +90,7 @@ async function creatorDashboard(user,version,tab='stats'){
  }catch{if(version===epoch)week.append(el('p','주간 집계를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'))}
 
 }
-async function consent(user,version,tab='works'){const role=preview?previewSnapshot(previewRole):await getDocFromServer(doc(db,'flixCreatorRoles',user.uid));if(version!==epoch)return;root.hidden=false;if(!role.data()?.enabled){await claim(user,version);return}creatorNav(tab,role.data());if(tab==='consent'){root.append(el('h2','작품 소개 및 시청 제공 설정'),el('p','작품 소개 동의 상태를 확인하고 원하는 경우 동의하거나 철회할 수 있습니다.'));try{await mountConsentPanel(user,version,role.data(),tab)}catch{if(version===epoch)root.append(el('p','동의 상태를 확인하지 못했습니다. 새로고침하세요.'),link('로그인 없이 공개 해제 요청','/rights/'))}return}const head=el('div');head.className='creator-work-head';head.append(el('h2',role.data().name+' · 내 작품'));root.append(head,el('p','작품 소개와 홍보 카드를 준비하세요. 회차 수정은 요청사항에서 신청할 수 있습니다.'));const consentLink=link('작품 소개 동의·철회 관리',preview?previewUrl('consent'):creatorUrl('consent'));if(version!==epoch)return;const publicList=el('section');publicList.className='creator-owned-works';root.append(publicList,consentLink);try{const items=preview?previewWorks:await readPublicCatalog();if(version!==epoch)return;if(!Array.isArray(items))throw Error('catalog');const works=ownedPublicWorks(items,role.data().channelId);publicList.before(creatorOverview(role.data(),works,user));for(const w of works){const card=el('article');card.className='creator-owned-card';if(!preview&&/^[A-Za-z0-9_-]{11}$/.test(w.episodes[0]?.videoId||'')){const img=el('img');img.className='creator-owned-thumb';img.src='https://i.ytimg.com/vi/'+w.episodes[0].videoId+'/hqdefault.jpg';img.alt='';img.loading='lazy';card.append(img)}card.append(el('h3',w.displayTitle||w.title),el('p',classificationText(w)+' · '+w.episodes.length+'회 · 몰아보기 '+(w.compilations||[]).filter(c=>!c.hidden).length+'개'));if(!preview)card.append(link('작품 보기','/?work='+encodeURIComponent(w.id)));else card.append(el('span','작품 보기 (미리보기)'));const details=el('details');details.append(el('summary','영상별 공개 해제 요청'));for(const e of [...w.episodes,...(w.compilations||[]).filter(c=>!c.hidden)]){const row=el('p');row.append(preview?el('span',e.title):link(e.title,'/rights/?video='+encodeURIComponent(e.videoId)));details.append(row)}mountPromotion(card,w,{preview,submit:data=>sendTicket(studioContext(user,version,role.data()),data)});card.append(details);publicList.append(card)}if(!works.length)publicList.append(el('p','현재 공개된 작품이 없습니다. 작품 소개와 회차 관리는 운영자가 담당합니다.'))}catch{publicList.append(el('p','공개 목록을 확인하지 못했습니다.'))}
+async function consent(user,version,tab='works'){const role=preview?previewSnapshot(previewRole):await getDocFromServer(doc(db,'flixCreatorRoles',user.uid));if(version!==epoch)return;root.hidden=false;if(!role.data()?.enabled){await claim(user,version);return}creatorNav(tab,role.data());if(tab==='consent'){root.append(el('h2','작품 소개 및 시청 제공 설정'),el('p','작품 소개 동의 상태를 확인하고 원하는 경우 동의하거나 철회할 수 있습니다.'));try{await mountConsentPanel(user,version,role.data(),tab)}catch{if(version===epoch)root.append(el('p','동의 상태를 확인하지 못했습니다. 새로고침하세요.'),link('로그인 없이 공개 해제 요청','/rights/'))}return}const head=el('div');head.className='creator-work-head';head.append(el('h2',role.data().name+' · 내 작품'));root.append(head,el('p','작품을 등록하고 소개와 홍보 카드를 준비하세요. 이미 공개된 회차의 수정은 요청사항에서 신청할 수 있습니다.'));const consentLink=link('작품 소개 동의·철회 관리',preview?previewUrl('consent'):creatorUrl('consent'));if(version!==epoch)return;const publicList=el('section');publicList.className='creator-owned-works';root.append(publicList,consentLink);try{const items=preview?previewWorks:await readPublicCatalog();if(version!==epoch)return;if(!Array.isArray(items))throw Error('catalog');const works=ownedPublicWorks(items,role.data().channelId);publicList.before(creatorOverview(role.data(),works,user));const registerPart=el('div');publicList.before(registerPart);void mountWorkRegister(registerPart,{ctx:studioContext(user,version,role.data()),works,items,preview,notify:status});for(const w of works){const card=el('article');card.className='creator-owned-card';if(!preview&&/^[A-Za-z0-9_-]{11}$/.test(w.episodes[0]?.videoId||'')){const img=el('img');img.className='creator-owned-thumb';img.src='https://i.ytimg.com/vi/'+w.episodes[0].videoId+'/hqdefault.jpg';img.alt='';img.loading='lazy';card.append(img)}card.append(el('h3',w.displayTitle||w.title),el('p',classificationText(w)+' · '+w.episodes.length+'회 · 몰아보기 '+(w.compilations||[]).filter(c=>!c.hidden).length+'개'));if(!preview)card.append(link('작품 보기','/?work='+encodeURIComponent(w.id)));else card.append(el('span','작품 보기 (미리보기)'));const details=el('details');details.append(el('summary','영상별 공개 해제 요청'));for(const e of [...w.episodes,...(w.compilations||[]).filter(c=>!c.hidden)]){const row=el('p');row.append(preview?el('span',e.title):link(e.title,'/rights/?video='+encodeURIComponent(e.videoId)));details.append(row)}mountPromotion(card,w,{preview,submit:data=>sendTicket(studioContext(user,version,role.data()),data)});card.append(details);publicList.append(card)}if(!works.length)publicList.append(el('p','현재 공개된 작품이 없습니다. 위의 새 작품 등록에서 첫 작품을 신청해 보세요.'))}catch{publicList.append(el('p','공개 목록을 확인하지 못했습니다.'))}
  if(version!==epoch)return;
  mountLeave(root,{preview,leave:async()=>{
   const live=()=>!preview&&version===epoch&&auth.currentUser?.uid===user.uid;if(!live())throw Error('로그인 및 채널 인증을 확인하세요.');
@@ -153,7 +154,7 @@ async function listAdmin(version){
 
  // The list knows best which applications are left; the counts cover everything else.
  let waiting=null,counts=null;
- const badge=()=>setAdminAlertBadge(nav,totalAlertCount({...counts,claims:waiting??counts?.claims}));
+ const badge=()=>setAdminAlertBadge(nav,totalAlertCount({...counts,claims:waiting??counts?.claims,works:waiting===null?counts?.works:0}));
  const tabs=el('nav');tabs.className='approval-tabs';tabs.setAttribute('aria-label','다른 신청과 지난 기록');records.append(tabs);
  const lists=recordTabs.map(([col,title])=>{
   const list=recordList(col,title,version,live),tab=btn(title,()=>open(list));
@@ -176,7 +177,7 @@ async function listAdmin(version){
   setAdminAlertBadge(summary,['services','profiles','feedback'].reduce((sum,kind)=>sum+(counts?.[kind]||0),0));
  }});
 
- await mountCreatorBoard(board,{db,active:live,status,tab:boardGroup,scope,
+ await mountCreatorBoard(board,{db,uid:auth.currentUser.uid,active:live,status,tab:boardGroup,scope,
   onTab:tab=>{boardGroup=tab;activeAdminTab='';status('');const url=new URL(location.href);url.searchParams.set('tab',tab);history.replaceState(history.state,'',url.pathname+url.search)},
   onWaiting:n=>{waiting=n;badge()},
   onUnscope:missing=>{leaveScope();if(missing)status('등록되지 않은 채널입니다. 전체 제작자를 표시합니다.')},
@@ -282,7 +283,7 @@ async function creatorAnswers(user,version,tab){
  const role=(await getDocFromServer(doc(db,'flixCreatorRoles',user.uid))).data();if(!active()||!role?.enabled)return;
  const items=await loadCreatorNews(db,user.uid,role.channelId,opened);if(!active()||!items.length)return;
  const seen=()=>{markCreatorNews(user.uid,items[0].at);forgetCreatorNews()};
- showCreatorNews(root,nav,items,{href:creatorUrl('feedback'),onSeen:seen});
+ showCreatorNews(root,nav,items,{href:creatorUrl(items.every(x=>x.tab==='works')?'works':'feedback'),onSeen:seen});
  if(tab==='feedback')seen();
 }
 // Guest browsing uses the same UI and existing example fixtures, not any private account.

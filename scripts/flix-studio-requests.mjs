@@ -75,7 +75,7 @@ export async function reviewTicket(ctx,snap,values){
  });
  if(result)cachePublicValue(CATALOG_CACHE,result);
 }
-function saveCatalog(tx,db,owner,cat,data,items){
+export function saveCatalog(tx,db,owner,cat,data,items){
  const json=JSON.stringify(validateCatalog(items)),revision=data.revision+1;
  if(new TextEncoder().encode(json).length>700000)throw Error('공개 목록 저장 한도를 확인하세요.');
  tx.set(doc(db,'flixOperations','v'+revision),{json:data.json,revision,owner,kind:'edit',createdAt:serverTimestamp()});

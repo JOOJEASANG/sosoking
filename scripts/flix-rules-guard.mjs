@@ -16,6 +16,9 @@ const looseAuthorDelete="   allow delete: if flixAdmin() || (verifiedGoogle() &&
 const pairedAuthorDelete="   // Authorship leaves only together with the question, so a published question always has a known author.\n   allow delete: if flixAdmin() || (verifiedGoogle() && resource.data.uid == request.auth.uid\n    && !existsAfter(/databases/$(database)/documents/flixQuestions/$(id)));\n";
 export const beforePairedAuthorDelete=rules=>rules.replace(pairedAuthorDelete,()=>looseAuthorDelete);
 export function checkRules(proposed,live){const p=normalize(proposed),l=normalize(live);if(p===l)return 'unchanged';
+ // Works that creators register themselves: remove exactly this section, then verify the earlier baselines.
+ const own=fs.readFileSync(new URL('./flix-creator-works.rules',import.meta.url),'utf8');
+ if(own&&p.split(own).length===2){checkRules(p.replace(own,()=>''),l.replace(own,()=>''));return 'apply';}
  // Creator replies found on YouTube: remove exactly this section, then verify the earlier baselines.
  const replies=fs.readFileSync(new URL('./flix-creator-replies.rules',import.meta.url),'utf8');
  if(replies&&p.split(replies).length===2){checkRules(p.replace(replies,()=>''),l.replace(replies,()=>''));return 'apply';}

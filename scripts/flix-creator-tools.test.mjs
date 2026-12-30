@@ -41,8 +41,8 @@ test('answer alerts are sent once, skip closed studios and drop dead devices',as
  const stamp=ms=>({toMillis:()=>ms}),store=new Map(),sent=[];let fail=null;
  const snap=key=>({id:key.split('/')[1],exists:store.has(key),data:()=>store.get(key),ref:ref(key)});
  function ref(key){return {key,get:async()=>snap(key),set:async v=>{store.set(key,v)}}}
- const db={doc:ref,collection:name=>{let filter=null;const q={where(f,_,v){filter=[f,v];return q},orderBy:()=>q,limit:()=>q,startAfter:()=>q,
-  async get(){const docs=[...store.keys()].filter(k=>k.startsWith(name+'/')&&(!filter||store.get(k)[filter[0]]===filter[1])).map(snap);return {size:docs.length,docs}}};return q},
+ const db={doc:ref,collection:name=>{let filter=null,from='';const q={where(f,_,v){filter=[f,v];return q},orderBy:()=>q,limit:()=>q,startAfter:()=>q,startAt:id=>{from=id;return q},
+  async get(){const docs=[...store.keys()].filter(k=>k.startsWith(name+'/')&&k.split('/')[1]>=from&&(!filter||store.get(k)[filter[0]]===filter[1])).map(snap);return {size:docs.length,docs}}};return q},
   runTransaction:async run=>run({get:async r=>snap(r.key),delete:r=>store.delete(r.key)})};
  const token='t'.repeat(30),send=async m=>{if(fail)throw Object.assign(Error('x'),{code:fail});sent.push(m)};
  store.set('flixCreatorPushSubscriptions/one',{token,updatedAt:stamp(100)});store.set('flixCreatorRoles/one',{enabled:true,channelId:channel});
@@ -54,7 +54,10 @@ test('answer alerts are sent once, skip closed studios and drop dead devices',as
   process.env.FLIX_PUSH_ENABLED='true';
   await dispatchCreatorNews(db,{send});await dispatchCreatorNews(db,{send});
   assert.deepEqual(sent.map(m=>m.data),[{kind:'sosoking-creator-news',count:'1'}]);
-  store.set('flixStudioRequests/r1',{uid:'one',kind:'fix',state:'declined',updatedAt:stamp(400)});
+  // The answer to a registration counts too; an application still waiting does not.
+  const today=Math.floor((Date.now()+32400000)/86400000);store.set('flixCreatorWorks/one_'+today+'_1',{uid:'one',kind:'new',title:'작품',state:'approved',updatedAt:stamp(Date.now()+1000)});store.set('flixCreatorWorks/one_'+today+'_2',{uid:'one',kind:'new',title:'작품',state:'pending',updatedAt:stamp(Date.now()+2000)});
+  await dispatchCreatorNews(db,{send});assert.equal(sent.length,2);assert.equal(sent[1].data.count,'1');
+  store.set('flixStudioRequests/r1',{uid:'one',kind:'fix',state:'declined',updatedAt:stamp(Date.now()+5000)});
   fail='messaging/internal-error';await dispatchCreatorNews(db,{send});assert.ok(store.has('flixCreatorPushSubscriptions/one'));
   fail='messaging/registration-token-not-registered';await dispatchCreatorNews(db,{send});assert.ok(!store.has('flixCreatorPushSubscriptions/one'));
  }finally{if(before===undefined)delete process.env.FLIX_PUSH_ENABLED;else process.env.FLIX_PUSH_ENABLED=before}

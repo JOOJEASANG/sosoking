@@ -477,3 +477,26 @@ test('an answer to the oldest of many requests still reaches its creator',async(
  });
  assert.deepEqual((await assertSucceeds(loadCreatorNews(studioUser(uid),uid,channel))).map(x=>x.text),['작품 정보 정정 · 처리 완료']);
 });
+
+test('a creator applies with own videos three times a day; only the operator answers',async()=>{
+ const claims={email_verified:true,firebase:{sign_in_provider:'google.com'}},admin=env.authenticatedContext('owner').firestore(),maker=env.authenticatedContext('works-maker',claims).firestore(),other=env.authenticatedContext('works-other',claims).firestore(),guest=env.unauthenticatedContext().firestore();
+ const channel='UC'+'w'.repeat(22),day=Math.floor((Date.now()+9*3600000)/86400000),id=n=>'works-maker_'+day+'_'+n,ref=(db,n=1)=>doc(db,'flixCreatorWorks',id(n)),consent=doc(maker,'flixCreatorConsent',channel);
+ const agreed={channelId:channel,uid:'works-maker',name:'Works',state:'agreed',termsVersion:1,agreedAt:serverTimestamp(),updatedAt:serverTimestamp(),processedAt:null};
+ const data={uid:'works-maker',channelId:channel,kind:'new',workId:'',title:'작품',form:'single',genre:'SF',description:'소개',videos:'abcdefghijk',state:'pending',reply:'',createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
+ await assertFails(setDoc(ref(maker),data));
+ await setDoc(doc(admin,'flixCreatorRoles','works-maker'),{channelId:channel,name:'Works',enabled:true,updatedAt:serverTimestamp()});await setDoc(doc(admin,'flixCreatorChannels',channel),{name:'Works',url:'https://www.youtube.com/channel/'+channel,ownerUid:'works-maker',updatedAt:serverTimestamp()});
+ await assertFails(setDoc(ref(maker),data));
+ // The consent and the first application are saved together.
+ const both=writeBatch(maker);both.set(consent,agreed);both.set(ref(maker),data);await assertSucceeds(both.commit());
+ for(const change of [{state:'approved'},{reply:'x'},{videos:'short'},{videos:Array(31).fill('abcdefghijk').join(' ')},{channelId:'UC'+'v'.repeat(22)},{uid:'works-other'},{title:''},{title:'a'.repeat(121)},{description:''},{description:'a'.repeat(501)},{form:'x'},{kind:'episodes'},{kind:'episodes',workId:'Bad Id'},{workId:'other'},{extra:1},{createdAt:Timestamp.now()}])await assertFails(setDoc(ref(maker,2),{...data,...change}));
+ await assertFails(setDoc(ref(maker,4),data));await assertFails(setDoc(doc(maker,'flixCreatorWorks','works-maker_'+(day-1)+'_1'),data));await assertFails(setDoc(doc(maker,'flixCreatorWorks','free'),data));await assertFails(setDoc(ref(other,2),data));await assertFails(setDoc(ref(guest,2),data));
+ await assertSucceeds(setDoc(ref(maker,2),{...data,videos:Array(30).fill('abcdefghijk').join(' ')}));await assertSucceeds(setDoc(ref(maker,3),{...data,kind:'episodes',workId:'yt-abcdefghijk',form:'ongoing',genre:'',description:''}));
+ const mine=(db,uid='works-maker')=>getDocs(query(collection(db,'flixCreatorWorks'),where('uid','==',uid),orderBy(documentId()),limit(30)));
+ assert.equal((await assertSucceeds(mine(maker))).size,3);await assertSucceeds(getDocs(query(collection(admin,'flixCreatorWorks'),where('state','==','pending'),orderBy(documentId()),limit(30))));
+ await assertFails(mine(other));await assertFails(getDoc(ref(other)));await assertFails(getDoc(ref(guest)));await assertFails(getDocs(query(collection(maker,'flixCreatorWorks'),limit(30))));await assertFails(getDocs(query(collection(admin,'flixCreatorWorks'),limit(31))));
+ const answer=(db,n,change)=>setDoc(ref(db,n),{state:'approved',workId:'yt-abcdefghijk',reply:'',updatedAt:serverTimestamp(),...change},{merge:true});
+ await assertFails(answer(maker,1));await assertFails(answer(maker,1,{state:'pending',title:'바꾼 이름'}));await assertFails(answer(admin,1,{title:'바꾼 이름'}));await assertFails(answer(admin,2,{state:'declined'}));await assertFails(answer(admin,1,{state:'pending'}));
+ await assertSucceeds(answer(admin,1));await assertSucceeds(answer(admin,2,{state:'declined',workId:'',reply:'이유'}));await assertFails(answer(admin,1,{state:'declined',reply:'x'}));
+ await assertFails(deleteDoc(ref(maker,1)));await assertFails(deleteDoc(ref(maker,2)));await assertFails(deleteDoc(ref(other,3)));await assertFails(deleteDoc(ref(admin,3)));await assertSucceeds(deleteDoc(ref(maker,3)));
+ await assertSucceeds(setDoc(consent,{...(await getDoc(consent)).data(),state:'withdrawn',updatedAt:serverTimestamp(),processedAt:null}));await assertFails(setDoc(ref(maker,3),data));
+});

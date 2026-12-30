@@ -195,15 +195,15 @@ try{
   };
  };
  const stubs={
-  'firebase/auth':"module.exports={GoogleAuthProvider:class{},onAuthStateChanged:(auth,run)=>{run(auth.currentUser);return()=>{}}}",
+  'firebase/auth':"module.exports={getAuth:()=>({currentUser:{uid:window.adminFixture.uid,getIdTokenResult:async()=>({signInProvider:'google.com',claims:{email_verified:true}})}}),GoogleAuthProvider:class{},onAuthStateChanged:(auth,run)=>{run(auth.currentUser);return()=>{}}}",
   'firebase/firestore':'module.exports=('+memoryStore+')()',
   './flix-firebase-client.mjs':"module.exports={firebaseApp:async()=>({})}",
-  './flix-admin-session.mjs':"module.exports={sharedSiteSession:async()=>({app:{},auth:{currentUser:{uid:'operator',getIdTokenResult:async()=>({})}}}),hasAdminAccess:async()=>true}",
+  './flix-admin-session.mjs':"module.exports={memberApp:()=>({}),sharedSiteSession:async()=>({app:{},auth:{currentUser:{uid:'operator',getIdTokenResult:async()=>({})}}}),hasAdminAccess:async()=>true}",
   './flix-admin-alert-ui.mjs':"module.exports={mountAdminAlerts:(root,{onCounts})=>{onCounts({services:2});return()=>{}},setAdminAlertBadge:(target,n)=>{if(target)target.dataset.waiting=n},totalAlertCount:counts=>Object.values(counts).reduce((a,b)=>a+(b||0),0)}",
   './flix-public-cloud.mjs':"module.exports={readPublicCatalog:async()=>{const f=window.adminFixture;if(f.offline)throw Error('offline');return JSON.parse(f.records.flixPublic.catalog.json)},readRecommendations:async()=>null}"
  };
  const adminApp=await build({entryPoints:['scripts/flix-creator-approval.mjs'],bundle:true,format:'esm',platform:'browser',write:false,plugins:[{name:'sample-records',setup(b){b.onResolve({filter:/.*/},args=>stubs[args.path]?{path:args.path.replace('.mjs','.cjs'),namespace:'sample',pluginData:stubs[args.path]}:undefined);b.onLoad({filter:/.*/,namespace:'sample'},args=>({contents:args.pluginData,loader:'js'}))}}]});
- const openCreators=async(records,{path='',width=390,offline=false,youtube={}}={})=>{
+ const openCreators=async(records,{path='',width=390,offline=false,youtube={},uid=''}={})=>{
   const admin=await browser.newPage({viewport:{width,height:844}});admin.on('pageerror',e=>errors.push(e.message));admin.on('dialog',d=>d.accept());
   await admin.route('https://**/*',r=>r.abort());await admin.route('**/youtube-config.json',r=>r.fulfill({json:{publicApiKey:'fixture'}}));await admin.route('**/creator-consent-config.json',r=>r.fulfill({json:{}}));
   for(const [name,items] of Object.entries(youtube))await admin.route('https://www.googleapis.com/youtube/v3/'+name+'?**',r=>r.fulfill({json:{items}}));
@@ -212,8 +212,8 @@ try{
    window.adminFixture=fixture;window.opened=[];window.copied='';
    window.open=url=>{if(url!=='about:blank')window.opened.push(url);return {location:{replace:to=>window.opened.push(to)},close(){}}};
    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}});
-  },{records,offline});
-  await admin.goto(base+'/admin/creators/'+path);await admin.locator(offline?'.roster button':'.roster-rows').waitFor();
+  },{records,offline,uid});
+  await admin.goto(base+(uid?'/creator-studio/approval/':'/admin/creators/')+path);await admin.locator(uid?'.creator-register button':offline?'.roster button':'.roster-rows').first().waitFor();
   assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'creator list overflow at '+width);
   return admin;
  };
@@ -245,6 +245,44 @@ try{
   if(width===320){await choose(/더 기다리기/);await inbox.locator('.roster-answer').waitFor({state:'detached'});assert.equal((await kept()).state,'waiting');assert.equal(await part('답변 기다리는 중').locator('b').textContent(),'3');assert.equal(await inbox.locator('.roster-reply').count(),0)}
   else{await choose('동의했어요');await inbox.locator('.roster-answer').waitFor({state:'detached'});assert.equal((await kept()).state,'agreed');assert.match((await kept()).note,/동의 확인 · https:\/\/www\.youtube\.com\/watch\?v=abcdefghijk&lc=thread\.reply-1$/)}
   await inbox.close();
+ }
+ // A creator registers own videos, the operator publishes one and declines the other, and the creator sees both answers.
+ const clip=(id,title,{channel='d',embeddable=true}={})=>({id,snippet:{title,description:'AI로 만든 작품입니다.',channelId:channelOf(channel),channelTitle:channel+' 제작자',publishedAt:'2026-12-10T00:00:00Z'},status:{privacyStatus:'public',embeddable,containsSyntheticMedia:true},contentDetails:{duration:'PT6M'}});
+ const uploads=[clip('newseries02','달빛 여관 2화'),clip('newseries01','달빛 여관 1화'),clip('blockedclip','막힌 영상',{embeddable:false}),clip('otherclip01','남의 영상',{channel:'o'})];
+ const studioRecords=()=>{const r=sampleRecords(),id=channelOf('d');r.flixCreatorRoles={maker:{channelId:id,name:'d 제작자',enabled:true,updatedAt:before}};r.flixCreatorChannels[id].ownerUid='maker';return r};
+ for(const width of [320,390,1280]){
+  const studio=await openCreators(studioRecords(),{uid:'maker',path:'?tab=works',width,youtube:{videos:uploads}}),part=studio.locator('.creator-register'),press=name=>part.getByRole('button',{name,exact:true}).click(),fits=async label=>assert.ok(await studio.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label+' overflow at '+width);
+  await press('새 작품 등록');await part.getByLabel('유튜브 영상 주소').fill(uploads.map(v=>'https://youtu.be/'+v.id).join('\n'));await press('영상 확인');await part.locator('.register-videos').waitFor();
+  assert.deepEqual(await part.locator('.register-videos a').allTextContents(),['달빛 여관 1화','달빛 여관 2화'],'episode order');assert.match(await part.locator('.register-problems').textContent(),/blockedclip.*퍼가기 허용.*남의 영상.*인증한 채널/);
+  assert.equal(await part.getByLabel('작품 이름').inputValue(),'달빛 여관');assert.equal(await part.getByLabel('작품 형태').inputValue(),'ongoing');
+  for(const box of await part.locator('button:visible,.register-genres label').all())assert.ok((await box.boundingBox()).height>=44,'registration touch size at '+width);
+  await fits('registration');
+  assert.ok(await part.locator('.register-terms li').count()>2,'the consent terms stand on the same screen');
+  await press('등록 신청');assert.match(await part.locator('.register-rest .studio-message').textContent(),/체크/);
+  await part.locator('.register-genres input[value="판타지"]').check();await part.getByLabel('작품 소개').fill('달이 뜨면 문을 여는 여관 이야기입니다.');await part.locator('.register-check input').check();
+  if(process.env.TOOL_SHOTS)await studio.screenshot({path:process.env.TOOL_SHOTS+'/register-'+width+'.png',fullPage:true});
+  await press('등록 신청');await part.locator('.register-list article').waitFor();assert.match(await part.locator('.register-list').textContent(),/확인 중.*달빛 여관.*영상 2개/);await fits('history');
+  // The same screen saved the consent that was missing, and a second application is asked for one more episode.
+  await press('새 회차 추가');await part.getByLabel('유튜브 영상 주소').fill('https://youtu.be/newseries01');await press('영상 확인');await part.locator('.register-problems').waitFor();assert.match(await part.locator('.register-problems').textContent(),/이미 신청/);
+  await studio.route('https://www.googleapis.com/youtube/v3/videos?**',r=>r.fulfill({json:{items:[clip('nextepisode','done 2화')]}}));await part.getByLabel('유튜브 영상 주소').fill('https://youtu.be/nextepisode');await press('영상 확인');await part.locator('.register-videos').waitFor();assert.doesNotMatch(await part.locator('.register-check').last().textContent(),/동의합니다/);
+  await part.locator('.register-check input').last().check();await press('등록 신청');await part.locator('.register-list article').nth(1).waitFor();
+  const applied=await studio.evaluate(()=>window.adminFixture.records);await studio.close();
+  assert.deepEqual(Object.values(applied.flixCreatorWorks).map(r=>[r.kind,r.videos,r.state,r.genre]),[['new','newseries01 newseries02','pending','판타지'],['episodes','nextepisode','pending','']]);assert.equal(applied.flixCreatorConsent[channelOf('d')].state,'agreed');
+  assert.equal(JSON.parse(applied.flixPublic.catalog.json).length,4,'nothing is public before the operator approves');
+  const board=await openCreators(applied,{width,youtube:{videos:[uploads[0],uploads[1]]}}),entry=board.locator('.roster-row').filter({hasText:'달빛 여관'}),dialog=board.locator('.register-review');
+  assert.match(await entry.textContent(),/등록 신청 확인할 차례/);await entry.locator('[data-next]').click();await dialog.waitFor();assert.equal(await dialog.locator('.register-video').count(),2);
+  assert.ok(await dialog.evaluate(x=>x.scrollWidth<=x.clientWidth+1),'review overflow at '+width);if(process.env.TOOL_SHOTS)await board.screenshot({path:process.env.TOOL_SHOTS+'/review-'+width+'.png'});
+  await dialog.getByLabel('작품 소개').fill('운영자가 다듬은 소개');await dialog.getByRole('button',{name:'확인했어요 · 공개',exact:true}).click();await dialog.waitFor({state:'detached'});assert.equal(await entry.count(),0);
+  await board.route('https://www.googleapis.com/youtube/v3/videos?**',r=>r.fulfill({json:{items:[]}}));
+  const second=board.locator('.roster-row').filter({hasText:'새 회차 추가'});await second.locator('[data-next]').click();await dialog.waitFor();assert.match(await dialog.locator('.register-notes').textContent(),/찾을 수 없는/);assert.equal(await dialog.getByRole('button',{name:'확인했어요 · 공개',exact:true}).count(),0);
+  await dialog.getByRole('button',{name:'반려',exact:true}).click();assert.match(await dialog.locator('.roster-answer-message').textContent(),/이유/);await dialog.getByLabel('반려할 때').fill('영상이 비공개입니다.');await dialog.getByRole('button',{name:'반려',exact:true}).click();await dialog.waitFor({state:'detached'});
+  const answered=await board.evaluate(()=>window.adminFixture.records);await board.close();
+  const made=JSON.parse(answered.flixPublic.catalog.json).at(-1);assert.deepEqual([made.title,made.description,made.status,made.episodes.map(e=>e.videoId)],['달빛 여관','운영자가 다듬은 소개','연재 중',['newseries01','newseries02']]);
+  assert.equal(answered.flixAutomation.newWorkBudget.used,1);assert.ok(answered.flixOperations.v7||Object.keys(answered.flixOperations).length,'the publication can be undone');
+  // More than three hundred old applications must not push out the newest ones.
+  if(width===390)for(let i=0;i<310;i++)answered.flixCreatorWorks['maker_1'+String(i).padStart(4,'0')+'_1']={uid:'maker',channelId:channelOf('d'),kind:'new',workId:'',title:'옛 신청',form:'single',genre:'SF',description:'소개',videos:'oldvideo001',state:'declined',reply:'x',createdAt:{ts:i+1},updatedAt:{ts:i+1}};
+  const after=await openCreators(answered,{uid:'maker',path:'?tab=works',width});await after.locator('.register-list article').nth(1).waitFor();assert.match(await after.locator('.register-list').textContent(),/반려 이유: 영상이 비공개입니다/);if(width===390)assert.match(await after.locator('.register-history').textContent(),/더 보기 · 307건/);assert.equal(await after.locator('.register-list a').getAttribute('href'),'/?work='+made.id);
+  await after.locator('#creatorNews').waitFor();assert.match(await after.locator('#creatorNews').textContent(),/공개됨 · 달빛 여관/);assert.equal(await after.locator('.creator-news-count').locator('..').locator('span').textContent(),'내 작품');if(process.env.TOOL_SHOTS)await after.screenshot({path:process.env.TOOL_SHOTS+'/registered-'+width+'.png',fullPage:true});await after.close();
  }
  const creators=await openCreators(sampleRecords(),{youtube});
  const saved=(col,id)=>creators.evaluate(([col,id])=>window.adminFixture.records[col]?.[id],[col,id]),publicWorks=async()=>JSON.parse((await saved('flixPublic','catalog')).json);

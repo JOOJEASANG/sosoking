@@ -7,11 +7,14 @@ import {cachePublicValue,CATALOG_CACHE,RECOMMENDATIONS_CACHE} from '../public/fl
 import {officialChannelLink} from './flix-creator-outreach.mjs';
 import {claimComment,submissionComment,copyCommentAndOpen,resolveApplicationVideos,readReplyTexts,verificationNumber} from './flix-reply-verification.mjs';
 import {replyUrl} from './flix-creator-replies-core.mjs';
+import {WORKS,reviewNotes,checkVideos,orderVideos,submissionForms,submissionKinds,videoIds} from './flix-creator-works-core.mjs';
+import {declineSubmission,lookupVideos,publishSubmission} from './flix-creator-works-store.mjs';
+import {videoRow} from './flix-creator-works.mjs';
 import {APPLIED_NOTE,boardGroups,boardGuides,boardTab,creatorRows,matchesCreator,videoOwners} from './flix-creator-rows.mjs';
 
 const el=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(text,run,cls='')=>{const b=el('button',text,cls);b.type='button';b.onclick=run;return b};
-const paths={ask:'M4 5h16v11H9l-5 4z M8 9h8 M8 12h5',answer:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',verify:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',record:'M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4',video:'M12 5v14 M5 12h14',work:'M4 5h16v14H4z M4 9h16',watch:'M8 5v14l11-7z',channel:'M3 6h18v12H3z M10 9.5l4.5 2.5-4.5 2.5z',drop:'M6 6l12 12 M18 6L6 18',stop:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M6 6l12 12',open:'M9 5h10v10 M19 5L8 16 M5 9v10h10',reload:'M20 6v5h-5 M19 11a7.5 7.5 0 1 0 1 5'};
+const paths={ask:'M4 5h16v11H9l-5 4z M8 9h8 M8 12h5',answer:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',verify:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',review:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',record:'M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4',video:'M12 5v14 M5 12h14',work:'M4 5h16v14H4z M4 9h16',watch:'M8 5v14l11-7z',channel:'M3 6h18v12H3z M10 9.5l4.5 2.5-4.5 2.5z',drop:'M6 6l12 12 M18 6L6 18',stop:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M6 6l12 12',open:'M9 5h10v10 M19 5L8 16 M5 9v10h10',reload:'M20 6v5h-5 M19 11a7.5 7.5 0 1 0 1 5'};
 function icon(name){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');
  for(const [key,value] of Object.entries({viewBox:'0 0 24 24','aria-hidden':'true',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round'}))svg.setAttribute(key,value);
@@ -44,7 +47,7 @@ export function forgetHidden({count,items}){
  cachePublicValue(CATALOG_CACHE,items);try{localStorage.removeItem(RECOMMENDATIONS_CACHE)}catch{}
 }
 
-export async function mountCreatorBoard(root,{db,active,status,tab='',scope='',onTab=()=>{},onWaiting=()=>{},onUnscope=()=>{},copyNotice,openDetails,findClaim,approveClaim,withdraw}){
+export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',scope='',onTab=()=>{},onWaiting=()=>{},onUnscope=()=>{},copyNotice,openDetails,findClaim,approveClaim,withdraw}){
  const board=el('section','','roster');board.setAttribute('aria-label','제작자 목록');root.append(board);
  const asked=readAsked(),copied=new Set();
  let data=null,group=boardTab(tab),part='todo',word='',shown=20,busy=false;
@@ -61,7 +64,7 @@ export async function mountCreatorBoard(root,{db,active,status,tab='',scope='',o
  async function load(){
   board.replaceChildren(el('p','제작자 목록을 불러오는 중…','roster-guide'));
   try{
-   const [items,channels,manual,online,applications,claims,replies]=await Promise.all([readPublicCatalog({force:true}),all('flixCreatorChannels'),all('flixCreatorOutreach'),all('flixCreatorConsent'),all('flixSubmissions',where('kind','==','creator')),all('flixCreatorClaims',where('state','==','pending')),
+   const [items,channels,manual,online,applications,claims,submissions,replies]=await Promise.all([readPublicCatalog({force:true}),all('flixCreatorChannels'),all('flixCreatorOutreach'),all('flixCreatorConsent'),all('flixSubmissions',where('kind','==','creator')),all('flixCreatorClaims',where('state','==','pending')),all(WORKS,where('state','==','pending')),
     // The list works without them; only the automatic answers are missing then.
     all('flixCreatorReplies').catch(()=>[])]);
    if(!active())return;
@@ -71,6 +74,7 @@ export async function mountCreatorBoard(root,{db,active,status,tab='',scope='',o
    const [videos,texts]=await Promise.all([resolveApplicationVideos(pending.filter(a=>a.status==='pending'&&!known.has(a.videoId)).map(a=>a.videoId)),readReplyTexts(replies.flatMap(d=>d.data().ids||[]))]);
    if(!active())return;
    data={items,videos,applications:pending,channels:channels.map(d=>({...d.data(),id:d.id,at:millis(d.data().updatedAt)})),manual:new Map(manual.map(d=>[d.id,d.data()])),online:new Map(online.map(d=>[d.id,d.data()])),withdrawals:new Map(online.map(d=>[d.id,d])),replies:new Map(replies.map(d=>[d.id,d.data()])),texts,
+    submissions:submissions.map(d=>({...d.data(),id:d.id,at:millis(d.data().createdAt),count:videoIds(d.data()).length})),
     claims:claims.map(d=>({...d.data(),id:d.id,at:millis(d.data().updatedAt),snap:d}))};
    frame();render();
   }catch(e){if(active())board.replaceChildren(el('p','제작자 목록을 불러오지 못했습니다. '+reason(e),'roster-guide'),button('다시 불러오기',load))}
@@ -141,12 +145,12 @@ export async function mountCreatorBoard(root,{db,active,status,tab='',scope='',o
   const a=row.application,box=el('article','','roster-row'),head=el('div','','roster-row-head'),state=el('span',row.step.label,'roster-step'),info=el('div','','roster-row-info');
   box.dataset.creator=row.key;state.dataset.turn=row.step.group==='done'?'done':row.step.turn;
   head.append(el('h3',row.name||'채널 확인 필요'),state);
-  const sent=!a&&row.consent==='waiting'&&row.record?.sentAt,since=[a?.kind==='studio'?'제작자 공간 신청':a?'작품 등록 신청':row.applied?'제작자가 신청':'',a?day(row.at):sent?day(millis(sent))+' 안내문 보냄':''].filter(Boolean).join(' · ');
+  const sent=!a&&row.consent==='waiting'&&row.record?.sentAt,since=[a?.kind==='submit'?submissionKinds[a.work]||'등록 신청':a?.kind==='studio'?'제작자 공간 신청':a?'작품 등록 신청':row.applied?'제작자가 신청':'',a?day(row.at):sent?day(millis(sent))+' 안내문 보냄':''].filter(Boolean).join(' · ');
   if(since)info.append(el('span',since,'roster-since'));
   if(row.noticeMissing)info.append(el('span','안내문이 유튜브에 보이지 않습니다. 댓글이 숨겨졌을 수 있으니 채널에서 확인하세요.','roster-missing'));
   if(row.replyFailed)info.append(el('span','답글을 자동으로 확인할 수 없는 채널입니다. 직접 확인하세요.','roster-missing'));
-  const works=row.works.length,title=a?.kind==='work'?a.title||'영상 '+a.videoId:works?row.works[0].title+(works>1?' 외 '+(works-1)+'개':''):'',open=a?.kind==='work'?a.live&&a.workId:works&&row.works[0].id;
-  const text=a?.kind==='work'?title+(a.live?' · 공개 중':''):works?'공개 중 '+works+'개 · '+title:a?a.url?decodeURI(a.url).replace('https://www.',''):'신청한 주소가 유튜브 채널과 맞지 않습니다':row.hidden.length?'숨긴 작품 '+row.hidden.length+'개':'공개 작품 없음';
+  const works=row.works.length,title=a?.kind==='work'?a.title||'영상 '+a.videoId:works?row.works[0].title+(works>1?' 외 '+(works-1)+'개':''):'',open=a?.kind==='submit'?'':a?.kind==='work'?a.live&&a.workId:works&&row.works[0].id;
+  const text=a?.kind==='submit'?a.title+' · 영상 '+a.count+'개':a?.kind==='work'?title+(a.live?' · 공개 중':''):works?'공개 중 '+works+'개 · '+title:a?a.url?decodeURI(a.url).replace('https://www.',''):'신청한 주소가 유튜브 채널과 맞지 않습니다':row.hidden.length?'숨긴 작품 '+row.hidden.length+'개':'공개 작품 없음';
   if(open){const link=el('a',text,'roster-public');link.href='/?work='+encodeURIComponent(open);link.target='_blank';link.rel='noopener';link.setAttribute('aria-label',text+' · 사이트에서 보기');link.append(icon('open'));info.append(link)}
   else info.append(el('span',text));
   const tools=el('div','','roster-tools');for(const key of toolKeys(row))tools.append(tool(row,key));
@@ -161,6 +165,7 @@ export async function mountCreatorBoard(root,{db,active,status,tab='',scope='',o
  }
  function toolKeys(row){
   const a=row.application;
+  if(a?.kind==='submit')return ['review','channel'];
   if(a?.kind==='studio')return a.url?['ask','verify','channel','drop']:['drop'];
   if(a)return row.consent==='agreed'?['video','watch','channel','drop']:['ask','answer','watch','drop'];
   if(row.consent==='withdrawing')return ['stop','channel','record'];
@@ -169,7 +174,7 @@ export async function mountCreatorBoard(root,{db,active,status,tab='',scope='',o
   return ['ask','answer','video','channel'];
  }
  function tool(row,key){
-  const a=row.application,label={ask:a?'확인 댓글':'안내문',answer:row.applied?'동의 확인':'답변 기록',verify:'번호 확인',record:'기록',video:a||!row.works.length?'영상 등록':'영상 추가',work:'작품 열기',watch:'영상 보기',channel:'채널',drop:'제외',stop:'공개 중단'}[key];
+  const a=row.application,label={ask:a?'확인 댓글':'안내문',answer:row.applied?'동의 확인':'답변 기록',verify:'번호 확인',review:'신청 확인',record:'기록',video:a||!row.works.length?'영상 등록':'영상 추가',work:'작품 열기',watch:'영상 보기',channel:'채널',drop:'제외',stop:'공개 중단'}[key];
   const address={video:row.registered&&'/admin/?channel='+encodeURIComponent(row.channelId),work:'/admin/?work='+encodeURIComponent(row.hidden[0]?.id||''),watch:a?.videoId&&'https://www.youtube.com/watch?v='+a.videoId,channel:row.channelId?officialChannelLink(row.channelId):a?.url}[key];
   const item=address?el('a','','roster-tool'):button('',()=>run[key](row,item),'roster-tool');
   if(address){item.href=address;if(['watch','channel'].includes(key)){item.target='_blank';item.rel='noopener noreferrer'}}
@@ -190,6 +195,7 @@ export async function mountCreatorBoard(root,{db,active,status,tab='',scope='',o
   }),
   answer:row=>openAnswer(row),record:row=>openAnswer(row),
   verify:(row,b)=>act(b,()=>openNumber(row)),
+  review:(row,b)=>act(b,()=>openSubmission(row)),
   video:(row,b)=>act(b,async()=>{await register(row);location.href='/admin/?channel='+encodeURIComponent(row.channelId)}),
   drop:(row,b)=>act(b,async()=>{
    const a=row.application;
@@ -263,6 +269,30 @@ export async function mountCreatorBoard(root,{db,active,status,tab='',scope='',o
   if(row.consent==='none'&&!row.applied)add('안내문을 보냈고 기다려요','sent','안내문을 보낸 것으로 기록했습니다.');
   if(row.registered)more.append(button('자세한 기록',()=>{dialog.close();void openDetails(row,load).catch(e=>status(reason(e)))}));
   more.append(button('닫기',()=>dialog.close()));show();
+ }
+ /** The videos are read from YouTube again, so the operator decides on what is public right now. */
+ async function openSubmission(row){
+  const s=data.submissions.find(x=>x.id===row.application.id),ids=videoIds(s),fresh=s.kind==='new',found=await lookupVideos(ids);
+  if(!active())return;
+  const target=fresh?null:data.items.find(w=>w.id===s.workId),{ready,problems,already}=checkVideos(ids,found,{channelId:s.channelId,items:data.items,workId:s.workId}),notes=reviewNotes(s,ready,data.items);
+  if(['stopped','withdrawing'].includes(row.consent))problems.push({videoId:'',title:'소개를 거절하거나 철회한 채널',reason:'공개할 수 없습니다. 반려하세요.'});
+  const list=el('ol','','register-videos'),actions=el('div','','roster-answer-actions'),text=(label,value,max,rows)=>{const box=el('label',label),input=el(rows?'textarea':'input');if(rows)input.rows=rows;input.maxLength=max;input.value=value;box.append(input);return {box,input}};
+  list.append(...ready.map(c=>videoRow(c)));
+  const alerts=[...problems.map(p=>(p.title||'영상 '+p.videoId)+' · '+p.reason),...(already.length?['이미 추가된 영상 '+already.length+'개는 건너뜁니다.']:[]),...notes],warn=el('ul','','register-notes');warn.append(...alerts.map(x=>el('li',x)));
+  const title=text('작품 이름',s.title,100),description=text('작품 소개',s.description,500,5),reply=text('반려할 때 제작자에게 보일 이유','',300,2);
+  const facts=fresh?[submissionForms[s.form],s.genre.split('·').join(', ')]:[target?(target.displayTitle||target.title)+'에 추가 · 현재 '+target.episodes.length+'회':'작품을 찾지 못했습니다',s.form==='finished'?'이번 회차로 완결':''];
+  const {dialog,save,show}=openDialog(row.name+' · '+submissionKinds[s.kind],el('p',facts.filter(Boolean).join(' · ')),...(alerts.length?[warn]:[]),list,...(fresh?[title.box,description.box]:[]),actions,reply.box);
+  dialog.classList.add('register-review');
+  const drop=()=>{data.submissions=data.submissions.filter(x=>x!==s)};
+  if(!problems.length){
+   const yes=button('확인했어요 · 공개',()=>save(async()=>{
+    const plan=await publishSubmission({db,uid,active},s,fresh?{title:title.input.value,description:description.input.value}:{},found.items);
+    forgetHidden({count:1,items:plan.items});data.items=plan.items;drop();
+    return s.title+' · '+(plan.added?'영상 '+plan.added+'개를 공개했습니다. 제작자에게는 제작자 공간에서 알려드립니다.':(plan.items.find(w=>w.id===plan.workId)?.status==='완결'?'이미 모두 등록된 영상입니다. 작품은 완결로 표시됩니다.':'이미 모두 등록된 영상이라 신청만 마쳤습니다.'));
+   }));yes.dataset.tone='primary';actions.append(el('p','영상을 열어 AI 작품인지, 권리와 내용에 문제가 없는지 확인한 뒤 누르세요.'),yes);
+  }
+  const back=button('반려',()=>save(async()=>{await declineSubmission({db,active},s,reply.input.value);drop();return s.title+' · 신청을 반려했습니다.'}));
+  dialog.lastElementChild.before(back,button('닫기',()=>dialog.close()));show();
  }
  async function openNumber(row){
   const claim=data.claims.find(c=>c.id===row.application.id),found=await findClaim(claim.snap);

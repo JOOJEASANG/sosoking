@@ -1,5 +1,6 @@
 import {collection,query,where,orderBy,documentId,limit,startAfter,doc,getDocsFromServer,getDocFromServer,setDoc,deleteDoc,serverTimestamp} from 'firebase/firestore';
 import {creatorNews} from './flix-creator-news-core.mjs';
+import {ownSubmissions} from './flix-creator-works-store.mjs';
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
 const key=uid=>'sosoking.creator.seenNews.'+uid,recent=30*86400000,fresh=5*60000;
 let cache=null;
@@ -16,8 +17,8 @@ async function records(db,uid,channel){
   return list;
  };
  const one=async name=>(await getDocFromServer(doc(db,name,uid))).data();
- const [claim,requests,inbox,review,feedback]=await Promise.all([one('flixCreatorClaims'),rows('uid',uid),rows('inbox',channel),one('flixCreatorReviews'),one('flixCreatorFeedback')]);
- return {claim,requests,inbox,review,feedback};
+ const [claim,requests,inbox,works,review,feedback]=await Promise.all([one('flixCreatorClaims'),rows('uid',uid),rows('inbox',channel),ownSubmissions(db,uid),one('flixCreatorReviews'),one('flixCreatorFeedback')]);
+ return {claim,requests,inbox,works,review,feedback};
 }
 /** The studio reads its own answers at most once in five minutes, whichever tab is opened. */
 export async function loadCreatorNews(db,uid,channel,now=Date.now()){
@@ -28,7 +29,7 @@ export function forgetCreatorNews(){cache=null}
 export function showCreatorNews(root,nav,items,{href,onSeen,example=false}){
  document.getElementById('creatorNews')?.remove();nav.querySelector('.creator-news-count')?.remove();
  if(!items.length)return;
- const tab=[...nav.querySelectorAll('a')].find(a=>new URL(a.href).searchParams.get('tab')==='feedback');
+ const tabOf=address=>new URL(address,location.href).searchParams.get('tab')||'works',tab=[...nav.querySelectorAll('a')].find(a=>tabOf(a.href)===tabOf(href));
  if(tab){const n=el('b',items.length>9?'9+':String(items.length));n.className='creator-news-count';n.setAttribute('aria-label','새 답변 '+items.length+'건');tab.append(n)}
  const box=el('section');box.id='creatorNews';box.className='creator-news';
  const list=el('ul');for(const x of items.slice(0,5))list.append(el('li',new Date(x.at).toLocaleDateString('ko-KR',{month:'long',day:'numeric',timeZone:'Asia/Seoul'})+' · '+x.text));
