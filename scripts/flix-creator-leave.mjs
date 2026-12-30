@@ -19,6 +19,7 @@ export async function leaveStudio(db,uid,live=()=>true){
   if(review.data()?.approved){tx.delete(at('flixCreatorPublic',review.data().publicId));tx.set(reviewRef,{...review.data(),approved:false,reviewedAt:serverTimestamp()})}
   if(draft.exists())tx.delete(draftRef);
   if(claim.exists())tx.delete(claimRef);
+  tx.delete(at('flixCreatorPushSubscriptions',uid));
   tx.set(roleRef,{...role,enabled:false,updatedAt:serverTimestamp()});
  });
 }

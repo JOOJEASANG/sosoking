@@ -21,6 +21,12 @@ export async function startViewerStats(state,allowed){
    if(control.cancelled||!allowed()||auth.currentUser?.uid!==uid)throw Error('통계 참여 상태를 확인하세요.');
    await setDoc(doc(db,'flixViewerReactions',uid+'_'+workId),{uid,workId,answer,day:dayOf(),updatedAt:serverTimestamp()});
   };
+  const moved=new Set();
+  control.visit=async target=>{
+   const id=uid+'_'+dayOf()+'_'+target;
+   if(control.cancelled||!allowed()||auth.currentUser?.uid!==uid||moved.has(id))return;
+   moved.add(id);await setDoc(doc(db,'flixYoutubeVisits',id),{uid,day:dayOf(),target,updatedAt:serverTimestamp()});
+  };
   let bucket=blank(),day=dayOf(),last=performance.now(),busy=false,lastAttempt=0;
   function tick(){
    const now=performance.now(),newDay=dayOf();
@@ -68,6 +74,8 @@ export async function stopViewerStats(){
  try{if(control.auth)await signOut(control.auth);}catch{}
 }
 
+/** One count per browser, target and day; the rules refuse a repeated row. */
+export async function sendYoutubeVisit(target){try{await instance?.visit?.(target)}catch{}}
 export async function sendReaction(workId,answer){
  if(!instance?.respond)throw Error('통계 연결을 확인한 후 다시 시도해 주세요.');
  await instance.respond(workId,answer);

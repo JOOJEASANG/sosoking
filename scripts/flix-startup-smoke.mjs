@@ -29,8 +29,10 @@ try{
  await page.goto(base);
  await page.locator('#viewerConsent').waitFor({state:'visible'});
  assert.equal(viewerRequests,0);assert.equal(memberRequests,0);
+ assert.equal(await page.locator('#viewerConsentStats').isChecked(),false,'statistics must never be preselected');
  await page.locator('#viewerConsentAccept').click();
  await page.locator('#hero').waitFor({state:'visible'});
+ assert.equal(await page.evaluate(()=>localStorage.getItem('sosoking.flix.analyticsConsent')),null);assert.equal(await page.locator('#analyticsToggle').getAttribute('aria-pressed'),'false');
  assert.equal(await page.locator('#viewerConsent').isVisible(),false,'optional member module failure must not block viewing');
  await page.locator('#memberLabel').filter({hasText:'로그인 다시 연결'}).waitFor();
  await page.getByRole('button',{name:'작품',exact:true}).click();
@@ -63,6 +65,25 @@ try{
  await slow.goto(base);await slow.getByRole('button',{name:'작품',exact:true}).click();assert.doesNotMatch(slow.url(),/tab=/);release();
  await slow.waitForURL('**/?tab=browse');await slow.locator('#filters').waitFor({state:'visible'});await slow.locator('#listing .work').first().waitFor();await slow.close();
  const live=await browser.newPage();await live.route('https://**',route=>route.abort());await live.route('**/cloud-catalog.js',route=>route.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return null}export async function readRecommendations(){return null}'}));let staleReads=0;await live.route('**/catalog.json',route=>{staleReads++;return route.continue()});await live.route(base+'/',route=>route.fulfill({contentType:'text/html',body:fs.readFileSync('dist-public/index.html','utf8').replace('<html lang="ko">','<html lang="ko" data-live-catalog="required">')}));await live.addInitScript(()=>localStorage.setItem('sosoking.flix.policyConsent','2026-11-30-v1'));await live.goto(base+'/');await live.locator('#catalogLoading').filter({hasText:'작품을 불러오지 못했어요'}).waitFor();assert.equal(staleReads,0,'production must not resurrect deployment snapshot when cloud is unavailable');await live.close();
+ // Statistics allowed on the first visit: YouTube moves are counted only then, and dated notices reach the calendar.
+ const shots=process.env.TOOL_SHOTS,first=JSON.parse(fs.readFileSync('dist-public/catalog.json','utf8'))[0],channel='UC'+'a'.repeat(22),soon=new Date(Date.now()+32400000+3*86400000).toISOString().slice(0,10),noticed=[{...first,sourceChannelId:channel,creatorStory:{channelId:channel,hook:'소개',news:soon+' 공개 예정 · 저녁 7시 다음 화'}}];
+ const visit=async(allow,legacy=false)=>{
+  const context=await browser.newContext({viewport:{width:390,height:844}}),p=await context.newPage();await p.route('https://**',route=>route.abort());
+  if(legacy)await p.addInitScript(()=>{localStorage.setItem('sosoking.flix.policyConsent','2026-11-30-v1');localStorage.setItem('sosoking.flix.analyticsConsent','true')});
+  await p.route('**/cloud-catalog.js',route=>route.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(noticed)+'}export async function readRecommendations(){return null}'}));
+  await p.route('**/viewer-stats.js',route=>route.fulfill({contentType:'text/javascript',body:'window.moves=[];export async function startViewerStats(){}export async function stopViewerStats(){}export async function sendReaction(){}export async function sendYoutubeVisit(t){window.moves.push(t)}'}));
+  await p.goto(base+'/?tab=latest');
+  if(!legacy){
+   await p.locator('#viewerConsent').waitFor({state:'visible'});for(const width of [320,390,1280]){await p.setViewportSize({width,height:844});assert.ok(await p.locator('#viewerConsent').evaluate(d=>d.scrollWidth<=d.clientWidth+1),'consent overflow '+width);if(shots&&allow)await p.screenshot({path:shots+'/consent-'+width+'.png'})}
+   await p.setViewportSize({width:390,height:844});if(allow)await p.locator('.consent-stats').click();await p.locator('#viewerConsentAccept').click();
+  }
+  const row=p.locator('.calendar-soon .calendar-row');await row.waitFor();assert.equal(await row.count(),1);assert.match(await row.textContent(),/월 .*일\(.\).*저녁 7시 다음 화/);if(shots&&allow)await p.locator('#calendarPanel').screenshot({path:shots+'/soon.png'});
+  await row.locator('button').click();await p.locator('#original').waitFor({state:'attached'});assert.match(await p.locator('#watchStory').textContent(),/공개 예정 · 저녁 7시 다음 화/);
+  await p.locator('#original').evaluate(a=>{a.addEventListener('click',e=>e.preventDefault());a.click()});await p.waitForTimeout(150);
+  const moves=await p.evaluate(()=>window.moves||[]);await context.close();return moves;
+ };
+ const [allowed,refused,earlier]=await Promise.all([visit(true),visit(false),visit(true,true)]);
+ assert.deepEqual(allowed,[first.id]);assert.deepEqual(refused,[]);assert.deepEqual(earlier,[],'an earlier choice does not cover the new item');
  // A work registered last must be on the first screen of every list, not behind several 'show more' steps.
  const sample=JSON.parse(fs.readFileSync('dist-public/catalog.json','utf8'))[0],works=Array.from({length:60},(_,i)=>({...sample,id:'order-'+i,title:'순서 확인 '+i,displayTitle:'순서 확인 '+i,featured:false,featuredFixed:false,compilations:[],addedAt:new Date(Date.UTC(2026,9,1+i)).toISOString().slice(0,10),episodes:[{...sample.episodes[0],videoId:'order'+String(i).padStart(6,'0')}]}));
  const lists=await browser.newPage();await lists.route('https://**',route=>route.abort());await lists.addInitScript(()=>localStorage.setItem('sosoking.flix.policyConsent','2026-11-30-v1'));

@@ -448,3 +448,16 @@ test('viewer plaza: one private anonymous ballot a month, counted only together 
  await env.withSecurityRulesDisabled(c=>updateDoc(ballot(c.firestore(),'p3'),{updatedAt:Timestamp.fromMillis(Date.now()-60000)}));
  await assertSucceeds(saveVote(as('p3'),'p3','work-a'));assert.deepEqual(await counts(),{'work-a':2,'work-b':1});
 });
+test('YouTube moves are write-once private rows and answer alerts belong to one verified creator',async()=>{
+ const day=Math.floor((Date.now()+32400000)/86400000),anonymous={firebase:{sign_in_provider:'anonymous'}},browser=env.authenticatedContext('mover',anonymous).firestore();
+ const row=(db,target,{uid='mover',d=day,extra={}}={})=>setDoc(doc(db,'flixYoutubeVisits',uid+'_'+d+'_'+target),{uid,day:d,target,updatedAt:serverTimestamp(),...extra});
+ await assertSucceeds(row(browser,'work-one'));await assertSucceeds(row(browser,'UC'+'m'.repeat(22)));
+ await assertFails(row(browser,'work-one'));await assertFails(row(browser,'BAD ID'));await assertFails(row(browser,'work-two',{d:day-1}));await assertFails(row(browser,'work-two',{uid:'other'}));await assertFails(row(browser,'work-two',{extra:{note:'x'}}));
+ await assertFails(row(studioUser('mover'),'work-two'));await assertFails(row(env.unauthenticatedContext().firestore(),'work-two'));
+ const saved=doc(browser,'flixYoutubeVisits','mover_'+day+'_work-one');await assertFails(getDoc(saved));await assertFails(deleteDoc(saved));await assertFails(getDocs(collection(browser,'flixYoutubeVisits')));
+ const device=(db,uid='push-creator')=>doc(db,'flixCreatorPushSubscriptions',uid),mine=studioUser('push-creator'),data={token:'t'.repeat(40),updatedAt:serverTimestamp()};
+ await assertSucceeds(setDoc(device(mine),data));await assertSucceeds(getDoc(device(mine)));
+ await assertFails(setDoc(device(mine),{...data,note:'x'}));await assertFails(setDoc(device(mine),{...data,token:'short'}));await assertFails(setDoc(device(mine,'other'),data));
+ await assertFails(getDoc(device(studioUser('someone'))));await assertFails(setDoc(device(browser,'mover'),data));await assertFails(getDocs(collection(mine,'flixCreatorPushSubscriptions')));
+ await assertSucceeds(deleteDoc(device(mine)));
+});

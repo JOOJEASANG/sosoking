@@ -1,5 +1,5 @@
 import {classificationText} from '../classification.js';
-import {getStory,storyText,storyFields,questions,picks,reactions} from '../creator-stories.js';
+import {getStory,joinPremiere,newsText,premiereNote,premiereOf,storyText,storyFields,questions,picks,reactions} from '../creator-stories.js';
 export function node(tag,text,cls){
  const el=document.createElement(tag);
  if(text!==undefined)el.textContent=text;
@@ -53,10 +53,14 @@ function poster(canvas,work,data,preview){
  line(work.displayTitle||work.title,207,66,'#fff6ec',850,800);
  const chars=Array.from(data.hook.replace(/\s+/g,' '));
  for(let i=0;i<3&&chars.length;i++)line(chars.splice(0,20).join(''),292+56*i,38,'#f2f6ff',835,500);
- line(data.news||data.entry||work.status,522,32,'#9ae7d6',1030);
+ line(newsText(data.news)||data.entry||work.status,522,32,'#9ae7d6',1030);
  g.fillStyle='#ffffff55';g.fillRect(66,562,1068,2);
  line(work.creator+'   ·   '+classificationText(work)+'   ·   '+work.episodes.length+'회',622,30,'white',730);
  g.textAlign='right';g.fillStyle='#f5c9bb';g.fillText('sosoking.co.kr',1134,622);g.textAlign='left';
+}
+export function pinnedComment(work,address){
+ const count=work.episodes.length,news=newsText(getStory(work)?.news);
+ return [count>1?'▶ 1화부터 순서대로 이어보기 (총 '+count+'개 영상)':'▶ 소소킹에서 작품 정보와 함께 보기',address,news?'다음 소식: '+news:''].filter(Boolean).join('\n');
 }
 export function mountPromotion(parent,work,{preview=false,submit}){
  const old=getStory(work),details=node('details',undefined,'studio-promo');
@@ -74,7 +78,10 @@ export function mountPromotion(parent,work,{preview=false,submit}){
   edit.append(counter);
   fields.point=field(edit,'관전 포인트',150,old?.point,'어떤 장면을 눈여겨보면 좋을까요?',3);
   fields.entry=field(edit,'처음 보는 분께 추천하는 순서',60,old?.entry||'1화부터 차례대로');
-  fields.news=field(edit,'다음 회차·휴재·신작 예고',120,old?.news,'예) 매주 금요일 저녁 공개',2);
+  const planned=premiereOf(old?.news),today=new Date(Date.now()+32400000).toISOString().slice(0,10);
+  const date=field(edit,'다음 공개일 · 선택',10,planned?.date);date.type='date';date.min=today;date.value=planned?.date||'';
+  edit.append(node('small','날짜를 정하면 신규 회차 화면의 공개 예정에 표시하고, 날짜가 지나면 자동으로 내립니다.'));
+  const news=field(edit,'다음 회차·휴재·신작 예고',120,planned?planned.note:old?.news,'예) 저녁 7시 5화 공개',2);
   const interview=node('details');interview.append(node('summary','제작자 인터뷰 · 선택'));
   edit.append(interview);
   for(const [i,key] of ['answer1','answer2'].entries())fields[key]=field(interview,questions[i],300,old?.[key],'승인하면 작품 화면에 공개됩니다.',3);
@@ -85,10 +92,12 @@ export function mountPromotion(parent,work,{preview=false,submit}){
   const jump=button('홍보 카드 미리보기 ↓',()=>view.scrollIntoView({block:'start'}));
   jump.className='studio-jump';edit.prepend(jump);
   const message=announce(edit);
-  const read=()=>storyText(Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value])));
+  const read=()=>storyText({...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value])),news:joinPremiere(date.value,news.value.trim())});
   send.onclick=saveAction(send,message,async()=>{
    const data=read();
    if(!data.hook){fields.hook.focus();throw Error('한 줄 소개를 입력하세요.')}
+   if(date.value&&date.value<today){date.focus();throw Error('다음 공개일은 오늘 이후로 정해 주세요.')}
+   if(date.value&&news.value.trim().length>premiereNote){news.focus();throw Error('공개일을 정하면 예고는 '+premiereNote+'자까지 쓸 수 있습니다.')}
    if(kind.value==='interview'&&!data.answer1&&!data.answer2){interview.open=true;fields.answer1.focus();throw Error('인터뷰에 한 가지 이상 답변해 주세요.')}
    if(!confirm('공개할 소개와 소식을 검토 요청할까요? 승인 전에는 기존 소개가 유지됩니다.'))return '검토 요청을 취소했습니다.';
    await submit({...data,body:privateNote.value.trim(),kind:kind.value,workId:work.id});
@@ -104,21 +113,24 @@ export function mountPromotion(parent,work,{preview=false,submit}){
    const info=read(),draft=preview||!old||Object.keys(info).some(k=>info[k]!==old[k]);
    poster(canvas,work,info,draft);canvas.setAttribute('aria-label',work.title+' · '+info.hook);
    counter.textContent=fields.hook.value.length+' / 60자';
-   quote.textContent=info.point;order.textContent=[info.entry,info.news].filter(Boolean).join(' · ');
+   quote.textContent=info.point;order.textContent=[info.entry,newsText(info.news)].filter(Boolean).join(' · ');
    notice.textContent=draft?'검토 전 카드에는 미리보기 표시가 들어갑니다.':'승인된 소개입니다.';
   }
   edit.oninput=draw;draw();
   if(old?.pick){const note=node('p',picks[old.pick]+' · '+old.reason);view.insertBefore(note,canvas)}
   const address=preview?'':'https://sosoking.co.kr/?work='+encodeURIComponent(work.id);
-  const copy=button('소개·링크 복사',async()=>{
-   const d=read(),text=[work.displayTitle||work.title,work.creator,d.hook,d.point,d.entry,d.news,address||'미리보기'].filter(Boolean).join('\n');
-   try{await navigator.clipboard.writeText(text);notice.textContent='소개와 공유 문구를 복사했습니다.'}
+  const copying=(title,write,done)=>button(title,async()=>{
+   const text=write();
+   try{await navigator.clipboard.writeText(text);notice.textContent=done}
    catch{const t=node('textarea');t.value=text;t.readOnly=true;t.rows=5;t.setAttribute('aria-label','복사할 문구');notice.replaceChildren('선택한 문구를 복사하세요.',t);t.select()}
   });
+  const copy=copying('소개·링크 복사',()=>{const d=read();return [work.displayTitle||work.title,work.creator,d.hook,d.point,d.entry,newsText(d.news),address||'미리보기'].filter(Boolean).join('\n')},'소개와 공유 문구를 복사했습니다.');
+  // Only wording already approved goes into the comment, so a draft is never posted by accident.
+  const pin=copying('유튜브 고정 댓글 복사',()=>pinnedComment(work,address||'미리보기'),'고정 댓글 문구를 복사했습니다. 유튜브 영상에 댓글로 붙여넣고 고정하세요.');
   const png=button('PNG 저장',()=>{
    const a=node('a');a.href=canvas.toDataURL();a.download=work.id+'-sosoking.png';a.click();
   });
-  share.append(png,copy);
+  share.append(png,copy,pin);
   if(navigator.share&&address)share.append(button('공유',async()=>{
    try{await navigator.share({title:work.title,text:read().hook,url:address})}
    catch(e){if(e.name!=='AbortError')notice.textContent='공유할 수 없으면 소개·링크 복사를 이용하세요.'}
@@ -136,13 +148,15 @@ export function renderReport(parent,works,report,preview=false){
  s.append(node('p',(preview?'예시 데이터 · ':'')+report.range+' · 한국 시간 기준'));
  const fmt=seconds=>seconds>=3600?Math.floor(seconds/3600)+'시간 '+Math.floor(seconds%3600/60)+'분':seconds>=60?Math.floor(seconds/60)+'분':seconds+'초';
  const diff=(n,b)=>b?' · 전주 대비 '+(n>b?'+':'')+Math.round(100*(n/b-1))+'%':'';
+ if(Number.isInteger(report.channelVisits))s.append(node('p','제작자 화면에서 내 유튜브 채널로 이동 · '+report.channelVisits.toLocaleString('ko-KR')+'회'));
  for(const w of works){
   const row=report.rows.find(r=>r.id===w.id),card=node('article');
   card.append(node('h3',w.displayTitle||w.title));s.append(card);
-  if(!row?.current){card.append(node('p','표시할 시청 기록이 충분하지 않습니다.'));continue}
+  const moved=Number.isInteger(row?.youtube)?row.youtube.toLocaleString('ko-KR')+'회':'';
+  if(!row?.current){card.append(node('p',moved?'소소킹에서 유튜브로 이동 · '+moved:'표시할 시청 기록이 충분하지 않습니다.'));continue}
   const {current:x,previous:y}=row;
   const line=node('div',undefined,'studio-numbers');
-  for(const [title,value,change] of [['시청 브라우저',x.count+'개',diff(x.count,y?.count)],['총 시청 시간',fmt(x.seconds),diff(x.seconds,y?.seconds)]]){
+  for(const [title,value,change] of [['시청 브라우저',x.count+'개',diff(x.count,y?.count)],['총 시청 시간',fmt(x.seconds),diff(x.seconds,y?.seconds)],['유튜브로 이동',moved||'집계 중',moved?'':'5명 이상일 때 표시']]){
    const stat=node('div');stat.append(node('span',title),node('strong',value),node('small',change.replace(' · ','')));line.append(stat);
   }
   card.append(line);
@@ -158,5 +172,5 @@ export function renderReport(parent,works,report,preview=false){
    for(const [key,title] of Object.entries(reactions))bar(title,row.poll[key],total,row.poll[key]+'표 · '+Math.round(100*row.poll[key]/total)+'%');
   }else card.append(node('p','설문 응답이 충분히 모이면 표시합니다.'));
  }
- s.append(node('p','통계에 동의하고 시청한 브라우저 기준입니다. 같은 사람이 여러 기기를 쓰면 중복될 수 있습니다. 주간 시청과 설문은 각각 5개 이상, 요일별 시간은 매일 5개 이상일 때 표시합니다.'));
+ s.append(node('p','통계에 동의하고 시청한 브라우저 기준입니다. 같은 사람이 여러 기기를 쓰면 중복될 수 있습니다. 유튜브로 이동은 같은 브라우저를 작품마다 하루 한 번만 셉니다. 주간 시청, 이동, 설문은 각각 브라우저 5개 이상, 요일별 시간은 매일 5개 이상일 때 표시합니다.'));
 }

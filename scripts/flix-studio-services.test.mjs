@@ -55,7 +55,7 @@ test('weekly worker writes only verified channels, skips repeats and aborts if c
   collection:name=>({where(){return this},limit(){return this},async get(){reads++;const list=name==='flixCreatorRoles'?[{channelId:channel}]:name==='flixViewerWorkDays'?records:[];return {size:list.length,docs:list.map(item=>({data:()=>item}))}}}),
   runTransaction:async run=>run({get:async ref=>({data:()=>state.get(ref.key)}),set:(ref,data)=>state.set(ref.key,data)})};
  await publishReports(db,now);await publishReports(db,now);
- assert.equal(reads,3);assert.equal(state.get('flixStudioReports/'+channel).rows.length,1);
+ assert.equal(reads,4);assert.equal(state.get('flixStudioReports/'+channel).rows.length,1);
  assert.equal([...state.keys()].filter(k=>k.startsWith('flixStudioReports/')).length,1);
  state.delete('flixAutomation/studioWeek');
  db.runTransaction=async run=>run({get:async()=>({data:()=>({revision:11})}),set:()=>assert.fail('must not publish stale report')});

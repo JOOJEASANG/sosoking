@@ -492,3 +492,9 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
 #sourceSynopsisText,#hero .hero-description{word-break:keep-all}
 #hero .hero-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 #sourceSynopsis summary{min-height:24px;cursor:pointer}
+
+#viewerConsent .consent-stats{display:flex;gap:10px;align-items:flex-start;padding:12px;margin:0 0 12px;border:1px solid #4a4f60;border-radius:10px;cursor:pointer}
+#viewerConsent .consent-stats input{flex:none;width:22px;height:22px;margin:2px 0 0}
+#viewerConsent .consent-stats strong,#viewerConsent .consent-stats small{display:block}
+#viewerConsent .consent-stats strong{font-size:15px}#viewerConsent .consent-stats small{font-size:13px;color:#c3c8d6;word-break:keep-all}
+.calendar-soon{margin:0 0 18px}.calendar-soon h3{font-size:16px;margin:0 0 6px}.calendar-soon time{min-width:92px}
