@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {verificationNumber,claimComment,submissionComment,copyCommentAndOpen,resolveClaimChannel,resolveApplicationVideos} from './flix-reply-verification.mjs';
+import {verificationNumber,claimComment,submissionComment,copyCommentAndOpen,resolveClaimChannel,resolveApplicationVideos,resolveCreatorLink} from './flix-reply-verification.mjs';
 const id='UC'+'a'.repeat(22),json=(data,ok=true)=>({ok,json:async()=>data});
 const api=(items,calls=[],ok=true)=>async url=>{calls.push(String(url));return String(url)==='/youtube-config.json'?json({publicApiKey:'public'}):json({items},ok)};
 test('verification number is short, stable and only made from a real claim code',()=>{
@@ -35,4 +35,14 @@ test('applied videos are named in one request and unknown ones are left out',asy
  const none=[];assert.equal((await resolveApplicationVideos([],{fetcher:api([],none)})).size,0);assert.equal(none.length,0);
  assert.equal((await resolveApplicationVideos(['aaaaaaaaaaa'],{fetcher:api([],[],false)})).size,0);
  assert.equal((await resolveApplicationVideos(['aaaaaaaaaaa'],{fetcher:async()=>{throw Error('offline')}})).size,0);
+});
+test('one pasted video or channel address leads to the creator',async()=>{
+ const video=[{id:'aaaaaaaaaaa',snippet:{title:'첫 작품',channelId:id,channelTitle:'제작자'}}];
+ for(const text of ['https://youtu.be/aaaaaaaaaaa?si=x','https://www.youtube.com/watch?v=aaaaaaaaaaa&t=3','https://youtube.com/shorts/aaaaaaaaaaa','youtube.com/watch?v=aaaaaaaaaaa','첫 작품 https://youtu.be/aaaaaaaaaaa'])
+  assert.deepEqual(await resolveCreatorLink(text,{fetcher:api(video)}),{channelId:id,name:'제작자',title:'첫 작품'},text);
+ for(const text of ['https://www.youtube.com/@studio','https://www.youtube.com/@studio/videos','@studio']){const calls=[];assert.equal((await resolveCreatorLink(text,{fetcher:api([{id,snippet:{title:'A'}}],calls)})).channelId,id);assert.equal(new URL(calls[1]).searchParams.get('forHandle'),'@studio')}
+ await assert.rejects(resolveCreatorLink('',{}),/붙여넣으세요/);
+ await assert.rejects(resolveCreatorLink('https://example.com/@studio',{fetcher:api([])}),/주소를 확인/);
+ await assert.rejects(resolveCreatorLink('https://youtu.be/aaaaaaaaaaa',{fetcher:api([])}),/공개된 영상을 찾지 못했습니다/);
+ await assert.rejects(resolveCreatorLink('https://youtu.be/aaaaaaaaaaa',{fetcher:async()=>json({})}),/조회 키/);
 });

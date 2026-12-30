@@ -10,7 +10,7 @@ export const removedFromList=record=>record?.state==='closed'&&String(record.not
 export const boardGroups={applied:'제작자가 먼저 신청',mine:'내가 먼저 등록',done:'완료',stopped:'거절·철회'};
 export const boardGuides={
  applied:'확인 댓글 → 동의 확인 → 영상 등록 순서입니다. 제작자 공간에서 온 등록 신청은 내용 확인만 하면 공개됩니다.',
- mine:'영상 등록 → 안내문 → 답변 기록 순서입니다. 유튜브 답글은 자동으로 찾아 맨 위에 보여드립니다.',
+ mine:'안내문 → 답변 기록 순서입니다. 유튜브 답글은 자동으로 찾아 맨 위에 보여드립니다.',
  done:'동의도 받고 영상도 공개한 제작자입니다.',
  stopped:'소개를 원하지 않는 제작자입니다. 작품은 숨기고 다시 공개하지 않습니다.'
 };
@@ -58,7 +58,7 @@ export function creatorStep(row){
  if(row.applied)return step('applied','동의 확인할 차례','answer');
  if(row.consent==='waiting')return step('mine','답변 기다리는 중','answer','them');
  if(row.consent==='closed')return step('mine','연락 종료');
- if(!row.works.length)return row.hidden.length?step('mine','공개 작품 없음'):step('mine','영상 등록할 차례','video');
+ if(!row.works.length)return row.hidden.length?step('mine','공개 작품 없음'):step('mine','안내문 보낼 차례','ask');
  return step('mine','안내문 보낼 차례','ask');
 }
 

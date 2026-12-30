@@ -181,7 +181,7 @@ async function listAdmin(version){
   onTab:tab=>{boardGroup=tab;activeAdminTab='';status('');const url=new URL(location.href);url.searchParams.set('tab',tab);history.replaceState(history.state,'',url.pathname+url.search)},
   onWaiting:n=>{waiting=n;badge()},
   onUnscope:missing=>{leaveScope();if(missing)status('등록되지 않은 채널입니다. 전체 제작자를 표시합니다.')},
-  copyNotice:(row,done)=>copyChannelNotice(row.channelId,row.name,version,done),
+  copyNotice:(row,done,allowed)=>copyChannelNotice(row.channelId,row.name,version,done,allowed),
   openDetails:(row,saved)=>openOutreach(row.channelId,row.name,version,saved),
   findClaim,approveClaim,withdraw:snap=>applyConsentWithdrawal(snap,version)});
 }
@@ -314,12 +314,13 @@ async function registerChannel(){if(!admin)throw Error('관리자 권한 필요'
 
 
 /** Copies the notice for one creator, opens the official channel and calls done() once the text is in the clipboard. */
-async function copyChannelNotice(channelId,name,version,done){
+async function copyChannelNotice(channelId,name,version,done,allowed){
  const current=()=>admin&&!preview&&version===epoch;
  const openTab=()=>window.open('about:blank','_blank');
+ let early=false;
  const channelUrl=officialChannelLink(channelId);
  const visitLink=()=>{const a=link('공식 YouTube 채널 방문',channelUrl);a.target='_blank';a.rel='noopener noreferrer';return a};
- const finish=result=>{if(!current())return;status(name+' · 안내문 복사 완료. '+(result.opened?'공식 YouTube 채널을 새 탭에서 열었습니다. 댓글 또는 이메일에 직접 붙여넣으세요.':'팝업이 차단되었거나 탭이 닫혔습니다. 공식 YouTube 채널 방문 링크를 누르세요.'));done()};
+ const finish=result=>{if(!current())return;status(name+' · 안내문 복사 완료. '+(result.opened?'공식 YouTube 채널을 새 탭에서 열었습니다. 댓글 또는 이메일에 직접 붙여넣으세요.':'팝업이 차단되었거나 탭이 닫혔습니다. 공식 YouTube 채널 방문 링크를 누르세요.')+(early?' 저장해 둔 안내문에 ‘소개하고 있습니다’가 있습니다. 아직 공개하지 않은 제작자이니 붙여넣은 뒤 고쳐 주세요.':''));done()};
  if(!current())throw Error('관리자 권한이 필요합니다.');
  // Start the clipboard write on the click, before awaiting the server. A
  // promised ClipboardItem supports browsers that require user activation.
@@ -327,12 +328,14 @@ async function copyChannelNotice(channelId,name,version,done){
   const [template,catalog,consentConfig]=await Promise.all([
    getDocFromServer(doc(db,'flixCreatorSettings','outreachTemplate')),
    getDocFromServer(doc(db,'flixPublic','catalog')).catch(()=>null),
-   readQuickConsentConfig()
+   readQuickConsentConfig(),allowed
   ]);
   if(!current())throw Error('로그인 변경');
   let published=false;
   try{published=validateCatalog(JSON.parse(catalog.data().json)).some(w=>!w.hidden&&w.sourceChannelId===channelId)}catch{}
-  return registeredChannelNotice(template.data(),name,channelId,{published,quickConsentAvailable:!!consentConfig});
+  const draft=registeredChannelNotice(template.data(),name,channelId,{published,quickConsentAvailable:!!consentConfig});
+  // The operator's own wording may already say the works are shown.
+  early=!published&&/소개하고 있/.test(draft.body);return draft;
  })();
  const result=await copyAndVisit(channelId,'',{openTab,openAfterCopy:true,canVisit:current,writeText:async()=>{
   if(typeof ClipboardItem==='function'&&typeof navigator.clipboard?.write==='function'){
