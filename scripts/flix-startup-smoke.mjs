@@ -102,7 +102,8 @@ try{
  assert.deepEqual(seenPicks.sort(),['scene-a','scene-b'],'pressing again shows another work');
  const sceneButton=sp.locator('#shareScene');await sceneButton.click();assert.match(await sp.locator('#playerStatus').textContent(),/재생한 뒤/);assert.equal(await sp.evaluate(()=>window.copied),undefined);
  await sp.evaluate(()=>window.mockPlayer.play(83));await sceneButton.click();await sp.locator('#playerStatus').filter({hasText:'1:23부터 시작하는 링크를 복사했습니다.'}).waitFor();
- for(const width of [320,390,1280]){await sp.setViewportSize({width,height:844});assert.ok(await sceneButton.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height>=38),'scene button '+width);assert.ok(await sp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(shots)await sp.locator('#watch .actions').screenshot({path:shots+'/v-actions-'+width+'.png'})}
+ for(const width of [320,390,1280]){await sp.setViewportSize({width,height:844});assert.ok(await sceneButton.evaluate(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height>=38),'scene button '+width);assert.ok(await sp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(shots)await sp.locator('.watch-bar').screenshot({path:shots+'/v-actions-'+width+'.png'})}
+ assert.ok(await sp.locator('#episodeSteps').isHidden(),'a single video needs no episode buttons');
  const link=await sp.evaluate(()=>window.copied);assert.equal(new URL(link).searchParams.get('t'),'83');
  // A friend with an older position of their own still starts at the shared scene, once.
  const friend=await scenes.newPage();await friend.route('https://**',route=>route.abort());await friend.route('https://www.youtube.com/iframe_api',youtube);await friend.route('**/cloud-catalog.js',route=>route.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(pair)+'}export async function readRecommendations(){return null}'}));

@@ -59,6 +59,8 @@ try{
  await page.evaluate(()=>window.mockMemberChange({name:'일반 회원',admin:'true'}));
  assert.ok(await page.locator('#quickEditWork').isHidden(),'unverified admin flag cannot expose editor');
  await page.evaluate(()=>window.mockMemberChange({name:'테스트 Google 프로필'}));
+ // A visitor without an account is led to the login instead of a dead button.
+ assert.ok(await page.locator('#ratingLoad').evaluate(b=>!b.disabled&&b.textContent.includes('평가')||b.textContent==='평점 보기'));
  // Exercise the exact rating card layout independent of live Firestore ratings.
  await page.evaluate(()=>{document.querySelector('#workRating').hidden=false;document.querySelector('#ratingForm').hidden=false;document.querySelector('#ratingValue').textContent='5.0 / 5 · 1명';document.querySelector('#ratingStatus').textContent='평점을 저장했습니다.'});
  for(const width of [320,360,390,768,1280]){
