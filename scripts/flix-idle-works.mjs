@@ -1,9 +1,11 @@
 // Ongoing works whose newest dated episode is old enough to check for a hiatus or a finale.
-export function idleWorks(items,now=Date.now(),days=30){
+export function idleWorks(items,now=Date.now(),days=30,skipped=[]){
+ const skip=new Set(skipped);
  return items.filter(w=>!w.hidden&&w.status==='연재 중').map(w=>{
   const last=w.episodes.map(e=>e.publishedAt||'').filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort().at(-1);
-  return {id:w.id,title:w.displayTitle||w.title,last,days:last?Math.floor((now-Date.parse(last))/86400000):null};
- }).filter(x=>x.days!==null&&x.days>=days).sort((a,b)=>b.days-a.days||a.id.localeCompare(b.id));
+  const e=w.episodes.at(-1);
+  return {id:w.id,title:w.displayTitle||w.title,videoId:e?.videoId,number:e?.sourceNumber||e?.number,episode:e?.title||'',last,days:last?Math.floor((now-Date.parse(last))/86400000):null};
+ }).filter(x=>x.days!==null&&x.days>=days&&!skip.has(finaleKey(x))).sort((a,b)=>b.days-a.days||a.id.localeCompare(b.id));
 }
 
 // Wording that usually marks a last episode. It only suggests; the administrator decides.
@@ -19,3 +21,7 @@ export function finaleWorks(items,skipped=[]){
   return {id:w.id,title:w.displayTitle||w.title,videoId:e.videoId,number:e.sourceNumber||e.number,episode:e.title||'',word:PREVIEW.test(text)?undefined:text.match(FINALE)?.[0]};
  }).filter(x=>x.word&&!skip.has(finaleKey(x)));
 }
+
+/** The public list is one record with a fixed size, so the operator hears about it long before it is full. */
+export const CATALOG_LIMIT=700000;
+export const catalogUse=items=>Math.ceil(new TextEncoder().encode(JSON.stringify(items)).length/CATALOG_LIMIT*100);

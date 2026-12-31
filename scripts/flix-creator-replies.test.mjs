@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {isNotice,noticeThreads,ownerReplies,replyDue,replyUrl,unread,watched} from './flix-creator-replies-core.mjs';
 import {checkCreatorReplies,findReplies} from './flix-creator-replies-worker.mjs';
 import {outreachDraft} from './flix-creator-outreach.mjs';
-import {claimComment,submissionComment,readReplyTexts} from './flix-reply-verification.mjs';
+import {readReplyTexts} from './flix-reply-verification.mjs';
 import {shouldNotifyCreator} from './flix-admin-alert-core.mjs';
 import {creatorRows} from './flix-creator-rows.mjs';
 const channel=l=>'UC'+l.repeat(22),HOUR=3600000,DAY=24*HOUR,now=Date.parse('2026-12-30T00:00:00Z'),time=ms=>({toMillis:()=>ms});
@@ -11,8 +11,8 @@ const comment=(id,by,text,at='2026-12-29T00:00:00Z')=>({id,snippet:{authorChanne
 const notice='안녕하세요, 소소킹 운영자입니다.';
 const thread=(c,replies=[],{id='thread-'+c.at(-1).repeat(6),text=notice,by=channel('z'),total=replies.length}={})=>({id,snippet:{channelId:c,videoId:'abcdefghijk',totalReplyCount:total,topLevelComment:comment(id,by,text)},...replies.length?{replies:{comments:replies}}:{}});
 
-test('every built-in notice is recognised, a viewer mentioning the site is not',()=>{
- for(const text of [outreachDraft('제작자','작품',channel('a')).body,outreachDraft('제작자','작품',channel('a'),{quickConsentAvailable:false}).body,claimComment,submissionComment])assert.ok(isNotice(text));
+test('notices already left as comments are recognised, a viewer mentioning the site is not',()=>{
+ for(const text of [outreachDraft('제작자','작품',channel('a')).body,outreachDraft('제작자','작품',channel('a'),{quickConsentAvailable:false}).body,'안녕하세요, 소소킹 운영자입니다. 제작자 공간 신청을 확인하고 있습니다. 이 댓글에 답글로 신청 화면의 확인번호 6자리를 남겨 주세요.'])assert.ok(isNotice(text));
  for(const text of ['소소킹에서 보고 왔어요','운영자님 최고',''])assert.equal(isNotice(text),false);
 });
 test('only the channel owner answering under somebody else\'s notice counts',()=>{
@@ -76,7 +76,8 @@ test('invisible notices and closed comments are told apart, and an outage keeps 
 test('an answer puts the creator first in the list',()=>{
  const work=l=>({id:l,title:l,creator:l,sourceChannelId:channel(l),addedAt:'2026-12-0'+(l.charCodeAt(0)-96),episodes:[]}),manual=new Map(['a','b'].map(l=>[channel(l),record()]));
  const replies=new Map([[channel('a'),{ids:['reply-first1'],at:now}],['status',{missing:[channel('a'),channel('b')],failed:[]}]]),{rows}=creatorRows({items:['a','b','c'].map(work),manual,replies});
- assert.deepEqual(rows.map(r=>[r.name,r.step.label,r.noticeMissing]),[['a','답글 도착',false],['c','안내문 보낼 차례',false],['b','답변 기다리는 중',true]]);
+ assert.deepEqual(rows.map(r=>[r.name,r.step.label,r.noticeMissing]),[['a','답글 도착',false],['c','이메일로 알릴 차례',false],['b','댓글 안내문이 지워짐',true]]);
+ manual.set(channel('b'),{...record(),method:'email'});assert.equal(creatorRows({items:[work('b')],manual,replies}).rows[0].step.label,'답장 기다리는 중','an email is not a missing comment');
  manual.set(channel('a'),record('agreed'));assert.equal(creatorRows({items:[work('a')],manual,replies}).rows[0].reply,null);
 });
 test('the words are read from YouTube only for display',async()=>{

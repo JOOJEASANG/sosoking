@@ -63,13 +63,11 @@ try{
  await page.evaluate(()=>{document.querySelector('#workRating').hidden=false;document.querySelector('#ratingForm').hidden=false;document.querySelector('#ratingValue').textContent='5.0 / 5 · 1명';document.querySelector('#ratingStatus').textContent='평점을 저장했습니다.'});
  for(const width of [320,360,390,768,1280]){
   await page.setViewportSize({width,height:844});
-  const layout=await page.locator('#workRating').evaluate(card=>{const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height}};return {card:rect('workRating'),load:rect('ratingLoad'),score:rect('ratingScore'),submit:rect('ratingSubmit'),remove:rect('ratingRemove'),overflow:card.scrollWidth>card.clientWidth+1}});
-  assert.ok(!layout.overflow&&layout.score.right<=layout.submit.left+1&&layout.submit.right<=layout.remove.left+1&&layout.remove.right<=layout.card.right&&Math.abs(layout.score.top-layout.submit.top)<=2&&Math.abs(layout.submit.top-layout.remove.top)<=2,JSON.stringify(layout));
-  assert.ok([layout.load,layout.score,layout.submit,layout.remove].every(r=>r.height>=44),JSON.stringify(layout));
-  const actions=await page.locator('#watchActionsRow').evaluate(row=>{const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};return {row:rect('watchActionsRow'),rating:rect('workRating'),original:rect('original'),social:rect('ytSocial'),report:rect('reportPanel'),overflow:row.scrollWidth>row.clientWidth+1}});
-  assert.ok(!actions.overflow&&actions.original.height>=44&&actions.row.bottom<=actions.social.top+1&&actions.social.bottom<=actions.report.top+1,JSON.stringify(actions));
-  if(actions.row.width>540){assert.ok(Math.abs(actions.rating.width/(actions.rating.width+actions.original.width)-0.7)<0.01&&actions.rating.right<actions.original.left,JSON.stringify(actions))}
-  else{assert.ok(Math.abs(actions.rating.width-actions.row.width)<=1&&Math.abs(actions.original.width-actions.row.width)<=1&&actions.rating.bottom<=actions.original.top,JSON.stringify(actions))}
+  const layout=await page.locator('#watchActionsRow').evaluate(row=>{const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};return {row:rect('watchActionsRow'),card:rect('workRating'),parts:['ratingArt','ratingCraft','ratingFun'].map(rect),load:rect('ratingLoad'),submit:rect('ratingSubmit'),remove:rect('ratingRemove'),social:rect('ytSocial'),report:rect('reportPanel'),overflow:document.documentElement.scrollWidth>innerWidth+1}});
+  assert.ok(!layout.overflow&&layout.parts.every((r,i)=>r.height>=44&&r.left>=layout.card.left&&r.right<=layout.card.right&&Math.abs(r.top-layout.parts[0].top)<=2&&(!i||layout.parts[i-1].right<=r.left)),'three scores share one line at '+width+JSON.stringify(layout));
+  assert.ok([layout.load,layout.submit,layout.remove].every(r=>r.height>=44&&r.right<=layout.card.right)&&layout.submit.right<=layout.remove.left+1&&(layout.submit.top>=layout.parts[0].bottom-1||layout.submit.left>=layout.parts[2].right-1),JSON.stringify(layout));
+  assert.ok(Math.abs(layout.card.width-layout.row.width)<=1&&layout.row.bottom<=layout.social.top+1&&layout.social.bottom<=layout.report.top+1,JSON.stringify(layout));
+  if(process.env.TOOL_SHOTS&&[320,390,1280].includes(width))await page.locator('#workRating').screenshot({path:process.env.TOOL_SHOTS+'/rating-'+width+'.png'});
  }
  await page.setViewportSize({width:1280,height:800});
 

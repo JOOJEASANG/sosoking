@@ -149,7 +149,7 @@ try{
  await compilationPage.locator('#watchTitle').filter({hasText:'1~5화 몰아보기'}).waitFor();
  assert.equal(await compilationPage.locator('#episodes > button').count(),numberBefore);
  assert.equal(await compilationPage.locator('#next').isDisabled(),true);
- assert.match(await compilationPage.locator('#original').getAttribute('href'),/testcomp001/);
+ assert.equal(await compilationPage.locator('#original').count(),0);
  const timelineCompilation=compilationPage.locator('#episodes > button[data-timeline-compilation="testcomp001"]');
  assert.equal(await timelineCompilation.getAttribute('aria-current'),'true');
  assert.equal(await compilationPage.locator('#episodes > button:not([data-timeline-compilation])').count(),first.episodes.length);

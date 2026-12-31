@@ -1,6 +1,7 @@
 import {collection,doc,getDocFromServer,getDocsFromServer,getCountFromServer,query,where,orderBy,limit,startAfter,setDoc,deleteDoc,serverTimestamp} from 'firebase/firestore';
 import {getPublishedCatalog,hasCatalogChanges,hasEditorChanges,selectWorkForEditing,restoreOperatorWork,operatorDraft,finishWork} from './admin.js';
-import {idleWorks,finaleWorks,finaleKey} from '../../scripts/flix-idle-works.mjs';
+import {idleWorks,finaleWorks,finaleKey,catalogUse} from '../../scripts/flix-idle-works.mjs';
+import {DAILY_NEW_WORK_LIMIT} from '../../scripts/flix-approval-plan.mjs';
 const $=id=>document.getElementById(id);
 function node(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
 function button(text,action){const b=node('button',text);b.type='button';b.onclick=action;return b}
@@ -15,14 +16,15 @@ export function mountOperations(db,uid,valid,version){
  const controller=new AbortController(),options={signal:controller.signal};
  const live=()=>valid()&&!controller.signal.aborted;
  const board=node('section');board.className='daily-board';board.id='dailyBoard';
- const title=node('h2','처리할 것'),grid=node('div'),stamp=node('small'),refresh=button('새로고침',()=>{counts();document.querySelector('#alertSettings .admin-alert-head button')?.click()});
+ const title=node('h2','처리할 것'),grid=node('div'),stamp=node('small'),state=node('p'),refresh=button('새로고침',()=>{counts();document.querySelector('#alertSettings .admin-alert-head button')?.click()});
  grid.className='daily-grid';
  const later=node('details'),laterTitle=node('summary'),laterGrid=node('div');later.id='dailyLater';later.className='studio-note';laterGrid.className='daily-grid';later.append(laterTitle,laterGrid);
  const head=node('div');head.className='daily-head';head.append(title,refresh);
  const empty=node('p');empty.className='daily-empty';
  // Unplayable works open right under their card; the list itself outlives this board.
  const health=$('healthBox');health.hidden=true;
- board.append(head,empty,grid,later,stamp);
+ state.className='daily-state';
+ board.append(head,state,empty,grid,later,stamp);
  // Work that someone is waiting for comes first; the rest never counts as unfinished.
  const tasks=[
   ['rights','공개 해제 신고','intake'],['consent','동의 철회 처리','creators'],['health','재생 안 되는 작품'],
@@ -30,7 +32,7 @@ export function mountOperations(db,uid,valid,version){
   ['feedback','제작자 요청사항','creators'],['profiles','제작자 소개 신청','creators'],['updates','새 회차','updates'],['finale','완결로 보이는 작품']
  ],spare=[
   ['gaps','빠진 회차가 있는 작품','updates','episodeUpdatesList'],['idle','오래 멈춘 연재 작품','works'],['deferred','나중에 보기로 한 작품','works'],
-  ['failed','회차 검색 실패','updates','trackingBoard'],['autohidden','자동으로 숨긴 작품','ops','autoHidden'],['budget','자동 검색 한도 주의','ops']
+  ['failed','회차 검색 실패','updates','trackingBoard'],['autohidden','자동으로 숨긴 작품','ops','autoHidden'],['budget','자동 검색 한도 주의','ops'],['space','작품 저장 공간 주의 (%)']
  ];
  const values={budget:0},cards={};
  for(const [list,root] of [[tasks,grid],[spare,laterGrid]])for(const [key,label,panel,anchor] of list){
@@ -40,6 +42,7 @@ export function mountOperations(db,uid,valid,version){
    if(key==='deferred'){showDeferred();return}
    if(key==='idle'){showIdle();return}
    if(key==='finale'){showFinale();return}
+   if(key==='space'){showSpace();return}
    if(key==='health'){health.hidden=!health.hidden;b.setAttribute('aria-expanded',String(!health.hidden));return}
    go(panel);
    if(panel==='intake'&&!$('intakeReload').disabled)$('intakeReload').click();
@@ -54,8 +57,11 @@ export function mountOperations(db,uid,valid,version){
   const count=node('strong');b.append(count);root.append(b);cards[key]=count;
  }
  cards.health.parentElement.after(health);
+ let used=null;
  function paint(data){
-  Object.assign(values,data,{idle:idleWorks(getPublishedCatalog()).length,finale:finaleWorks(getPublishedCatalog(),ongoing()).length});
+  const items=getPublishedCatalog(),space=catalogUse(items);
+  Object.assign(values,data,{idle:idleWorks(items,Date.now(),30,ongoing()).length,space:space>=70?space:0,finale:finaleWorks(items,ongoing()).length});
+  state.textContent=(used===null?'':used<DAILY_NEW_WORK_LIMIT?'오늘 새 작품 '+(DAILY_NEW_WORK_LIMIT-used)+'편 더 등록할 수 있습니다 · ':'오늘 새 작품 '+DAILY_NEW_WORK_LIMIT+'편을 모두 등록했습니다. 내일 다시 등록할 수 있습니다 · ')+'작품 저장 공간 '+space+'% 사용';
   // Applications for a work and for the creator studio are handled in the same list.
   const applied=[values.applications,values.claims];values.applied=applied.includes(undefined)?undefined:applied.includes(null)?null:applied[0]+applied[1];
   for(const [k,c] of Object.entries(cards)){
@@ -84,44 +90,48 @@ export function mountOperations(db,uid,valid,version){
   }
   if(!pending.length)deferred.append('보류한 작품이 없습니다.');
  }
- // Read only: status changes stay an administrator decision in the work editor.
- function showIdle(){
-  const rows=idleWorks(getPublishedCatalog());deferred.dataset.list='idle';
-  deferred.replaceChildren(node('p',rows.length?'연재 중이지만 30일 이상 새 회차가 없는 작품입니다. 선택하면 편집 화면에서 상태를 바꿀 수 있습니다.':'30일 이상 멈춘 연재 작품이 없습니다.'));
-  for(const x of rows)deferred.append(button(x.title+' · '+x.days+'일째 ('+x.last+')',()=>{if(selectWorkForEditing(x.id))go('works')}));
- }
  // A new episode ends the "still ongoing" answer, because it was about that video.
  const ONGOING='sosoking-admin-still-ongoing';
  function ongoing(){try{const rows=JSON.parse(localStorage.getItem(ONGOING)||'[]');return Array.isArray(rows)?rows:[]}catch{return []}}
- function showFinale(note){
-  const rows=finaleWorks(getPublishedCatalog(),ongoing());deferred.dataset.list='finale';
-  deferred.replaceChildren(node('p',(note?note+' ':'')+(rows.length?'마지막 회차 제목에 완결 표시가 있는 연재 중 작품입니다. 이야기가 끝났는지 확인하고 누르세요.':'확인할 작품이 없습니다.')));
-  for(const x of rows){
+ // One card per work: the operator watches the newest episode and decides without opening the editor.
+ function decisions(kind,rows,intro,line,again,note){
+  deferred.dataset.list=kind;deferred.replaceChildren(node('p',(note?note+' ':'')+(rows.length?intro:'확인할 작품이 없습니다.')));
+  let shown=0;const more=button('더 보기',()=>add());
+  const add=()=>{more.remove();for(const x of rows.slice(shown,shown+=10))deferred.append(card(x));if(rows.length>shown){more.textContent='더 보기 · '+(rows.length-shown)+'편';deferred.append(more)}};
+  const card=x=>{
    const card=node('div'),actions=node('div'),watch=node('a','영상 확인');card.className='finale-work';actions.className='finale-actions';
    watch.href='https://www.youtube.com/watch?v='+encodeURIComponent(x.videoId);watch.target='_blank';watch.rel='noopener';
    const finish=button('완결로 공개',async()=>{
     if(!live())return;finish.disabled=true;
     const done=await finishWork(x.id,x.videoId);if(!live())return;
-    if(done){paint({});showFinale(x.title+' 완결 처리했습니다.')}else finish.disabled=false;
+    if(done){paint({});again(x.title+' 완결 처리했습니다.')}else finish.disabled=false;
    });
    finish.className='finale-finish';
    actions.append(finish,watch,button('아직 연재 중',()=>{
     try{localStorage.setItem(ONGOING,JSON.stringify([...ongoing(),finaleKey(x)].slice(-200)))}catch{}
-    paint({});showFinale();
+    paint({});again();
    }));
-   card.append(node('strong',x.title),node('p','마지막 회차 · '+(x.episode||x.number+'화')),actions);deferred.append(card);
-  }
+   card.append(node('strong',x.title),node('p',line(x)),actions);return card;
+  };
+  add();
  }
+ const newest=x=>'마지막 회차 · '+(x.episode||x.number+'화');
+ function showFinale(note){decisions('finale',finaleWorks(getPublishedCatalog(),ongoing()),'마지막 회차 제목에 완결 표시가 있는 연재 중 작품입니다. 이야기가 끝났는지 확인하고 누르세요.',newest,showFinale,note)}
+ function showIdle(note){decisions('idle',idleWorks(getPublishedCatalog(),Date.now(),30,ongoing()),'연재 중이지만 30일 이상 새 회차가 없는 작품입니다. ‘아직 연재 중’을 누르면 새 회차가 나올 때까지 보이지 않습니다.',x=>x.days+'일째 새 회차 없음 ('+x.last+') · '+newest(x),showIdle,note)}
+ function showSpace(){deferred.dataset.list='space';deferred.replaceChildren(node('p','작품 목록 저장 공간을 '+values.space+'% 사용했습니다. 가득 차면 새 작품을 등록할 수 없습니다. 다 차기 전에 저장 방식을 나누는 작업을 요청하세요.'))}
  let seq=0;
  async function counts(){
   const token=++seq;refresh.disabled=true;
   const col=collection(db,'flixSubmissions'),waiting=where('status','==','pending');
-  const [all,rights,applications,questions,notes]=await Promise.all([
+  const [all,rights,applications,questions,notes,budget]=await Promise.all([
    getCountFromServer(query(col,waiting)),getCountFromServer(query(col,waiting,where('kind','==','report_rights'))),getCountFromServer(query(col,waiting,where('kind','==','creator'))),
    getCountFromServer(query(collection(db,'flixQuestions'),where('review','==',true),limit(50))),
-   getDocsFromServer(query(collection(db,'flixOperatorNotes'),where('deferred','==',true),limit(50)))
+   getDocsFromServer(query(collection(db,'flixOperatorNotes'),where('deferred','==',true),limit(50))),
+   getDocFromServer(doc(db,'flixAutomation','newWorkBudget'))
   ].map(p=>p.catch(()=>null)));
   if(!live()||token!==seq)return;
+  // The counter starts again at midnight in Korea.
+  const day=Math.floor((Date.now()+32400000)/86400000);used=budget?budget.data()?.day===day?budget.data().used:0:null;
   pending=notes?.docs||[];
   paint({rights:rights?.data().count??null,questions:questions?.data().count??null,applications:applications?.data().count??null,requests:all&&rights&&applications?Math.max(0,all.data().count-rights.data().count-applications.data().count):null,deferred:notes?(notes.size===50?'50+':notes.size):null});
   stamp.textContent='마지막 확인 '+date(Date.now());refresh.disabled=false;
@@ -129,7 +139,7 @@ export function mountOperations(db,uid,valid,version){
   if(deferred.dataset.list==='finale')showFinale();
  }
  document.addEventListener('operator-counts',e=>paint(e.detail),options);
- document.addEventListener('operator-intake',counts,options);
+ document.addEventListener('operator-intake',counts,options);document.addEventListener('operator-published',counts,options);
  $('studioSummary').prepend(board);paint({});counts();
 
  const note=node('details');note.className='studio-note';note.id='operatorNote';

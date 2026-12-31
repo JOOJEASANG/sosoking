@@ -8,31 +8,33 @@ const registered=(letter,extra={})=>({id:channel(letter),name:letter+' 제작자
 const only=data=>{const {rows}=creatorRows(data);assert.equal(rows.length,1,JSON.stringify(rows.map(r=>r.key)));return rows[0]};
 const brief=row=>[row.step.group,row.step.next,row.step.turn];
 
-test('operator first: register, send the notice, record the answer, done',()=>{
+test('operator first: register, email the creator, record the answer, done',()=>{
  const channels=[registered('a')],items=[work('one','a')],records=state=>new Map([[channel('a'),{state,note:''}]]);
  assert.deepEqual(brief(only({channels})),['mine','ask','me']);
  assert.deepEqual(brief(only({channels,items})),['mine','ask','me']);
  for(const state of ['sent','waiting','replied'])assert.deepEqual(brief(only({channels,items,manual:records(state)})),['mine','answer','them']);
  for(const state of ['agreed','agreedPromo'])assert.deepEqual(brief(only({channels,items,manual:records(state)})),['done','','none']);
  assert.deepEqual(brief(only({channels,items,manual:records('closed')})),['mine','','none']);
+ // The old comment is gone, so the answer can only come by email.
+ const missing=new Map([['status',{missing:[channel('a')]}]]),row=only({channels,items,manual:records('sent'),replies:missing});assert.deepEqual(brief(row),['mine','ask','me']);assert.equal(row.step.label,'댓글 안내문이 지워짐');
 });
-test('creator first: ask, confirm the reply, register the video, done',()=>{
+test('creator first: look at the video, register it, done',()=>{
  const application={id:'app',videoId:'newvideo001',status:'pending',at:5},videos=new Map([['newvideo001',{channelId:channel('b'),name:'b 제작자',title:'새 영상'}]]);
  const asked=only({applications:[application],videos});
- assert.deepEqual(brief(asked),['applied','ask','me']);assert.equal(asked.channelId,channel('b'));assert.equal(asked.registered,false);assert.equal(asked.application.title,'새 영상');
- assert.deepEqual(brief(only({applications:[application],videos,asked:{app:1}})),['applied','answer','them']);
- // The consent is saved with the channel. The application stays until its own video is public.
+ assert.deepEqual(brief(asked),['applied','video','me']);assert.equal(asked.channelId,channel('b'));assert.equal(asked.registered,false);assert.equal(asked.application.title,'새 영상');
+ // The application stays until its own video is public.
  const agreed={channels:[registered('b')],manual:new Map([[channel('b'),{state:'agreed',note:APPLIED_NOTE+' · 답글'}]]),applications:[application],videos};
  assert.deepEqual(brief(only(agreed)),['applied','video','me']);
+ const open=creatorRows({channels:[registered('b')],applications:[application],videos,items:[work('two','b',{episodes:[{videoId:'newvideo001'}]})]});
+ assert.deepEqual(open.finished,['app'],'a public video ends the application without any answer');
+ const no=only({channels:[registered('b')],manual:new Map([[channel('b'),{state:'declined',note:'x'}]]),applications:[application],videos});assert.deepEqual(brief(no),['applied','drop','me'],'a refusal is never offered for registration');
  const published=creatorRows({...agreed,items:[work('two','b',{episodes:[{videoId:'newvideo001'}]})]});
  assert.deepEqual(published.finished,['app']);assert.deepEqual(brief(published.rows[0]),['done','','none']);assert.equal(published.rows[0].applied,true);
 });
 test('a creator who applied is never listed as registered by the operator first',()=>{
  const items=[work('one','a')],videoId=items[0].episodes[0].videoId,channels=[registered('a')];
- for(const status of ['pending','reviewed']){
-  const row=only({items,channels,applications:[{id:'app',videoId,status,at:1}]});
-  assert.deepEqual(brief(row),['applied','answer','me'],status);assert.equal(row.step.label,'동의 확인할 차례');
- }
+ const pending=creatorRows({items,channels,applications:[{id:'app',videoId,status:'pending',at:1}]});assert.deepEqual(pending.finished,['app']);
+ const row=only({items,channels,applications:[{id:'app',videoId,status:'reviewed',at:1}]});assert.deepEqual(brief(row),['applied','ask','them']);assert.match(row.step.label,/공개 중.*선택/);
  assert.equal(only({items,channels,applications:[{id:'app',videoId,status:'declined',at:1}]}).step.group,'mine');
  assert.equal(only({items,channels:[registered('a',{ownerUid:'member'})]}).step.group,'applied');
  assert.equal(only({items,channels,manual:new Map([[channel('a'),{state:'agreed',note:APPLIED_NOTE+' · 답글'}]])}).applied,true);
@@ -42,11 +44,11 @@ test('one creator may have a new application while the rest is done',()=>{
  const row=only({items,channels:[registered('a')],manual,videos,applications:[{id:'app',videoId:'secondwork1',status:'pending',at:1}]});
  assert.deepEqual(brief(row),['applied','video','me']);assert.equal(row.works.length,1);
 });
-test('studio applications wait for the reply with the number and keep the creator row',()=>{
+test('studio applications wait for the number the creator leaves and keep the creator row',()=>{
  const claim={id:'member',key:'@a',url:'https://www.youtube.com/@a',code:'x',at:Date.parse('2026-12-20')},items=[work('one','a')],channels=[registered('a')];
  const {rows}=creatorRows({items,channels,claims:[claim]});
- assert.deepEqual(rows.map(r=>r.key),['studio:member',channel('a')]);assert.equal(rows[0].name,'a 제작자');assert.deepEqual(brief(rows[0]),['applied','ask','me']);
- assert.deepEqual(brief(only({claims:[claim],asked:{member:1}})),['applied','verify','them']);
+ assert.deepEqual(rows.map(r=>r.key),[channel('a'),'studio:member']);assert.equal(rows[1].name,'a 제작자');assert.deepEqual(brief(rows[1]),['applied','verify','them']);
+ assert.deepEqual(brief(only({claims:[claim],proofs:new Map([['member',{text:'x'}]])})),['applied','verify','me']);
  const unknown=only({claims:[{...claim,key:'@제작',url:'https://www.youtube.com/@%EC%A0%9C%EC%9E%91'}]});assert.equal(unknown.name,'@제작');assert.equal(unknown.channelId,'');
  assert.equal(only({claims:[{...claim,key:channel('a'),url:'https://www.youtube.com/channel/'+channel('a')}]}).channelId,channel('a'));
 });

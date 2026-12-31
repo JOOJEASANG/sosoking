@@ -22,12 +22,21 @@ export function cleanLibrary(value){
  if(value?.watchDays&&typeof value.watchDays==='object'&&!Array.isArray(value.watchDays))result.watchDays=Object.fromEntries(Object.entries(value.watchDays).filter(([k,v])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&v&&typeof v==='object'&&!Array.isArray(v)).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,93).map(([k,v])=>[k,Object.fromEntries(Object.entries(v).filter(([id,n])=>/^[a-z0-9][a-z0-9-]{0,79}$/.test(id)&&Number.isFinite(n)&&n>=0).slice(0,200).map(([id,n])=>[id,Math.min(86400,n)]))]));
  return result;
 }
-export function ratingDelta(aggregate,oldScore,score){
- if(!Number.isInteger(oldScore)||oldScore<0||oldScore>5||!Number.isInteger(score)||score<0||score>5)throw Error('평점 오류');
- const count=aggregate.count+Number(score>0)-Number(oldScore>0),total=aggregate.total+score-oldScore;
- if(!Number.isSafeInteger(count)||!Number.isSafeInteger(total)||count<0||total<count||total>count*5)throw Error('평점 데이터 오류');
- return {count,total};
+export const ratingParts={art:'작품성',craft:'완성도',fun:'재미'};
+const partKeys=Object.keys(ratingParts);
+/** A single score from before the parts existed counts as the same score for each of them. */
+export function voteParts(vote){return Object.fromEntries(partKeys.map(k=>[k,vote?.[k]??vote?.score??0]))}
+export function ratingTotals(aggregate){return {count:aggregate?.count||0,...Object.fromEntries(partKeys.map(k=>[k,aggregate?.[k]??aggregate?.total??0]))}}
+/** Every part is scored, or the whole vote is cancelled with zeros. */
+export function validVote(vote){const scores=partKeys.map(k=>vote?.[k]);return scores.every(n=>Number.isInteger(n)&&n>=1&&n<=5)||scores.every(n=>n===0)}
+export function ratingDelta(aggregate,old,vote){
+ if(!validVote(old)||!validVote(vote))throw Error('평점 오류');
+ const count=aggregate.count+Number(vote.art>0)-Number(old.art>0),next={count};
+ for(const k of partKeys){next[k]=aggregate[k]+vote[k]-old[k];if(!Number.isSafeInteger(next[k])||next[k]<count||next[k]>count*5)throw Error('평점 데이터 오류')}
+ if(!Number.isSafeInteger(count)||count<0)throw Error('평점 데이터 오류');
+ return next;
 }
+export function ratingAverage(totals){return totals.count?partKeys.reduce((n,k)=>n+totals[k],0)/partKeys.length/totals.count:0}
 
 // Do not repeat a series name already embedded in its episode title.
 const titleKey=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/(?:\b(?:ep(?:isode)?\.?|part)\s*\d+|\d+\s*(?:화|회|편))/giu,'').replace(/[^\p{L}\p{N}]+/gu,'');

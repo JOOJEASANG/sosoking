@@ -9,8 +9,8 @@ export const REMOVED_NOTE='운영자가 목록에서 제거';
 export const removedFromList=record=>record?.state==='closed'&&String(record.note||'').trim().split('\n').at(-1).startsWith(REMOVED_NOTE);
 export const boardGroups={applied:'제작자가 먼저 신청',mine:'내가 먼저 등록',done:'완료',stopped:'거절·철회'};
 export const boardGuides={
- applied:'확인 댓글 → 동의 확인 → 영상 등록 순서입니다. 제작자 공간에서 온 등록 신청은 내용 확인만 하면 공개됩니다.',
- mine:'안내문 → 답변 기록 순서입니다. 유튜브 답글은 자동으로 찾아 맨 위에 보여드립니다.',
+ applied:'신청한 영상을 확인하고 등록하면 끝납니다. 제작자 공간 신청은 제작자가 남긴 번호를 자동으로 찾아 드립니다.',
+ mine:'이메일로 소개를 알리고 답변을 기록합니다. 필수는 아니니 이메일이 없으면 건너뛰세요. 유튜브 댓글로는 보내지 마세요.',
  done:'동의도 받고 영상도 공개한 제작자입니다.',
  stopped:'소개를 원하지 않는 제작자입니다. 작품은 숨기고 다시 공개하지 않습니다.'
 };
@@ -47,27 +47,29 @@ export function creatorStep(row){
  const a=row.application,step=(group,label,next='',turn=next?'me':'none')=>({group,label,next,turn});
  if(a?.kind==='submit')return step('applied','등록 신청 확인할 차례','review');
  if(a?.kind==='studio'&&!a.url)return step('applied','주소를 확인할 수 없음','drop');
- if(a?.kind==='studio')return a.asked?step('applied','답변 기다리는 중','verify','them'):step('applied','확인 댓글 남길 차례','ask');
- if(a&&row.consent==='agreed')return step('applied','영상 등록할 차례','video');
- if(a)return a.live?step('applied','동의 확인할 차례','answer'):a.asked?step('applied','답변 기다리는 중','answer','them'):step('applied','확인 댓글 남길 차례','ask');
+ if(a?.kind==='studio')return a.proved?step('applied','번호 확인됨 · 승인할 차례','verify'):step('applied','제작자가 번호를 남기길 기다리는 중','verify','them');
+ if(a&&row.consent==='stopped')return step('applied','거절한 제작자의 신청','drop');
+ if(a&&row.consent!=='withdrawing')return step('applied','영상 확인하고 등록할 차례','video');
  if(row.consent==='withdrawing')return step('stopped','공개 중단할 차례','stop');
  if(row.consent==='stopped')return row.works.length?step('stopped','공개 작품 숨길 차례','record'):step('stopped','거절·철회');
  if(row.consent==='agreed'&&row.works.length)return step('done','완료');
  if(row.consent==='agreed')return row.hidden.length?step(row.applied?'applied':'mine','숨긴 작품 공개할 차례','work'):step(row.applied?'applied':'mine','영상 등록할 차례','video');
  if(row.reply)return step(row.applied?'applied':'mine','답글 도착','answer');
- if(row.applied)return step('applied','동의 확인할 차례','answer');
- if(row.consent==='waiting')return step('mine','답변 기다리는 중','answer','them');
- if(row.consent==='closed')return step('mine','연락 종료');
- if(!row.works.length)return row.hidden.length?step('mine','공개 작품 없음'):step('mine','안내문 보낼 차례','ask');
- return step('mine','안내문 보낼 차례','ask');
+ if(row.consent==='waiting')return row.noticeMissing?step(row.applied?'applied':'mine','댓글 안내문이 지워짐','ask'):step(row.applied?'applied':'mine','답장 기다리는 중','answer','them');
+ if(row.consent==='closed')return step(row.applied?'applied':'mine','연락 안 함');
+ if(row.studio)return step('applied','제작자 공간에서 동의 기다리는 중','answer','them');
+ if(row.applied&&row.works.length)return step('applied','공개 중 · 동의 안내는 선택','ask','them');
+ if(row.applied)return row.hidden.length?step('applied','공개 작품 없음'):step('applied','영상 등록할 차례','video');
+ if(!row.works.length&&row.hidden.length)return step('mine','공개 작품 없음');
+ return step('mine','이메일로 알릴 차례','ask');
 }
 
 const blank=(found={})=>({channelId:CHANNEL.test(found.channelId||'')?found.channelId:'',name:found.name||'',url:'',registered:false,studio:false,works:[],hidden:[],record:null,consent:'none',reply:null,noticeMissing:false,replyFailed:false,onlineStop:false,applied:true});
 /**
  * Joins the public list with the private records. A pending application is its own row;
- * one whose creator agreed and whose video is public has nothing left and is returned as finished.
+ * one whose video is public has nothing left and is returned as finished.
  */
-export function creatorRows({items=[],channels=[],manual=new Map(),online=new Map(),applications=[],claims=[],submissions=[],videos=new Map(),asked={},replies=new Map()}={}){
+export function creatorRows({items=[],channels=[],manual=new Map(),online=new Map(),applications=[],claims=[],submissions=[],videos=new Map(),proofs=new Map(),replies=new Map()}={}){
  const {missing=[],failed=[]}=replies.get('status')||{};
  const rows=new Map(),owners=videoOwners(items),waiting=[],finished=[],covered=new Set();
  for(const c of channels)rows.set(c.id,{...blank({channelId:c.id,name:c.name}),key:c.id,url:c.url||'',registered:true,studio:!!c.ownerUid,applied:!!c.ownerUid,application:null,at:c.at||0});
@@ -80,7 +82,7 @@ export function creatorRows({items=[],channels=[],manual=new Map(),online=new Ma
  }
  for(const row of rows.values()){
   row.record=manual.get(row.channelId)||null;row.consent=consentOf(row.record,online.get(row.channelId));row.onlineStop=online.get(row.channelId)?.state==='withdrawn';
-  if(row.consent==='waiting'){const reply=replies.get(row.channelId);row.reply=reply&&unread(row.record,reply.at)?reply:null;row.noticeMissing=!row.reply&&missing.includes(row.channelId);row.replyFailed=!row.reply&&failed.includes(row.channelId)}
+  if(row.consent==='waiting'){const reply=replies.get(row.channelId);row.reply=reply&&unread(row.record,reply.at)?reply:null;const comment=!row.reply&&row.record?.method!=='email';row.noticeMissing=comment&&missing.includes(row.channelId);row.replyFailed=comment&&failed.includes(row.channelId)}
   row.applied||=String(row.record?.note||'').includes(APPLIED_NOTE);
   row.removed=removedFromList(row.record);if(row.removed&&row.consent==='closed'&&row.works.length+row.hidden.length)row.consent='none';
   row.works.sort((a,b)=>b.addedAt.localeCompare(a.addedAt));
@@ -89,13 +91,13 @@ export function creatorRows({items=[],channels=[],manual=new Map(),online=new Ma
   const own=owners.get(a.videoId),found=own||videos.get(a.videoId),base=rows.get(found?.channelId);
   if(base&&a.status!=='declined')base.applied=true;
   if(a.status!=='pending')continue;
-  if(own?.live&&base.consent==='agreed'){finished.push(a.id);continue}
+  if(own?.live&&!['stopped','withdrawing'].includes(base.consent)){finished.push(a.id);continue}
   if(base)covered.add(base.key);
-  waiting.push({...base||blank(found),key:'work:'+a.id,at:a.at||0,application:{kind:'work',id:a.id,videoId:a.videoId,title:found?.title||'',workId:own?.workId||'',live:!!own?.live,asked:!!asked[a.id]}});
+  waiting.push({...base||blank(found),key:'work:'+a.id,at:a.at||0,application:{kind:'work',id:a.id,videoId:a.videoId,title:found?.title||'',workId:own?.workId||'',live:!!own?.live}});
  }
  for(const c of claims){
   const url=claimAddress(c),base=url&&(rows.get(c.key)||[...rows.values()].find(row=>claimAddress({key:c.key,url:row.url})));
-  waiting.push({...base||blank(url?{channelId:c.key,name:url.includes('/@')?decodeURIComponent(url.split('/').pop()):''}:{}),key:'studio:'+c.id,at:c.at||0,application:{kind:'studio',id:c.id,url,code:c.code,asked:!!asked[c.id]}});
+  waiting.push({...base||blank(url?{channelId:c.key,name:url.includes('/@')?decodeURIComponent(url.split('/').pop()):''}:{}),key:'studio:'+c.id,at:c.at||0,application:{kind:'studio',id:c.id,url,code:c.code,proved:proofs.has(c.id)}});
  }
  // A verified creator's own registration needs one look, whatever else is going on with the channel.
  for(const s of submissions){const base=rows.get(s.channelId);waiting.push({...base||blank({channelId:s.channelId}),key:'submit:'+s.id,at:s.at||0,application:{kind:'submit',id:s.id,title:s.title,work:s.kind,count:s.count}})}

@@ -22,7 +22,7 @@ export function mountQuickConsent(root,{config,channelId='',request=fetch,google
  async function reset(){if(busy)return;generation++;await endSession();showLogin()}
  function showLogin(){
   if(!config){
-   content.replaceChildren(el('h2','공식 채널 답글 또는 이메일로 회신해 주세요'),el('p','안내받은 작품명과 채널 주소를 적고 소개 동의, 거절, 철회 중 원하시는 내용을 알려주세요.'));
+   content.replaceChildren(el('h2','이메일로 회신해 주세요'),el('p','안내받은 작품명과 채널 주소를 적고 소개 동의, 거절, 철회 중 원하시는 내용을 알려주세요.'));
    if(scope)content.append(el('p','안내받은 채널 · '+scope));
    content.append(link('공개 해제 및 권리 신고',rights),link('기존 인증 제작자 로그인','/creator-studio/approval/?tab=consent&manual=1'+suffix));
    say('운영자 이메일  sosoday1976@gmail.com');

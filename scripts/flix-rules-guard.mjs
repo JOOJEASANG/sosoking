@@ -15,7 +15,11 @@ export const beforeConsentHandover=rules=>rules.replace(channelConsentOwner,()=>
 const looseAuthorDelete="   allow delete: if flixAdmin() || (verifiedGoogle() && resource.data.uid == request.auth.uid);\n";
 const pairedAuthorDelete="   // Authorship leaves only together with the question, so a published question always has a known author.\n   allow delete: if flixAdmin() || (verifiedGoogle() && resource.data.uid == request.auth.uid\n    && !existsAfter(/databases/$(database)/documents/flixQuestions/$(id)));\n";
 export const beforePairedAuthorDelete=rules=>rules.replace(pairedAuthorDelete,()=>looseAuthorDelete);
+const read=name=>fs.readFileSync(new URL(name,import.meta.url),'utf8');
+export const beforeRatingParts=rules=>rules.replace(read('./flix-ratings.rules'),()=>read('./flix-previous-ratings-rules.txt'));
 export function checkRules(proposed,live){const p=normalize(proposed),l=normalize(live);if(p===l)return 'unchanged';
+ // Ratings by part: undo exactly this section, then verify the earlier baselines.
+ if(p.split(read('./flix-ratings.rules')).length===2){checkRules(beforeRatingParts(p),beforeRatingParts(l));return 'apply';}
  // Works that creators register themselves: remove exactly this section, then verify the earlier baselines.
  const own=fs.readFileSync(new URL('./flix-creator-works.rules',import.meta.url),'utf8');
  if(own&&p.split(own).length===2){checkRules(p.replace(own,()=>''),l.replace(own,()=>''));return 'apply';}
