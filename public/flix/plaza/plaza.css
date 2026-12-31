@@ -67,3 +67,27 @@
 .quiz-side .plaza-help:last-child{margin-bottom:0}
 @media(max-width:760px){.quiz-box{grid-template-columns:minmax(0,1fr);padding:12px}}
 @media(prefers-reduced-motion:reduce){.quiz-image img{transition:none}}
+
+.plaza-games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+#plaza section{scroll-margin-top:88px}
+#plaza .plaza-game{display:flex;flex-direction:column}
+.plaza-game[data-open=true]{grid-column:1/-1}
+#plaza .plaza-game h2{margin-bottom:8px}
+.game-box{flex:1;box-sizing:border-box;padding:16px;border:1px solid #333743;border-radius:6px;background:#181b22}
+.game-box .quiz-choices{max-width:760px}
+#plaza .game-box .plaza-help:first-child{margin-top:0}
+.game-box>.plaza-actions:not(:first-child){margin-top:14px}
+.cup-pair{max-width:960px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center}
+.cup-versus{color:#f2c14e;font-weight:800}
+#plaza .cup-card{display:flex;flex-direction:column;align-self:stretch;min-width:0;padding:0;overflow:hidden;text-align:left;white-space:normal}
+#plaza .cup-card:hover{border-color:#d8607a}
+.cup-card img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#1c1f28}
+.cup-name{display:block;padding:10px 12px}
+.cup-name strong{display:block;font-size:16px}
+.cup-result{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 24px;align-items:center}
+.cup-result img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#1c1f28}
+.cup-result svg{width:22px;height:22px;margin-right:6px;vertical-align:-4px}
+#plaza .game-box h3{margin:18px 0 10px}
+.plaza-grid.taste-works{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:760px){.plaza-games,.cup-result{grid-template-columns:minmax(0,1fr)}.game-box{padding:12px}.cup-pair{gap:6px}.cup-name{padding:8px}.cup-name strong{font-size:14px}
+ .plaza-grid.taste-works{grid-template-columns:minmax(0,1fr);gap:12px}.taste-works .plaza-card{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center}.taste-works .plaza-card>div{padding:0}.taste-works .plaza-card>div small{margin:0}}

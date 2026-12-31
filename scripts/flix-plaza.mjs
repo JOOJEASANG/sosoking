@@ -1,4 +1,6 @@
 import {quizSection} from './flix-quiz.mjs';
+import {cupSection} from './flix-cup.mjs';
+import {tasteSection} from './flix-taste.mjs';
 import {dayOf,findWorks,monthName,monthOf,previousMonth,publicWorks,voteBoard,workName} from './flix-plaza-core.mjs';
 const VOTE='sosoking.plaza.vote.v1';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
@@ -55,9 +57,13 @@ export async function mountPlaza(root,{works,counts,vote,origin=location.origin,
   // Results are optional: the plaza still opens when they cannot be read.
   tally=await counts(month).catch(()=>({}));
   const parts=[];
-  const quiz=quizSection({all,day:dayOf(now()),el,button,watchUrl,load,save,send});if(quiz)parts.push(quiz);
+  const shared={all,day:dayOf(now()),el,button,thumb,watchUrl,load,save,send,crown,king:work=>{const press=button('이달의 킹으로 뽑기',()=>work.id===myVote()?say('이미 이달의 킹으로 뽑은 작품입니다.'):void choose(work,press));return press}};
+  const quiz=quizSection(shared);if(quiz)parts.push(quiz);
+  const games=[cupSection(shared),tasteSection(shared)].filter(Boolean);if(games.length){const pair=el('div','plaza-games');pair.append(...games);parts.push(pair)}
   if(all.length)parts.push(voteSection());else parts.push(el('p','plaza-empty','곧 새로운 작품으로 찾아뵙겠습니다.'));
   root.replaceChildren(...parts,toast);
+  // The sections arrive after the page, so a shared address moves to its section here.
+  if(['#quiz','#cup','#taste','#vote'].includes(location.hash))root.querySelector(location.hash)?.scrollIntoView();
   const past=previousMonth(month),old=await counts(past).catch(()=>({})),kings=voteBoard(all,old,past,all.length).filter(row=>row.rank===1);
   if(kings.length){lastWinner.append(crown(),el('strong','',monthName(past)+'의 킹'),...kings.map(({work})=>{const a=el('a','',workName(work));a.href=watchUrl(work);return a}));lastWinner.hidden=false}
  }catch(error){root.replaceChildren(el('p','plaza-empty',message(error)),button('다시 시도',()=>void location.reload()))}
