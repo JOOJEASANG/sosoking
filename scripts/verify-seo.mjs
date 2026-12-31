@@ -40,6 +40,8 @@ for(const address of pages){
  assert.ok(schemas.some(schema=>schema['@context']==='https://schema.org'&&schema.url===address),address);
 }
 const home=read('index.html');
+// Naver and Google drop site ownership when these tags disappear, as happened when the site was replaced in July 2026.
+for(const name of ['naver','google'])assert.equal((home.match(new RegExp('<meta name="'+name+'-site-verification" content="[\\w-]{40,}">','g'))||[]).length,1,'Missing '+name+' ownership tag');
 assert.match(home,/<title>소소킹 \| AI 드라마·AI 영화 무료로 보는 곳<\/title>/);
 assert.match(home,/<meta name="description" content="소소킹은 AI 드라마와 AI 영화를[^\"]*무료 정주행하세요\.">/);
 assert.match(home,/<meta property="og:title" content="소소킹 \| AI 드라마·AI 영화 무료로 보는 곳">/);
