@@ -63,11 +63,17 @@ try{
  assert.ok(await page.locator('#ratingLoad').evaluate(b=>!b.disabled&&b.textContent.includes('평가')||b.textContent==='평점 보기'));
  // Exercise the exact rating card layout independent of live Firestore ratings.
  await page.evaluate(()=>{document.querySelector('#workRating').hidden=false;document.querySelector('#ratingForm').hidden=false;document.querySelector('#ratingValue').textContent='5.0 / 5 · 1명';document.querySelector('#ratingStatus').textContent='평점을 저장했습니다.'});
+ // Five rows of five stars: a tap fills the stars up to that score, and the arrow keys work too.
+ assert.deepEqual(await page.locator('#ratingFields legend').evaluateAll(n=>n.map(e=>e.firstChild.textContent)),['스토리','영상미','작품성','완성도','재미']);
+ await page.locator('input[name="rating-story"][value="4"]').check();await page.locator('input[name="rating-visual"][value="2"]').check();await page.keyboard.press('ArrowRight');
+ const gold=await page.locator('#ratingFields fieldset').evaluateAll(rows=>rows.map(r=>[...r.querySelectorAll('span')].filter(s=>getComputedStyle(s).color==='rgb(239, 189, 97)').length));assert.deepEqual(gold,[4,3,0,0,0]);
+ assert.equal(await page.locator('#ratingForm').evaluate(f=>f.checkValidity()),false,'every part needs a score');
  for(const width of [320,360,390,768,1280]){
   await page.setViewportSize({width,height:844});
-  const layout=await page.locator('#watchActionsRow').evaluate(row=>{const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};return {row:rect('watchActionsRow'),card:rect('workRating'),parts:['ratingArt','ratingCraft','ratingFun'].map(rect),load:rect('ratingLoad'),submit:rect('ratingSubmit'),remove:rect('ratingRemove'),social:rect('ytSocial'),report:rect('reportPanel'),overflow:document.documentElement.scrollWidth>innerWidth+1}});
-  assert.ok(!layout.overflow&&layout.parts.every((r,i)=>r.height>=44&&r.left>=layout.card.left&&r.right<=layout.card.right&&Math.abs(r.top-layout.parts[0].top)<=2&&(!i||layout.parts[i-1].right<=r.left)),'three scores share one line at '+width+JSON.stringify(layout));
-  assert.ok([layout.load,layout.submit,layout.remove].every(r=>r.height>=44&&r.right<=layout.card.right)&&layout.submit.right<=layout.remove.left+1&&(layout.submit.top>=layout.parts[0].bottom-1||layout.submit.left>=layout.parts[2].right-1),JSON.stringify(layout));
+  const layout=await page.locator('#watchActionsRow').evaluate(row=>{const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};return {row:rect('watchActionsRow'),card:rect('workRating'),parts:[...row.querySelectorAll('.rating-stars')].map(g=>[...g.children].map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}})),names:[...row.querySelectorAll('legend')].map(e=>e.getBoundingClientRect().right),load:rect('ratingLoad'),submit:rect('ratingSubmit'),remove:rect('ratingRemove'),social:rect('ytSocial'),report:rect('reportPanel'),overflow:document.documentElement.scrollWidth>innerWidth+1}});
+  assert.ok(!layout.overflow&&layout.parts.length===5&&layout.parts.every((stars,i)=>stars.length===5&&stars.every((r,n)=>r.height>=44&&r.width>=30&&r.right<=layout.card.right&&Math.abs(r.top-stars[0].top)<=1&&r.left>=(n?stars[n-1].right-1:layout.names[i]-1))),'five stars share one line per part at '+width+JSON.stringify(layout));
+  const lowest=Math.max(...layout.parts.map(stars=>stars[0].bottom));
+  assert.ok([layout.load,layout.submit,layout.remove].every(r=>r.height>=44&&r.right<=layout.card.right)&&layout.submit.right<=layout.remove.left+1&&layout.submit.top>=lowest-1,JSON.stringify(layout));
   assert.ok(Math.abs(layout.card.width-layout.row.width)<=1&&layout.row.bottom<=layout.social.top+1&&layout.social.bottom<=layout.report.top+1,JSON.stringify(layout));
   if(process.env.TOOL_SHOTS&&[320,390,1280].includes(width))await page.locator('#workRating').screenshot({path:process.env.TOOL_SHOTS+'/rating-'+width+'.png'});
  }

@@ -152,7 +152,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 #sourceSynopsisText{white-space:pre-line;overflow-wrap:anywhere}#relatedPanel{margin-top:22px}#relatedWorks{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#relatedWorks .work{min-width:0}#seasonLabel:empty{display:none}
 
-#workRating{border:1px solid #42444c;border-radius:10px;padding:12px;margin:12px 0}#workRating button{margin:4px}#workRating h3{margin:0 0 8px}#ratingForm label{display:inline-flex;gap:8px;align-items:center}#ratingForm select{padding:8px;background:#191b22;color:inherit;border:1px solid #42444c;border-radius:6px}
+#workRating{border:1px solid #42444c;border-radius:10px;padding:12px;margin:12px 0}#workRating button{margin:4px}#workRating h3{margin:0 0 8px}
 
 #reportForm{padding:12px;display:grid;gap:10px}#reportForm select{max-width:100%}
 
@@ -320,15 +320,23 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
 #workRating #ratingLoad{background:transparent;flex:none}
 #ratingParts:not([hidden]){display:flex;flex-wrap:wrap;gap:4px 16px;list-style:none;margin:8px 0 0;padding:0;font-size:13px;color:var(--muted)}
 #ratingParts strong{color:var(--ink);font-variant-numeric:tabular-nums}
-#ratingForm:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;align-items:end;margin-top:12px;padding-top:12px;border-top:1px solid #ffffff17}
-#ratingForm label{display:grid;gap:4px;font-size:13px;min-width:0;margin:0}
-#ratingForm select{min-height:44px;min-width:0;width:100%;padding:6px;font-size:14px}
-.rating-form-actions{display:flex;gap:8px}
+#ratingForm:not([hidden]){margin-top:12px;padding-top:8px;border-top:1px solid #ffffff17}
+#ratingFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
+#ratingFields fieldset{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;margin:0;padding:4px 0;border:0}
+#ratingFields legend{float:left;flex:none;width:84px;padding:0;font-size:14px;line-height:1.4;color:var(--ink)}
+#ratingFields small{display:block;font-size:12px;color:var(--muted)}
+.rating-stars{display:flex;flex:1;min-width:0;max-width:220px}
+#ratingForm .rating-stars label{position:relative;display:grid;place-items:center;flex:1;min-width:0;min-height:44px;margin:0;cursor:pointer}
+.rating-stars input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+.rating-stars span{font-size:26px;line-height:1;color:#4a4d59}
+.rating-stars input:focus-visible+span{outline:2px solid #d58c9c;outline-offset:3px;border-radius:4px}
+[data-score="1"] .rating-stars label:nth-child(-n+1) span,[data-score="2"] .rating-stars label:nth-child(-n+2) span,[data-score="3"] .rating-stars label:nth-child(-n+3) span,[data-score="4"] .rating-stars label:nth-child(-n+4) span,[data-score="5"] .rating-stars label span{color:#efbd61}
+.rating-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
 #workRating #ratingSubmit{background:#a8243c;color:white;border-color:#de4960}
 #workRating #ratingRemove{background:transparent;color:var(--muted)}
 #workRating #ratingStatus{font-size:12px;margin:8px 0 0;line-height:1.5}
 #workRating #ratingStatus:empty{margin:0}
-@container watch-actions (max-width:540px){#ratingForm:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}.rating-form-actions{grid-column:1/-1}.rating-form-actions button{flex:1}}
+@container watch-actions (max-width:620px){#ratingFields{grid-template-columns:minmax(0,1fr)}.rating-form-actions button{flex:1}}
 
 .brand-intro{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:0 0 12px;padding:4px 2px}.brand-intro[hidden]{display:none}.brand-intro p{margin:0}.brand-slogan{font-size:clamp(17px,2vw,22px);font-weight:780;letter-spacing:-.6px;line-height:1.35;color:var(--ink)}.brand-subtitle{font-size:12px;line-height:1.45;color:var(--muted)}@media(max-width:600px){.brand-intro{gap:2px 8px;margin-bottom:8px}.brand-slogan{font-size:17px}.brand-subtitle{font-size:12px}}
 
@@ -344,19 +352,18 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
 @media(max-width:760px){.intro .brand-intro h1.brand-slogan{font-size:17px}}
 
 /* Consistent dark form controls, separate from the compact navigation buttons. */
-#mainContent :is(#submitLink,#submitKind,#reportKind,#ratingScore,#ytComment){
+#mainContent :is(#submitLink,#submitKind,#reportKind,#ytComment){
  box-sizing:border-box;min-width:0;max-width:100%;border:1px solid #454955;border-radius:10px;background:#20232c;color:#f0f0f4;font:inherit;color-scheme:dark;
 }
 #mainContent :is(#submitLink,#submitKind,#reportKind){min-height:46px;padding:10px 12px;font-size:16px}
 #reportForm label{min-width:0}
 #reportForm #reportKind{display:block;width:100%;margin:6px 0 0}
-#mainContent #ratingScore{padding:6px 8px}
 #mainContent #ytComment{padding:10px 12px}
 
-#mainContent :is(#submitLink,#submitKind,#reportKind,#ratingScore,#ytComment){color-scheme:dark}
+#mainContent :is(#submitLink,#submitKind,#reportKind,#ytComment){color-scheme:dark}
 #mainContent :is(#submitLink,#ytComment)::placeholder{color:#a1a6b3;opacity:1}
-#mainContent :is(#submitLink,#submitKind,#reportKind,#ratingScore,#ytComment):focus{border-color:#d58c9c;outline:2px solid #d58c9c55;outline-offset:2px}
-@media(max-width:760px){#mainContent :is(#ratingScore,#ytComment){font-size:16px}}
+#mainContent :is(#submitLink,#submitKind,#reportKind,#ytComment):focus{border-color:#d58c9c;outline:2px solid #d58c9c55;outline-offset:2px}
+@media(max-width:760px){#mainContent #ytComment{font-size:16px}}
 
 /* Responsive refinement: maintain navigation behavior and distinguish phone, tablet and desktop layouts. */
 #mainContent,#siteFooter{box-sizing:border-box;min-width:0}
