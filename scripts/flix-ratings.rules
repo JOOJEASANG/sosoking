@@ -3,25 +3,36 @@
     return /databases/$(database)/documents/flixWorkRatings/$(workId)/votes/$(request.auth.uid);
    }
    // One score from before the parts existed counts as that score for each part.
-   function voteParts(d) { return [d.get('art', d.get('score', 0)), d.get('craft', d.get('score', 0)), d.get('fun', d.get('score', 0))]; }
-   function totalParts(d) { return [d.get('art', d.get('total', 0)), d.get('craft', d.get('total', 0)), d.get('fun', d.get('total', 0))]; }
-   function oldVote() { return exists(ratingPath()) ? voteParts(get(ratingPath()).data) : [0, 0, 0]; }
+   // Votes with three parts have no story and visual yet: the fun score stands in for both.
+   function voteParts(d) {
+    let one = d.get('score', 0); let fun = d.get('fun', one);
+    return [d.get('art', one), d.get('craft', one), fun, d.get('story', fun), d.get('visual', fun)];
+   }
+   function totalParts(d) {
+    let one = d.get('total', 0); let fun = d.get('fun', one);
+    return [d.get('art', one), d.get('craft', one), fun, d.get('story', fun), d.get('visual', fun)];
+   }
+   function noParts() { return [0, 0, 0, 0, 0]; }
+   function oldVote() { return exists(ratingPath()) ? voteParts(get(ratingPath()).data) : noParts(); }
    function newVote() { return voteParts(getAfter(ratingPath()).data); }
-   function oldTotals() { return resource == null ? [0, 0, 0] : totalParts(resource.data); }
-   function partTotal(value, count, part) {
-    return value is int && value >= count && value <= count * 5
-     && value == oldTotals()[part] + newVote()[part] - oldVote()[part];
+   function oldTotals() { return resource == null ? noParts() : totalParts(resource.data); }
+   function partTotal(value, count, expected) {
+    return value is int && value >= count && value <= count * 5 && value == expected;
    }
    function validRatingAggregate() {
-    let d = request.resource.data;
+    let d = request.resource.data; let was = oldVote(); let mine = newVote(); let sum = oldTotals();
     return flixMember() && workId.matches('^[a-z0-9][a-z0-9-]{0,79}$')
-     && d.keys().hasOnly(['count','art','craft','fun','updatedAt']) && d.keys().hasAll(['count','art','craft','fun','updatedAt'])
+     && d.keys().hasOnly(['count','art','craft','fun','story','visual','updatedAt']) && d.keys().hasAll(['count','art','craft','fun','story','visual','updatedAt'])
      && d.count is int && d.count >= 0
      && d.updatedAt == request.time && existsAfter(ratingPath())
      && getAfter(ratingPath()).data.updatedAt == request.time
-     && newVote() != oldVote()
-     && d.count == (resource == null ? 0 : resource.data.count) + (newVote()[0] > 0 ? 1 : 0) - (oldVote()[0] > 0 ? 1 : 0)
-     && partTotal(d.art, d.count, 0) && partTotal(d.craft, d.count, 1) && partTotal(d.fun, d.count, 2);
+     && mine != was
+     && d.count == (resource == null ? 0 : resource.data.count) + (mine[0] > 0 ? 1 : 0) - (was[0] > 0 ? 1 : 0)
+     && partTotal(d.art, d.count, sum[0] + mine[0] - was[0])
+     && partTotal(d.craft, d.count, sum[1] + mine[1] - was[1])
+     && partTotal(d.fun, d.count, sum[2] + mine[2] - was[2])
+     && partTotal(d.story, d.count, sum[3] + mine[3] - was[3])
+     && partTotal(d.visual, d.count, sum[4] + mine[4] - was[4]);
    }
    allow get: if true;
    allow list,delete: if false;
@@ -29,16 +40,17 @@
    match /votes/{uid} {
     allow get: if flixMember() && request.auth.uid == uid;
     allow list,delete: if false;
+    // Every part is scored from 1 to 5, or the whole vote is cancelled with zeros.
+    function partScore(value) { return value is int && value >= 0 && value <= 5; }
     function validVote() {
      let aggregate = /databases/$(database)/documents/flixWorkRatings/$(workId);
      let d = request.resource.data;
      return flixMember() && request.auth.uid == uid && workId.matches('^[a-z0-9][a-z0-9-]{0,79}$')
-      && d.keys().hasOnly(['art','craft','fun','updatedAt']) && d.keys().hasAll(['art','craft','fun','updatedAt'])
-      && d.art is int && d.craft is int && d.fun is int
-      && ((d.art == 0 && d.craft == 0 && d.fun == 0)
-       || (d.art >= 1 && d.art <= 5 && d.craft >= 1 && d.craft <= 5 && d.fun >= 1 && d.fun <= 5))
+      && d.keys().hasOnly(['art','craft','fun','story','visual','updatedAt']) && d.keys().hasAll(['art','craft','fun','story','visual','updatedAt'])
+      && partScore(d.art) && partScore(d.craft) && partScore(d.fun) && partScore(d.story) && partScore(d.visual)
+      && (voteParts(d) == noParts() || !(0 in voteParts(d)))
       && d.updatedAt == request.time && existsAfter(aggregate) && getAfter(aggregate).data.updatedAt == request.time
-      && voteParts(d) != (resource == null ? [0, 0, 0] : voteParts(resource.data));
+      && voteParts(d) != (resource == null ? noParts() : voteParts(resource.data));
     }
     allow create: if validVote();
     allow update: if validVote() && request.time >= resource.data.updatedAt + duration.value(10,'s');
