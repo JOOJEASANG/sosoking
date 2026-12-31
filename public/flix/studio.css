@@ -507,6 +507,11 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
 #creator .work-line{flex-basis:100%;font-size:15px;line-height:1.65;word-break:keep-all;overflow-wrap:anywhere}
 .watch-extra{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}
 .watch-extra>*,.watch-extra .social-panel,#watchActionsRow{margin:0}
+#ratingAsk:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:10px 12px;border-top:1px solid #ffffff1f;background:#1d2029}
+#ratingAsk p{margin:0;font-size:15px;font-weight:650;word-break:keep-all}
+#ratingAsk>div{display:flex;gap:8px}
+#ratingAsk button{min-height:44px;margin:0;padding:8px 14px;font-size:14px}
+#ratingAskYes{background:#a8243c;color:#fff;border-color:#de4960}
 #playerBox>#playerStatus{font-size:14px;margin:10px 0}
 .video-facts{padding-bottom:6px}.video-facts p{margin:0;font-size:13px;line-height:1.6}.video-facts #originalVideoTitle{font-size:14px}
 .watch-extra .social-panel summary{min-height:56px;padding:12px 16px;box-sizing:border-box}

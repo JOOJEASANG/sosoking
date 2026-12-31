@@ -62,8 +62,28 @@ try{
  // Without its picture the question is still answerable, and a small list has no question.
  await page.evaluate(()=>localStorage.clear());await page.unroute('https://i.ytimg.com/**');await open(home,'어떤 작품일까요?');await quiz.getByText('힌트 · 제작자').waitFor();assert.ok(await quiz.locator('.quiz-image').isHidden());assert.equal(await quiz.locator('.quiz-choices button').count(),4);
  await open(home+'?as=empty','곧 새로운 작품으로');assert.equal(await quiz.count(),0);
+ // World cup: every choice moves on, a reload and one step back keep the bracket, and the winner can get the monthly vote.
+ await page.route('https://i.ytimg.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="#345"/></svg>'}));
+ const cup=page.locator('#cup'),taste=page.locator('#taste'),tidy=async(part,name,width)=>{assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' overflow '+width);for(const b of await part.locator('button:visible,a.quiz-go:visible').all())assert.ok((await b.boundingBox()).height>=44,name+' '+width);if(shots)await part.screenshot({path:path.join(shots,name+'-'+width+'.png')})};
+ for(const width of [320,390,820,1280]){
+  await page.setViewportSize({width,height:844});await page.evaluate(()=>localStorage.clear());await open(home,'AI 영상 월드컵');await tidy(page.locator('.plaza-games'),'games-start',width);
+  assert.equal(await cup.getByRole('button',{name:'16강 시작'}).count(),0,'ten works fill eight places only');await cup.getByRole('button',{name:'8강 시작'}).click();
+  assert.match(await cup.innerText(),/8강 1 \/ 4/);assert.equal(await cup.locator('.cup-card').count(),2);await tidy(cup,'cup-match',width);
+  await cup.locator('.cup-card').first().click();await cup.locator('.cup-card').last().click();assert.match(await cup.innerText(),/8강 3 \/ 4/);await cup.getByRole('button',{name:'이전으로'}).click();assert.match(await cup.innerText(),/8강 2 \/ 4/);
+  await page.reload();await cup.getByText('8강 2 / 4').waitFor();let last;while(await cup.locator('.cup-card').count()){last=await cup.locator('.cup-card strong').first().innerText();await cup.locator('.cup-card').first().click()}
+  assert.match(await cup.innerText(),/나의 우승작/);assert.equal(await cup.locator('.quiz-title').innerText(),last);assert.match(await cup.locator('.quiz-go').getAttribute('href'),/^\/\?work=work-\d$/);await tidy(cup,'cup-winner',width);
+  if(width===1280){await cup.getByRole('button',{name:'결과 공유하기'}).click();await toast.filter({hasText:'결과를 복사'}).waitFor();const text=await page.evaluate(()=>navigator.clipboard.readText());assert.ok(text.includes('나의 우승작은 ‘'+last+'’')&&text.endsWith('/plaza/#cup'));await cup.getByRole('button',{name:'이달의 킹으로 뽑기'}).click();await toast.filter({hasText:'내가 뽑은 킹: ‘'+last+'’'}).waitFor()}
+  // Taste test: six answers, one step back, a result that survives a reload.
+  await taste.getByRole('button',{name:'테스트 시작'}).click();await tidy(taste,'taste-ask',width);for(const n of [0,0,0])await taste.locator('.quiz-choices button').nth(n).click();await taste.getByRole('button',{name:'이전으로'}).click();assert.match(await taste.innerText(),/3 \/ 6/);
+  while(await taste.locator('.quiz-choices').count())await taste.locator('.quiz-choices button').first().click();
+  assert.match(await taste.innerText(),/당신은 ‘직진 액션파’/);assert.equal(await taste.locator('.plaza-card').count(),3);await tidy(taste,'taste-result',width);await page.reload();await taste.getByText('직진 액션파').waitFor();
+ }
+ await taste.getByRole('button',{name:'다시 하기'}).click();assert.match(await taste.innerText(),/1 \/ 6/);
+ // An address shared from a result opens at its game, below the fixed header.
+ await page.goto('about:blank');await open(home+'#taste','내 취향 테스트');await page.waitForFunction(()=>{const top=document.querySelector('#taste').getBoundingClientRect().top;return scrollY>0&&top>=0&&top<innerHeight/2});
+ await open(home+'?as=empty','곧 새로운 작품으로');assert.equal(await cup.count()+await taste.count(),0);
  // Problems stay readable and never leave a blank page.
  await open(home+'?as=fail','12월의 킹');await page.evaluate(()=>localStorage.clear());await page.reload();await card('work-2').getByRole('button').click();await toast.filter({hasText:'잠시 후'}).waitFor();assert.match(await card('work-2').innerText(),/4표/);
  await open(home+'?as=nocount','12월의 킹');assert.equal(await page.locator('.plaza-card').count(),8);await open(home+'?as=down','연결하지 못했습니다');await page.getByRole('button',{name:'다시 시도'}).waitFor();
- assert.deepEqual(errors,[]);console.log('Viewer plaza passed for voting and the daily quiz at four widths');
+ assert.deepEqual(errors,[]);console.log('Viewer plaza passed for voting, the daily quiz, the world cup and the taste test at four widths');
 }finally{await browser.close();server.close()}

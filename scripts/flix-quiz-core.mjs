@@ -3,7 +3,7 @@ import {publicWorks,workName} from './flix-plaza-core.mjs';
 import {episodeTotal,numberFromTitles} from '../public/flix/curation-core.js';
 export const TRIES=3,CHOICES=4,CYCLE=30;
 function hash(text){let h=2166136261;for(const c of text)h=Math.imul(h^c.codePointAt(0),16777619);h^=h>>>15;h=Math.imul(h,2246822507);h^=h>>>13;h=Math.imul(h,3266489909);return (h^h>>>16)>>>0}
-const ranked=(works,seed)=>works.map(work=>({work,order:hash(seed+work.id)})).sort((a,b)=>a.order-b.order||a.work.id.localeCompare(b.work.id)).map(row=>row.work);
+export const ranked=(works,seed)=>works.map(work=>({work,order:hash(seed+work.id)})).sort((a,b)=>a.order-b.order||a.work.id.localeCompare(b.work.id)).map(row=>row.work);
 /** Works that can be told apart by name; an unsorted work gives no usable hint. */
 export function quizPool(works){
  const names=new Set();
