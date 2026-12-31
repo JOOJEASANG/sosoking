@@ -36,7 +36,7 @@ test('search results show the whole creator title, complete story sentences and 
  const text=workPageDescription(series);assert.match(text,/^왕이 죽었다\. .*열렸다\. 제작자의 AI 드라마·사극, 연재 중 3개 회차를 1화부터 가입 없이 무료로 이어 보세요\.$/);assert.ok(text.length<190);
  assert.match(workPageDescription(make('c','소개 없는 작품',2)),/^《소개 없는 작품》 제작자의 AI 드라마/);
  assert.ok(workPageDescription(make('d','묶음',2,{compilations:[{}]})).endsWith('몰아보기 영상도 있습니다.'));assert.ok(!workPageDescription(make('d','묶음',2,{compilations:[{hidden:true}]})).includes('몰아보기'));
- assert.equal(storyLead('가나다 '.repeat(60)).at(-1),'…');
+ assert.equal(storyLead('가나다 '.repeat(60)),'','a story without a sentence that fits is never cut');assert.match(workPageDescription(make('j','긴 문장',2,{sourceSynopsis:'가나다 '.repeat(60)})),/^《긴 문장》 제작자의 AI 드라마/);
  const list=collectionDescription('AI 사극',[series,make('e','야월록',5),make('f','취호권',2),make('g','검시녀',1),make('h','귀간',9)]);
  assert.equal(list,'《귀간》, 《야월록》, 《취호권》 등 AI 사극 5편을 한곳에서 무료로 보세요. 회차 순서대로 이어 볼 수 있고, 가입 없이 유튜브 공식 영상으로 재생됩니다.');
  assert.match(collectionDescription('AI 액션',[make('s1','낙하 시즌 1',6),make('s2','낙하 시즌 2',6)]),/^《낙하 시즌 1》 등 AI 액션 2편을 한곳에서/);assert.match(collectionDescription('감독의 AI 영상',[make('o','통천방',3)]),/^《통천방》 — 감독의 AI 영상 1편을 무료로/);
