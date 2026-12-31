@@ -1,5 +1,5 @@
 import {getStory,newsText,picks,questions} from '../public/flix/creator-stories.js';
-import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';import {validateCatalog} from './flix-catalog-validation.mjs';
+import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';import {validateCatalog} from './flix-catalog-validation.mjs';import {categorySlug} from './flix-category-slug.mjs';
 import {genreDisplayText,classificationName,hasClassification,classifications} from '../public/flix/classification.js';
 import {displayedEpisodeNumber,episodeLabel,episodeTotal,numberFromTitles,episodeTimeline,WORK_TYPE_CATEGORIES} from '../public/flix/curation-core.js';
 import {detailSourceSignature,episodeSourceSignature,episodeFingerprint} from '../public/flix/publication-view.js';
@@ -32,11 +32,11 @@ export function workSearchTerms(w){
 const isSeries=w=>w.episodes.length>1;
 const fromFirst=w=>w.episodes.some(e=>Number(displayedEpisodeNumber(e))===1);
 export const workPageTitle=w=>plain(display(w))+' · '+(isSeries(w)?(fromFirst(w)?'1화부터':'회차')+' 정주행':'무료 시청')+' | '+typeLabel(w)+' · '+name;
-// Whole sentences of the story that fit; one very long sentence ends at a word.
+// Whole sentences of the story that fit. Nothing is cut: without one, the title is shown instead.
 export function storyLead(text,max=120){
  text=plain(text);if(text.length<=max)return text;
  let lead='';for(const part of text.match(/[^.!?…]+(?:[.!?…]+["'”’」』)]*|$)\s*/g)||[]){if((lead+part).trim().length>max)break;lead+=part}
- return lead.trim().length>=20?lead.trim():text.slice(0,max).replace(/\s+\S*$/,'')+'…';
+ return lead.trim();
 }
 export function workPageDescription(w){
  const story=getStory(w)?.hook||confirmedSynopsis(w)?.text,what=plain(w.creator)+'의 AI '+genreDisplayText(w).replaceAll(' · ','·');
@@ -69,7 +69,7 @@ function infoMarkup(w,detail=false){
 // Only known publication dates; never invent a date or use the build time.
 const publishedEpisode=w=>w.episodes.filter(e=>e.publishedAt&&e.publishedAt<=new Date().toISOString().slice(0,10)).sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt)||b.number-a.number)[0];
 const description='소소킹은 AI 드라마와 AI 영화를 한곳에 모아 1화부터 순서대로 보는 사이트입니다. 사극·판타지·무협·공포 등 장르별로 골라 가입 없이 유튜브 공식 영상으로 무료 정주행하세요.';
-const typeCategories=works=>{const fixed=[...WORK_TYPE_CATEGORIES,['music-video','AI 뮤직비디오','뮤직비디오'],['short-film','AI 단편','단편'],['series-type','AI 시리즈','시리즈']];const known=new Set(fixed.map(row=>row[2]));return [...fixed,...[...new Set(works.map(w=>w.type))].filter(type=>type!=='미분류'&&!known.has(type)).sort((a,b)=>a.localeCompare(b,'ko')).map(type=>['type-'+createHash('sha256').update(type,'utf8').digest('hex').slice(0,24),'AI '+type,type])]};
+const typeCategories=works=>{const fixed=[...WORK_TYPE_CATEGORIES,['music-video','AI 뮤직비디오','뮤직비디오'],['short-film','AI 단편','단편'],['series-type','AI 시리즈','시리즈']];const known=new Set(fixed.map(row=>row[2]));return [...fixed,...[...new Set(works.map(w=>w.type))].filter(type=>type!=='미분류'&&!known.has(type)).sort((a,b)=>a.localeCompare(b,'ko')).map(type=>[categorySlug(type),'AI '+type,type])]};
 const iconPaths={crown:'M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5z',home:'M3 10 12 3l9 7v10h-6v-7H9v7H3z',grid:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',people:'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 21v-2a4 4 0 0 0-3-4 M16 3a4 4 0 0 1 0 8',clock:'M12 3v9l6 3 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',search:'M16 16l5 5 M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0',play:'M8 5l12 7-12 7z',arrow:'M5 12h14 M12 5l7 7-7 7'};
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+iconPaths[k]+'"/></svg>';
 const thumb=w=>'https://i.ytimg.com/vi/'+w.episodes[0].videoId+'/hqdefault.jpg';
@@ -103,20 +103,20 @@ const collections=[
 
 // Publish real genre collections only when they contain at least three public
 // works and a distinct selection; no empty or keyword-only landing pages.
-const genreChoices=[['romance','로맨스'],['fantasy','판타지'],['historical','사극'],['action','액션'],['thriller','스릴러'],['sf','SF'],['comedy','코미디'],['crime','범죄'],['martial-arts','무협'],['family','가족'],['horror','공포'],['mystery','미스터리'],['bl','BL'],['gl','GL']];
- const knownLabels=new Set([...genreChoices.map(x=>x[1]),...genres.map(x=>x[2]),'기타','미분류']);
+const genreChoices=['로맨스','판타지','사극','액션','스릴러','SF','코미디','범죄','무협','가족','공포','미스터리','BL','GL'];
+ const knownLabels=new Set([...genreChoices,...genres.map(x=>x[2]),'기타','미분류']);
  for(const tag of [...new Set(works.flatMap(classifications))].sort((a,b)=>a.localeCompare(b,'ko'))){
-  if(!knownLabels.has(tag))genreChoices.push(['tag-'+createHash('sha256').update(tag,'utf8').digest('hex').slice(0,24),tag]);
+  if(!knownLabels.has(tag))genreChoices.push(tag);
  }
 const setKey=items=>items.map(w=>w.id).sort().join(',');
 const usedSets=new Set([setKey(works),...genres.map(([, ,type])=>setKey(works.filter(w=>hasClassification(w,type)))),...collections.map(x=>setKey(x[3]))]);
 const genreCollections=[];
-for(const [slug,tag] of genreChoices){
+for(const tag of genreChoices){
  const selected=works.filter(w=>hasClassification(w,tag));
  const key=setKey(selected);if(selected.length<3||usedSets.has(key))continue;
  usedSets.add(key);
  const label=collectionTitle('AI '+tag,selected);
- genreCollections.push(['/category/genre-'+slug+'/',label,collectionDescription('AI '+tag,selected),selected,tag]);
+ genreCollections.push(['/category/'+categorySlug(tag)+'/',label,collectionDescription('AI '+tag,selected),selected,tag]);
 }
 const recent=works.map(w=>({w,e:publishedEpisode(w)})).filter(x=>x.e).sort((a,b)=>b.e.publishedAt.localeCompare(a.e.publishedAt)||a.w.id.localeCompare(b.w.id)).slice(0,60);
 const extra=collections.filter(x=>x[3].length);
