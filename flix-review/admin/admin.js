@@ -341,6 +341,22 @@ export async function setWorksHidden(ids,hidden=true){
  }catch(e){catalog=before;msg((hidden?'숨기기 실패: ':'다시 공개 실패: ')+e.message);return false}
  finally{moderationBusy=false;load(selected)}
 }
+// Confirms the newest episode as the last one and publishes at once, with one question.
+export async function finishWork(id,videoId){
+ if(!directPublish||moderationBusy||quickBusy)return false;
+ if(hasEditorChanges()||hasCatalogChanges()){msg('수정하던 내용을 먼저 저장하고 공개하세요.');return false}
+ const w=catalog.find(x=>x.id===id),last=w?.episodes.at(-1);
+ if(!last||last.videoId!==videoId||w.hidden||w.status!=='연재 중'||w.finalEpisode!==undefined){msg('작품이 바뀌었습니다. 목록을 새로고침하세요.');return false}
+ const name=preferredTitle(w);
+ if(!confirm(name+'을(를) 완결로 바꾸고 회차를 마감할까요?\n\n마지막 회차: '+(last.title||episodeLabel(last)+'화')+'\n\n바로 공개되며, 작품 관리에서 다시 연재 중으로 바꿀 수 있습니다.'))return false;
+ const before=catalog;moderationBusy=true;
+ try{
+  catalog=validateCatalog(catalog.map(x=>x.id===id?{...x,status:'완결',finalEpisode:x.episodes.length,...(x.tracking?{tracking:{...x.tracking,enabled:false,autoPublish:false}}:{})}:x));
+  if(await directPublish({stayOnWork:true,confirmed:true})!==true)throw Error('다른 저장 작업이 끝난 뒤 다시 시도하세요.');
+  msg(name+' 완결 공개 완료');return true;
+ }catch(e){catalog=before;msg('완결 처리 실패: '+e.message);return false}
+ finally{moderationBusy=false;load(selected)}
+}
 $('hideSelectedWorks').onclick=async()=>{const ids=[...deleteSelection];if(!ids.length)return msg('숨길 작품을 선택하세요.');if(online){if(await setWorksHidden(ids)){deleteSelection.clear();renderDeleteList()}return}if(hasEditorChanges())return msg('작품 편집 내용을 먼저 저장하세요.');if(!confirm(ids.length+'개 작품을 숨길까요? 삭제하지 않으며 언제든 복원할 수 있습니다.'))return;catalog=validateCatalog(catalog.map(w=>ids.includes(w.id)?{...w,hidden:true}:w));deleteSelection.clear();load(selected);msg('선택 작품 숨김 초안 저장 · 아직 공개 전입니다')};
 function renderDeleteList(){
  const box=$('bulkDeleteWorks');if(!box)return;

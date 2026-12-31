@@ -93,6 +93,32 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  assert.ok(await idle.isHidden());await page.locator('#dailyLater > summary').click();await idle.click();
  assert.equal(await page.locator('#dailyBoard button').filter({hasText:'45일째'}).count(),1);
  assert.equal(await page.locator('#dailyBoard button').filter({hasText:'일째'}).count(),1);
+ // A newest episode titled like a finale is one task: publish as finished, or keep it ongoing until the next episode.
+ await page.evaluate(async()=>{
+  const admin=await import('/admin/admin.js');
+  const work=(id,titles,extra={})=>({id,title:id+' 작품',creator:'제작자',genre:'기타',type:'드라마',status:'연재 중',language:'한국어',description:'소개',tracking:{enabled:true,autoPublish:true,matchTitle:id},episodes:titles.map((title,i)=>({number:i+1,title,videoId:('finale'+id+i).padEnd(11,'0'),start:0})),...extra});
+  admin.setOnlineCatalog([work('aaa',['1화','2화 (최종화) 아주 긴 마지막 회차 제목이 좁은 화면에서도 버튼을 밀어내지 않고 줄바꿈되는지 확인합니다']),work('bbb',['1화','2화 결말 엔딩']),work('ccc',['1화 최종 대결','2화'])]);
+  window.finalePublishes=0;window.failFinale=true;
+  admin.connectDirectPublish(async options=>{if(options?.confirmed!==true)throw Error('one question only');if(window.failFinale)throw Error('저장 실패 시험');window.finalePublishes++;admin.markCatalogPublished();return true});
+  document.dispatchEvent(new CustomEvent('operator-counts',{detail:{}}));
+ });
+ const finale=page.locator('#dailyBoard .daily-grid button').filter({hasText:'완결로 보이는 작품'}),cards=page.locator('#dailyBoard .finale-work');
+ assert.match(await finale.textContent(),/작품2$/);await finale.click();assert.equal(await cards.count(),2);
+ for(const width of [320,390,1280]){
+  await page.setViewportSize({width,height:844});
+  const fit=await cards.first().evaluate(card=>{const all=[...card.querySelectorAll('.finale-actions>*')];return {rows:new Set(all.map(b=>Math.round(b.getBoundingClientRect().top))).size,ok:all.every(b=>b.scrollWidth<=b.clientWidth+1&&b.getBoundingClientRect().height>=44),wide:document.documentElement.scrollWidth<=innerWidth+1}});
+  assert.deepEqual(fit,{rows:1,ok:true,wide:true},width+'px finale buttons');
+  if(process.env.TOOL_SHOTS)await cards.first().locator('..').screenshot({path:process.env.TOOL_SHOTS+'/finale-'+width+'.png'});
+ }
+ const finaleState=()=>page.evaluate(async()=>{const w=(await import('/admin/admin.js')).getPublishedCatalog().find(x=>x.id==='aaa');return [w.status,w.finalEpisode??null,w.tracking.enabled,window.finalePublishes]});
+ const finishFirst=async accept=>{const asked=page.waitForEvent('dialog').then(async d=>{const text=d.message();await (accept?d.accept():d.dismiss());return text});await cards.first().getByRole('button',{name:'완결로 공개'}).click();return asked};
+ assert.match(await finishFirst(false),/aaa 작품[\s\S]*마지막 회차: 2화 \(최종화\)/);assert.deepEqual(await finaleState(),['연재 중',null,true,0]);
+ await finishFirst(true);await page.waitForFunction(()=>!document.querySelector('.finale-finish').disabled);assert.deepEqual(await finaleState(),['연재 중',null,true,0],'a failed save changes nothing');
+ await page.evaluate(()=>{window.failFinale=false});await finishFirst(true);await cards.nth(1).waitFor({state:'detached'});
+ assert.deepEqual(await finaleState(),['완결',2,false,1]);assert.match(await finale.textContent(),/작품1$/);
+ await cards.first().getByRole('button',{name:'아직 연재 중'}).click();assert.equal(await cards.count(),0);assert.ok(await finale.isHidden());
+ await page.evaluate(async()=>{const admin=await import('/admin/admin.js'),items=admin.getPublishedCatalog(),b=items.find(x=>x.id==='bbb');b.episodes.push({number:3,title:'3화 진짜 최종화',videoId:'finalebbb20',start:0});admin.setOnlineCatalog(items);document.dispatchEvent(new CustomEvent('operator-counts',{detail:{}}))});
+ assert.match(await finale.textContent(),/작품1$/);
  await page.evaluate(async()=>(await import('/admin/admin.js')).setOnlineCatalog(window.idlePrevious));
  for(const width of [320,360,390,412,768,820,900,1024,1180,1440]){
    await page.setViewportSize({width,height:844});
