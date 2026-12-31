@@ -23,7 +23,7 @@ try{
  await open('one-film');await page.locator('#full').click();await finish();await ask.waitFor();assert.match(await ask.innerText(),/끝까지 보셨네요/);await page.locator('#ratingAskYes').click();
  assert.ok(await page.evaluate(()=>!document.fullscreenElement&&!document.querySelector('#cinema').classList.contains('cinema-fallback')));await page.locator('#memberDialog[open]').waitFor();assert.ok(await page.locator('#ratingForm').isHidden());
  await page.locator('#memberGoogle').click();await page.locator('#ratingForm').waitFor({state:'attached'});await page.waitForFunction(()=>!document.querySelector('#ratingForm').hidden);assert.equal(await page.evaluate(()=>window.reads),1);
- if(await page.locator('#memberDialog[open]').count())await page.locator('#memberClose').click();
+ assert.equal(await page.locator('#memberDialog[open]').count(),0,'the account window no longer covers the stars');assert.ok(await page.locator('#workRating').evaluate(e=>{const r=e.getBoundingClientRect();return r.top<innerHeight&&r.bottom>0}));
  const mine={story:5,visual:4,art:3,craft:2,fun:1};for(const [key,n] of Object.entries(mine))await page.locator('input[name="rating-'+key+'"][value="'+n+'"]').check();
  if(shots)await page.locator('#workRating').screenshot({path:path.join(shots,'stars-390.png')});
  await page.locator('#ratingSubmit').click();await page.locator('#ratingStatus').filter({hasText:'평점을 저장했습니다'}).waitFor();assert.deepEqual(await page.evaluate(()=>window.rated),[['one-film',mine]]);
