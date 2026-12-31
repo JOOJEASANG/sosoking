@@ -1,5 +1,5 @@
 import {getStory,newsText,picks,questions} from '../public/flix/creator-stories.js';
-import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';import {validateCatalog} from './flix-catalog-validation.mjs';import {categorySlugs} from './flix-category-slug.mjs';
+import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';import {validateCatalog} from './flix-catalog-validation.mjs';import {categorySlug} from './flix-category-slug.mjs';
 import {genreDisplayText,classificationName,hasClassification,classifications} from '../public/flix/classification.js';
 import {displayedEpisodeNumber,episodeLabel,episodeTotal,numberFromTitles,episodeTimeline,WORK_TYPE_CATEGORIES} from '../public/flix/curation-core.js';
 import {detailSourceSignature,episodeSourceSignature,episodeFingerprint} from '../public/flix/publication-view.js';
@@ -69,7 +69,7 @@ function infoMarkup(w,detail=false){
 // Only known publication dates; never invent a date or use the build time.
 const publishedEpisode=w=>w.episodes.filter(e=>e.publishedAt&&e.publishedAt<=new Date().toISOString().slice(0,10)).sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt)||b.number-a.number)[0];
 const description='소소킹은 AI 드라마와 AI 영화를 한곳에 모아 1화부터 순서대로 보는 사이트입니다. 사극·판타지·무협·공포 등 장르별로 골라 가입 없이 유튜브 공식 영상으로 무료 정주행하세요.';
-const typeCategories=(works,slugs)=>{const fixed=[...WORK_TYPE_CATEGORIES,['music-video','AI 뮤직비디오','뮤직비디오'],['short-film','AI 단편','단편'],['series-type','AI 시리즈','시리즈']];const known=new Set(fixed.map(row=>row[2]));return [...fixed,...[...new Set(works.map(w=>w.type))].filter(type=>type!=='미분류'&&!known.has(type)).sort((a,b)=>a.localeCompare(b,'ko')).map(type=>[slugs.get(type),'AI '+type,type])]};
+const typeCategories=works=>{const fixed=[...WORK_TYPE_CATEGORIES,['music-video','AI 뮤직비디오','뮤직비디오'],['short-film','AI 단편','단편'],['series-type','AI 시리즈','시리즈']];const known=new Set(fixed.map(row=>row[2]));return [...fixed,...[...new Set(works.map(w=>w.type))].filter(type=>type!=='미분류'&&!known.has(type)).sort((a,b)=>a.localeCompare(b,'ko')).map(type=>[categorySlug(type),'AI '+type,type])]};
 const iconPaths={crown:'M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5z',home:'M3 10 12 3l9 7v10h-6v-7H9v7H3z',grid:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',people:'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 21v-2a4 4 0 0 0-3-4 M16 3a4 4 0 0 1 0 8',clock:'M12 3v9l6 3 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',search:'M16 16l5 5 M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0',play:'M8 5l12 7-12 7z',arrow:'M5 12h14 M12 5l7 7-7 7'};
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+iconPaths[k]+'"/></svg>';
 const thumb=w=>'https://i.ytimg.com/vi/'+w.episodes[0].videoId+'/hqdefault.jpg';
@@ -93,7 +93,7 @@ function episodePage(w,e){
 }
 // The date a page last gained a work or an episode; a date in the future is never claimed.
 export const lastChanged=works=>{const today=new Date().toISOString().slice(0,10);return works.flatMap(w=>[w.addedAt,...w.episodes.map(e=>e.publishedAt)]).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')&&d<=today).sort().at(-1)||''};
-export function generateSeo(dest,catalog){const works=validateCatalog(catalog).filter(w=>w.hidden!==true).map(numberFromTitles),slugs=categorySlugs(works.flatMap(w=>[w.type,...classifications(w)])),genres=typeCategories(works,slugs);const urls=['/','/works/','/creators/'],changed=new Map(urls.map(u=>[u,works]));const creators=[...new Set(works.map(w=>w.creator))].sort((a,b)=>a.localeCompare(b,'ko'));// The finished-works page exists only while a finished work is public.
+export function generateSeo(dest,catalog){const works=validateCatalog(catalog).filter(w=>w.hidden!==true).map(numberFromTitles),genres=typeCategories(works);const urls=['/','/works/','/creators/'],changed=new Map(urls.map(u=>[u,works]));const creators=[...new Set(works.map(w=>w.creator))].sort((a,b)=>a.localeCompare(b,'ko'));// The finished-works page exists only while a finished work is public.
 const finished=works.some(w=>w.status==='완결'),footLinks=html=>finished?html:html.replace('<a href="/completed/">','<a href="/works/">').replace('<span>완결 작품 정주행</span>','<span>전체 작품 보기</span>');
 const write=(route,content)=>{content=footLinks(content);const dir=path.join(dest,route.replace(/^\//,''));fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'index.html'),content)};
 const collections=[
@@ -116,7 +116,7 @@ for(const tag of genreChoices){
  const key=setKey(selected);if(selected.length<3||usedSets.has(key))continue;
  usedSets.add(key);
  const label=collectionTitle('AI '+tag,selected);
- genreCollections.push(['/category/'+slugs.get(tag)+'/',label,collectionDescription('AI '+tag,selected),selected,tag]);
+ genreCollections.push(['/category/'+categorySlug(tag)+'/',label,collectionDescription('AI '+tag,selected),selected,tag]);
 }
 const recent=works.map(w=>({w,e:publishedEpisode(w)})).filter(x=>x.e).sort((a,b)=>b.e.publishedAt.localeCompare(a.e.publishedAt)||a.w.id.localeCompare(b.w.id)).slice(0,60);
 const extra=collections.filter(x=>x[3].length);
