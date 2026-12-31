@@ -1,24 +1,12 @@
 import {parseYouTubeLinks} from './flix-link-lookup.mjs';
 import {creatorChannel} from './flix-approval-plan.mjs';
-// The channel owner proves control by replying from the channel account on YouTube.
-// The operator's comment must never contain the number: only the signed-in applicant sees it.
+// The channel owner proves control by writing the number as a comment under one of the channel's own videos. The operator never comments.
 export function verificationNumber(code){
  if(!/^[a-f0-9-]{36}$/.test(code||''))throw Error('확인번호를 만들 수 없습니다. 다시 신청해 주세요.');
  return code.replace(/-/g,'').slice(0,6).toUpperCase();
 }
-const intro='안녕하세요, AI 영상 큐레이션 사이트 소소킹 운영자입니다. ';
-const terms='유튜브 공식 플레이어로만 소개하고 영상을 다시 올리지 않으며, 언제든 철회하실 수 있습니다. 신청하지 않으셨다면 편하게 말씀해 주세요.';
-export const claimComment=[intro+'제작자 공간 신청을 받아 확인차 연락드립니다.',
- '신청하신 분이 맞으시면, 제작자 공간 화면에 보이는 확인번호 6자리를 이 댓글에 답글로 남겨 주세요.',
- '현재와 앞으로 공개하실 작품을 소소킹에서 소개해도 괜찮으시면 "동의합니다"도 함께 적어 주세요.',terms].join('\n');
-export const submissionComment=[intro+'이 작품의 등록 신청을 받아 확인차 연락드립니다.',
- '제작자님께서 신청하신 것이 맞고, 현재와 앞으로 공개하실 작품을 소소킹에서 소개해도 괜찮으시면 이 댓글에 "동의합니다"라고 답글 부탁드립니다.',terms].join('\n');
-/** Copy first, then open, so an unsent comment is never lost. */
-export async function copyCommentAndOpen(text,url,{writeText=t=>navigator.clipboard.writeText(t),open=u=>window.open(u,'_blank','noopener')}={}){
- try{await writeText(text)}catch{return '복사하지 못했습니다. 브라우저의 클립보드 권한을 확인하세요.'}
- open(url);
- return '확인 댓글을 복사했습니다. 유튜브에서 댓글로 붙여넣고, 영상을 올린 채널 이름으로 달린 답글을 기다려 주세요.';
-}
+/** What the applicant copies. The second sentence is the consent and may be left out. */
+export const ownerComment=code=>'소소킹 확인 '+verificationNumber(code)+' · 현재와 앞으로 공개할 작품을 소소킹에서 소개하는 데 동의합니다';
 async function publicKey(fetcher){
  const config=await fetcher('/youtube-config.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({}));
  return typeof config.publicApiKey==='string'?config.publicApiKey.trim():'';
@@ -33,6 +21,33 @@ export async function resolveApplicationVideos(ids,{fetcher=(...a)=>fetch(...a)}
  for(const {id,snippet} of data?.items||[])if(wanted.includes(id)&&/^UC[A-Za-z0-9_-]{22}$/.test(snippet?.channelId||''))
   found.set(id,{channelId:snippet.channelId,name:String(snippet.channelTitle||'').trim().slice(0,120)||'제작자',title:String(snippet.title||'').trim()});
  return found;
+}
+async function readItems(name,params,key,fetcher){
+ const url=new URL('https://www.googleapis.com/youtube/v3/'+name);url.search=new URLSearchParams({...params,key}).toString();
+ const response=await fetcher(url).catch(()=>null);return response?.ok?(await response.json().catch(()=>null))?.items||[]:null;
+}
+/**
+ * Looks for the number under the channel's own videos. Only a comment written by the channel itself counts, and only one
+ * written after the application: a number copied from somebody else's comment is always older than the copy.
+ */
+export async function findOwnerNumber(channelId,code,since,{fetcher=(...a)=>fetch(...a)}={}){
+ const number=verificationNumber(code),key=await publicKey(fetcher);if(!key||!since)return null;
+ const items=await readItems('commentThreads',{part:'snippet',allThreadsRelatedToChannelId:channelId,searchTerms:number,maxResults:'50',textFormat:'plainText'},key,fetcher);
+ for(const item of items||[]){
+  const c=item?.snippet?.topLevelComment,text=String(c?.snippet?.textDisplay||'').trim(),video=item?.snippet?.videoId;
+  if(c?.snippet?.authorChannelId?.value===channelId&&new RegExp('(^|[^A-Z0-9])'+number+'($|[^A-Z0-9])','i').test(text)&&Date.parse(c.snippet.publishedAt)>=since)
+   return {text:text.slice(0,300),agreed:/동의합니다/.test(text),url:/^[A-Za-z0-9_-]{11}$/.test(video||'')&&/^[A-Za-z0-9_.-]{10,120}$/.test(c.id||'')?'https://www.youtube.com/watch?v='+video+'&lc='+c.id:''};
+ }
+ return null;
+}
+/** Addresses the creator published for contact, in the channel description or under the newest videos. Read when asked for, never saved. */
+export async function findPublicEmails(channelId,{fetcher=(...a)=>fetch(...a)}={}){
+ if(!/^UC[A-Za-z0-9_-]{22}$/.test(channelId||''))return [];
+ const key=await publicKey(fetcher);if(!key)return [];
+ const lists=await Promise.all([readItems('channels',{part:'snippet',id:channelId,fields:'items(snippet(description))'},key,fetcher),
+  readItems('playlistItems',{part:'snippet',playlistId:'UU'+channelId.slice(2),maxResults:'10',fields:'items(snippet(description))'},key,fetcher)]);
+ const text=lists.flatMap(l=>l||[]).map(x=>String(x?.snippet?.description||'')).join('\n');
+ return [...new Set((text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g)||[]).map(x=>x.toLowerCase()))].filter(x=>x!=='sosoday1976@gmail.com').slice(0,3);
 }
 /** The words of the found replies, read from YouTube each time and never saved. */
 export async function readReplyTexts(ids,{fetcher=(...a)=>fetch(...a)}={}){

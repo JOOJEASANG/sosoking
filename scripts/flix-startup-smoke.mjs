@@ -78,12 +78,12 @@ try{
    await p.setViewportSize({width:390,height:844});if(allow)await p.locator('.consent-stats').click();await p.locator('#viewerConsentAccept').click();
   }
   const row=p.locator('.calendar-soon .calendar-row');await row.waitFor();assert.equal(await row.count(),1);assert.match(await row.textContent(),/월 .*일\(.\).*저녁 7시 다음 화/);if(shots&&allow)await p.locator('#calendarPanel').screenshot({path:shots+'/soon.png'});
-  await row.locator('button').click();await p.locator('#original').waitFor({state:'attached'});assert.match(await p.locator('#watchStory').textContent(),/공개 예정 · 저녁 7시 다음 화/);
-  await p.locator('#original').evaluate(a=>{a.addEventListener('click',e=>e.preventDefault());a.click()});await p.locator('#fallbackOriginal').evaluate(a=>{a.addEventListener('click',e=>e.preventDefault());a.click()});await p.waitForTimeout(150);
+  await row.locator('button').click();await p.locator('#watchStory').waitFor({state:'attached'});assert.match(await p.locator('#watchStory').textContent(),/공개 예정 · 저녁 7시 다음 화/);
+  await p.locator('#fallbackOriginal').evaluate(a=>{a.addEventListener('click',e=>e.preventDefault());a.click()});await p.waitForTimeout(150);
   const moves=await p.evaluate(()=>window.moves||[]);await context.close();return moves;
  };
  const [allowed,refused,earlier]=await Promise.all([visit(true),visit(false),visit(true,true)]);
- assert.deepEqual(allowed,[first.id,first.id]);assert.deepEqual(refused,[]);assert.deepEqual(earlier,[],'an earlier choice does not cover the new item');
+ assert.deepEqual(allowed,[first.id]);assert.deepEqual(refused,[]);assert.deepEqual(earlier,[],'an earlier choice does not cover the new item');
  // Random pick, first-consonant search and scene links.
  const scenes=await browser.newContext({viewport:{width:390,height:844}}),sp=await scenes.newPage();await sp.route('https://**',route=>route.abort());
  const youtube=r=>r.fulfill({contentType:'application/javascript',body:"window.made=[];window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class{constructor(id,o){this.o=o;window.mockPlayer=this;window.made.push({id:o.videoId,...o.playerVars});setTimeout(()=>o.events.onReady(),0)}getCurrentTime(){return this.at||0}getDuration(){return 600}getPlayerState(){return this.s||5}pauseVideo(){}destroy(){}play(at){this.at=at;this.s=1;this.o.events.onStateChange({data:1})}}};setTimeout(()=>window.onYouTubeIframeAPIReady(),0)"});

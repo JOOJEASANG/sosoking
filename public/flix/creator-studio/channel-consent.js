@@ -37,7 +37,7 @@ export function mountConsentEntry(root,{channelId='',signedIn=false,pending=fals
  const section=el('section');section.className='channel-consent consent-entry';section.id='consentEntry';section.append(el('h2','작품 소개 동의하기'),el('p',signedIn?(pending?'채널 인증 신청을 확인 중입니다. 인증 완료 후 이 페이지에서 동의할 수 있습니다.':'본인 유튜브 채널을 인증하면 작품 소개 동의 버튼을 사용할 수 있습니다.'):'제작자님의 현재 및 향후 공개 작품을 소소킹에서 소개하는 데 동의하실 수 있습니다.'));
  const steps=el('ol');for(const label of ['Google 로그인','유튜브 채널 소유 확인','운영 내용 확인 및 동의하기'])steps.append(el('li',label));section.append(steps);
  if(!signedIn){const b=el('button',retry?'연결 재시도 · 작품 소개 동의':'Google 로그인 후 동의하기');b.id='consentLogin';b.type='button';b.dataset.tone='primary';b.onclick=()=>login?.();section.append(b)}
- section.append(el('p','로그인·채널 인증 없이 동의하려면 받은 안내문에 공식 이메일 또는 댓글 답글로 직접 회신해 주세요. 미응답은 동의가 아닙니다.'));
+ section.append(el('p','로그인·채널 인증 없이 동의하려면 받은 안내 메일에 답장해 주세요. 미응답은 동의가 아닙니다.'));
  const rights=el('a','로그인 없이 권리 신고 (관리자 확인)');rights.href='/rights/'+(/^UC[A-Za-z0-9_-]{22}$/.test(channelId)?'?channel='+encodeURIComponent(channelId):'');rights.className='consent-rights-link';section.append(rights);root.append(section);return section;
 }
 export function mountChannelConsent(root,{record=null,preview=false,channelName='',channelId='',save,withdraw}={}){

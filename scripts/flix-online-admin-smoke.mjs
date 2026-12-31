@@ -25,7 +25,8 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    getDocsFromServer=async()=>({docs:[],size:0}),getDocFromServer=async()=>({data:()=>window.noteFixture}),
    serverTimestamp=()=>0,setDoc=async(_,v)=>{window.noteFixture=v},deleteDoc=async()=>{};
  `);
- await page.route('**/scripts/flix-idle-works.mjs',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('scripts/flix-idle-works.mjs','utf8')}));
+ await page.route('**/scripts/*.mjs',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('scripts/'+new URL(r.request().url()).pathname.split('/').pop(),'utf8')}));
+ await page.route('**/public/flix/*.js',r=>r.fulfill({contentType:'application/javascript',body:fs.readFileSync('public/flix/'+new URL(r.request().url()).pathname.split('/').pop(),'utf8')}));
  await page.route('**/admin/operations-fixture.js',r=>r.fulfill({contentType:'application/javascript',body:opsSource}));
  await page.evaluate(async()=>{
   const {mountOperations}=await import('/admin/operations-fixture.js');
@@ -91,14 +92,18 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
  const idle=page.locator('#dailyBoard button').filter({hasText:'오래 멈춘 연재 작품'});
  assert.match(await idle.textContent(),/작품1$/);
  assert.ok(await idle.isHidden());await page.locator('#dailyLater > summary').click();await idle.click();
- assert.equal(await page.locator('#dailyBoard button').filter({hasText:'45일째'}).count(),1);
- assert.equal(await page.locator('#dailyBoard button').filter({hasText:'일째'}).count(),1);
+ assert.match(await page.locator('#dailyBoard .daily-state').textContent(),/작품 저장 공간 1% 사용/);
+ assert.deepEqual(await page.locator('#dailyBoard .finale-work strong').allTextContents(),['aaa 작품']);assert.match(await page.locator('#dailyBoard .finale-work p').first().textContent(),/45일째 새 회차 없음/);assert.ok(await page.locator('#dailyBoard .finale-finish').isVisible());
+ for(const width of [320,390,1280]){
+  await page.setViewportSize({width,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'home overflow at '+width);
+  if(process.env.TOOL_SHOTS)await page.locator('#dailyBoard').screenshot({path:process.env.TOOL_SHOTS+'/daily-'+width+'.png'});
+ }
  // A newest episode titled like a finale is one task: publish as finished, or keep it ongoing until the next episode.
  await page.evaluate(async()=>{
   const admin=await import('/admin/admin.js');
   const work=(id,titles,extra={})=>({id,title:id+' 작품',creator:'제작자',genre:'기타',type:'드라마',status:'연재 중',language:'한국어',description:'소개',tracking:{enabled:true,autoPublish:true,matchTitle:id},episodes:titles.map((title,i)=>({number:i+1,title,videoId:('finale'+id+i).padEnd(11,'0'),start:0})),...extra});
   admin.setOnlineCatalog([work('aaa',['1화','2화 (최종화) 아주 긴 마지막 회차 제목이 좁은 화면에서도 버튼을 밀어내지 않고 줄바꿈되는지 확인합니다']),work('bbb',['1화','2화 결말 엔딩']),work('ccc',['1화 최종 대결','2화'])]);
-  window.finalePublishes=0;window.failFinale=true;
+  localStorage.removeItem('sosoking-admin-still-ongoing');window.finalePublishes=0;window.failFinale=true;
   admin.connectDirectPublish(async options=>{if(options?.confirmed!==true)throw Error('one question only');if(window.failFinale)throw Error('저장 실패 시험');window.finalePublishes++;admin.markCatalogPublished();return true});
   document.dispatchEvent(new CustomEvent('operator-counts',{detail:{}}));
  });

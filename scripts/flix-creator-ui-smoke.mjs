@@ -124,10 +124,10 @@ try{
  await page.setViewportSize({width:390,height:844});
  await page.locator('#rightsToConsent').click();
  await page.locator('#quickConsent').waitFor({state:'visible'});
- assert.match(await page.locator('#intro').textContent(),/공식 채널 답글이나 이메일 회신/);
+ assert.match(await page.locator('#intro').textContent(),/이메일 회신/);
  assert.match(await page.locator('#quickConsent [role=status]').textContent(),/sosoday1976@gmail\.com/);
  assert.equal(await page.getByRole('button',{name:'YouTube 계정 연결 · 채널 인증',exact:true}).count(),0);
- assert.ok(await page.getByText('공식 채널 답글 또는 이메일로 회신해 주세요').isVisible());
+ assert.ok(await page.getByText('이메일로 회신해 주세요').isVisible());
  assert.ok(await page.locator('#auth').isHidden());
  assert.equal(await page.locator('#channelConsent input').count(),0);
  assert.ok(await page.locator('#quickConsent a[href="/rights/?channel='+scoped+'"]').isVisible());
@@ -229,20 +229,21 @@ try{
   flixSubmissions:{first:{kind:'creator',videoId:'applied0000',status:'pending',createdAt:before},second:{kind:'creator',videoId:'newvideo001',status:'pending',createdAt:before},idea:{kind:'suggestion',videoId:'suggestion1',status:'pending',createdAt:before}},
   flixCreatorClaims:{member:{key:'@studio',url:'https://www.youtube.com/@studio',code:'0a1b2c3d-0000-4000-8000-000000000000',state:'pending',updatedAt:before}}
  });
- const youtube={videos:[{id:'newvideo001',snippet:{title:'새로 신청한 영상',channelId:channelOf('n'),channelTitle:'n 제작자'}}],channels:[{id:channelOf('s'),snippet:{title:'s 제작자'}}]};
+ const youtube={commentThreads:[{snippet:{videoId:'ownvideo001',topLevelComment:{id:'comment-0001',snippet:{authorChannelId:{value:channelOf('s')},textDisplay:'소소킹 확인 0A1B2C · 현재와 앞으로 공개할 작품을 소소킹에서 소개하는 데 동의합니다',publishedAt:'2026-12-21T00:00:00Z'}}}}],playlistItems:[{snippet:{description:'문의 hello@example.com'}}],videos:[{id:'newvideo001',snippet:{title:'새로 신청한 영상',channelId:channelOf('n'),channelTitle:'n 제작자'}}],channels:[{id:channelOf('s'),snippet:{title:'s 제작자'}}]};
  const shots=process.env.TOOL_SHOTS,answered=sampleRecords(),sentRecord=letter=>[channelOf(letter),{name:letter+' 제작자',state:'sent',method:'channel',note:'',sentAt:before,updatedAt:before,promoPostedAt:null}];
  answered.flixPublic.catalog.json=JSON.stringify(['m','r','w','q'].map(l=>sampleWork('work-'+l,l)));answered.flixCreatorChannels=Object.fromEntries(['m','r','w','q'].map(sampleChannel));answered.flixSubmissions={};answered.flixCreatorClaims={};answered.flixCreatorConsent={};
  answered.flixCreatorOutreach=Object.fromEntries(['r','w','q'].map(sentRecord));
  answered.flixCreatorReplies={[channelOf('r')]:{ids:['thread.reply-1'],videoId:'abcdefghijk',at:before.ts+3600000,seenAt:before.ts,updatedAt:before},status:{checkedAt:before,checked:{},missing:[channelOf('w')],failed:[]}};
  for(const width of [320,390,1280]){
   const inbox=await openCreators(answered,{width,path:'?tab=mine',youtube:{comments:[{id:'thread.reply-1',snippet:{textDisplay:'네, 소개 동의합니다 <b>감사합니다</b>'}}]}}),rows=inbox.locator('.roster-row'),part=name=>inbox.locator('.roster-parts button').filter({hasText:name});
-  assert.equal(await rows.count(),2);assert.match(await rows.first().textContent(),/r 제작자답글 도착/);assert.match(await rows.first().locator('.roster-reply p').textContent(),/동의합니다 <b>/);assert.equal(await rows.first().locator('.roster-reply a').getAttribute('href'),'https://www.youtube.com/watch?v=abcdefghijk&lc=thread.reply-1');
+  assert.equal(await rows.count(),3);assert.match(await rows.first().textContent(),/r 제작자답글 도착/);assert.match(await rows.first().locator('.roster-reply p').textContent(),/동의합니다 <b>/);assert.equal(await rows.first().locator('.roster-reply a').getAttribute('href'),'https://www.youtube.com/watch?v=abcdefghijk&lc=thread.reply-1');
   assert.match(await inbox.locator('.roster-guide').first().textContent(),/마지막 확인: 12월 20일/);if(shots)await inbox.screenshot({path:shots+'/v-replies-'+width+'.png'});
-  await part('답변 기다리는 중').click();assert.equal(await rows.count(),2);assert.match(await rows.filter({hasText:'w 제작자'}).textContent(),/유튜브에 보이지 않습니다/);assert.doesNotMatch(await rows.filter({hasText:'q 제작자'}).textContent(),/보이지 않습니다/);
+  assert.match(await rows.filter({hasText:'w 제작자'}).textContent(),/유튜브에 없습니다/);assert.equal(await rows.filter({hasText:'w 제작자'}).locator('[data-next]').getAttribute('data-tool'),'ask','a deleted comment is replaced by an email');
+  await part('답장 기다리는 중').click();assert.deepEqual(await rows.locator('h3').allTextContents(),['q 제작자']);
   assert.ok(await inbox.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(shots&&width===390)await inbox.screenshot({path:shots+'/v-waiting.png'});
   await part('할 일').click();await rows.first().locator('[data-next]').click();if(shots&&width===390)await inbox.screenshot({path:shots+'/v-answer.png'});
   const choose=name=>inbox.locator('.roster-answer').getByRole('button',{name}).click(),kept=()=>inbox.evaluate(id=>window.adminFixture.records.flixCreatorOutreach[id],channelOf('r'));
-  if(width===320){await choose(/더 기다리기/);await inbox.locator('.roster-answer').waitFor({state:'detached'});assert.equal((await kept()).state,'waiting');assert.equal(await part('답변 기다리는 중').locator('b').textContent(),'3');assert.equal(await inbox.locator('.roster-reply').count(),0)}
+  if(width===320){await choose(/더 기다리기/);await inbox.locator('.roster-answer').waitFor({state:'detached'});assert.equal((await kept()).state,'waiting');assert.equal(await part('답장 기다리는 중').locator('b').textContent(),'2');assert.equal(await inbox.locator('.roster-reply').count(),0)}
   else{await choose('동의했어요');await inbox.locator('.roster-answer').waitFor({state:'detached'});assert.equal((await kept()).state,'agreed');assert.match((await kept()).note,/동의 확인 · https:\/\/www\.youtube\.com\/watch\?v=abcdefghijk&lc=thread\.reply-1$/)}
   await inbox.close();
  }
@@ -290,31 +291,29 @@ try{
  const totals=async()=>Object.fromEntries(await creators.locator('.roster-groups button').evaluateAll(all=>all.map(b=>[b.dataset.group,Number(b.lastChild.textContent)])));
  const answer=async label=>{await creators.locator('.roster-answer').getByRole('button',{name:label,exact:true}).click();await creators.locator('.roster-answer').waitFor({state:'detached'})};
  assert.deepEqual(await totals(),{applied:3,mine:1,done:1,stopped:1});assert.equal(await group('제작자가 먼저 신청').getAttribute('aria-pressed'),'true');
- assert.equal(await creators.locator('#adminMobileNav [aria-current=page]').getAttribute('data-waiting'),'5');assert.ok(await creators.locator('#creatorRecords,#creatorManage').evaluateAll(all=>all.every(x=>!x.open)));
+ assert.equal(await creators.locator('#adminMobileNav [aria-current=page]').getAttribute('data-waiting'),'4');assert.ok(await creators.locator('#creatorRecords,#creatorManage').evaluateAll(all=>all.every(x=>!x.open)));
  assert.ok((await creators.locator('.roster-row').first().boundingBox()).y<420,'the first creator must be on the first phone screen');
  for(const box of await creators.locator('.roster-row').all()){
   const tools=await box.locator('.roster-tool').evaluateAll(all=>all.map(x=>x.getBoundingClientRect()).map(r=>({top:r.top,height:r.height,width:r.width})));
   assert.ok(tools.length<=4&&tools.every(x=>x.height>=44&&x.width>=44&&Math.abs(x.top-tools[0].top)<1),'one row of buttons');assert.equal(await box.locator('[data-next]').count(),1);
  }
- // Applied and already public: recording the agreement finishes both the creator and the application.
- assert.match(await row('a 제작자').textContent(),/동의 확인할 차례.*작품 등록 신청.*applied 작품 · 공개 중/);assert.equal(await row('a 제작자').locator('.roster-public').getAttribute('href'),'/?work=applied');
- await next('a 제작자').click();await answer('동의했어요');await row('a 제작자').waitFor({state:'detached'});
- const agreed=await saved('flixCreatorOutreach',channelOf('a'));assert.equal(agreed.state,'agreed');assert.match(agreed.note,/^제작자 신청 · .*동의 확인 · https:\/\/www\.youtube\.com\/watch\?v=applied0000$/);
- assert.equal((await saved('flixSubmissions','first')).status,'reviewed');assert.equal((await totals()).done,2);
- // Applied with a new video: comment, agreement, then registration of that channel.
- assert.match(await row('n 제작자').textContent(),/확인 댓글 남길 차례.*새로 신청한 영상/);await next('n 제작자').click();await row('n 제작자').getByText('답변 기다리는 중').waitFor();
- assert.match(await creators.evaluate(()=>window.copied),/소소킹/);assert.equal(await creators.evaluate(()=>window.opened.at(-1)),'https://www.youtube.com/watch?v=newvideo001');
- await next('n 제작자').click();await answer('동의했어요');await row('n 제작자').getByText('영상 등록할 차례').waitFor();
- assert.equal((await saved('flixCreatorChannels',channelOf('n'))).name,'n 제작자');assert.equal(await next('n 제작자').getAttribute('href'),'/admin/?channel='+channelOf('n'));
- // The studio number and the agreement in the same reply are confirmed at once.
- await next('@studio').click();await row('@studio').getByText('답변 기다리는 중').waitFor();await next('@studio').click();
- assert.equal(await creators.locator('.roster-number').textContent(),'0A1B2C');await creators.locator('.roster-answer input[type=checkbox]').check();await answer('번호가 맞아요 · 승인');
- assert.equal((await saved('flixCreatorClaims','member')).state,'approved');assert.equal((await saved('flixCreatorRoles','member')).channelId,channelOf('s'));assert.equal((await saved('flixCreatorOutreach',channelOf('s'))).state,'agreed');assert.match(await row('s 제작자').textContent(),/영상 등록할 차례/);
- // Registered by the operator first: notice, sent, answer. A refusal hides the works at once.
- await group('내가 먼저 등록').click();assert.match(creators.url(),/tab=mine/);await next('m 제작자').click();
- const sent=creators.getByRole('button',{name:'보냈어요',exact:true});await sent.waitFor();const reach=await sent.boundingBox(),menu=await creators.locator('#adminMobileNav').boundingBox();assert.ok(reach.y>0&&reach.y+reach.height<=menu.y,'the sent button must stay above the bottom menu');
- await sent.click();await row('m 제작자').getByText('답변 기다리는 중').waitFor();
- assert.match(await creators.evaluate(()=>window.copied),/m 제작자/);assert.equal(await creators.evaluate(()=>window.opened.at(-1)),'https://www.youtube.com/channel/'+channelOf('m'));assert.equal((await saved('flixCreatorOutreach',channelOf('m'))).state,'sent');
+ // Applied and already public: the application ends by itself and the notice is optional.
+ assert.equal((await saved('flixSubmissions','first')).status,'reviewed');assert.match(await row('a 제작자').textContent(),/공개 중 · 동의 안내는 선택.*applied 작품/);assert.equal(await row('a 제작자').locator('.roster-public').getAttribute('href'),'/?work=applied');
+ await row('a 제작자').locator('[data-tool=answer]').click();await answer('동의했어요');await row('a 제작자').waitFor({state:'detached'});
+ const agreed=await saved('flixCreatorOutreach',channelOf('a'));assert.equal(agreed.state,'agreed');assert.match(agreed.note,/^제작자 신청 · 제작자의 답변에서 동의 확인$/);assert.equal((await totals()).done,2);
+ // Applied with a new video: one button registers the channel and opens its videos.
+ assert.match(await row('n 제작자').textContent(),/영상 확인하고 등록할 차례.*새로 신청한 영상/);assert.equal(await next('n 제작자').getAttribute('data-tool'),'video');
+ // The number the creator left under an own video is found by itself; the consent in the same comment is ready to save.
+ await row('@studio').getByText('번호 확인됨 · 승인할 차례').waitFor();await next('@studio').click();await creators.locator('.roster-answer').waitFor();
+ assert.match(await creators.locator('.roster-answer .roster-reply').textContent(),/소소킹 확인 0A1B2C/);assert.equal(await creators.locator('.roster-answer .roster-reply a').getAttribute('href'),'https://www.youtube.com/watch?v=ownvideo001&lc=comment-0001');assert.ok(await creators.locator('.roster-answer input[type=checkbox]').isChecked());
+ if(shots)await creators.screenshot({path:shots+'/number-390.png'});await answer('승인');
+ assert.equal((await saved('flixCreatorClaims','member')).state,'approved');assert.equal((await saved('flixCreatorRoles','member')).channelId,channelOf('s'));assert.equal((await saved('flixCreatorOutreach',channelOf('s'))).state,'agreed');assert.match((await saved('flixCreatorOutreach',channelOf('s'))).note,/lc=comment-0001/);assert.match(await row('s 제작자').textContent(),/영상 등록할 차례/);
+ // Registered by the operator first: one email, then the answer. A refusal hides the works at once.
+ await group('내가 먼저 등록').click();assert.match(creators.url(),/tab=mine/);await next('m 제작자').click();const mail=creators.locator('.roster-answer');await mail.waitFor();
+ assert.match(await mail.textContent(),/유튜브 댓글로 올리지 마세요/);assert.match(await mail.getByLabel('보낼 내용').inputValue(),/^m 제작자님 안녕하세요[\s\S]*소개하고 있습니다/);assert.equal(await saved('flixCreatorOutreach',channelOf('m')),undefined,'opening the mail saves nothing');
+ await mail.getByLabel('보낼 내용').fill('직접 고친 내용');const gmail=mail.getByRole('link',{name:/hello@example\.com · Gmail로 쓰기/});await gmail.evaluate(a=>{a.addEventListener('click',e=>e.preventDefault())});await gmail.click();
+ const target=new URL(await gmail.getAttribute('href'));assert.deepEqual([target.host,target.searchParams.get('to'),target.searchParams.get('body')],['mail.google.com','hello@example.com','직접 고친 내용']);
+ await answer('메일을 보냈어요');await row('m 제작자').getByText('답장 기다리는 중').waitFor();assert.deepEqual((r=>[r.state,r.method])(await saved('flixCreatorOutreach',channelOf('m'))),['sent','email']);
  await creators.evaluate(()=>{window.adminFixture.refuse='flixCreatorOutreach'});await next('m 제작자').click();await creators.locator('.roster-answer').getByRole('button',{name:'동의했어요',exact:true}).click();
  await creators.locator('.roster-answer-message').filter({hasText:'저장 권한'}).waitFor();assert.equal((await saved('flixCreatorOutreach',channelOf('m'))).state,'sent');await creators.evaluate(()=>{window.adminFixture.refuse=''});
  await answer('거절했어요');await row('m 제작자').waitFor({state:'detached'});assert.equal((await saved('flixCreatorOutreach',channelOf('m'))).state,'declined');
@@ -329,7 +328,7 @@ try{
  // Someone applied, but the creator answered no: the refusal closes the application, too.
  const refused=await openCreators(sampleRecords(),{youtube}),applicant=refused.locator('.roster-row').filter({hasText:'n 제작자'});
  await applicant.locator('[data-tool=answer]').click();await refused.locator('.roster-answer').getByRole('button',{name:'거절했어요',exact:true}).click();await applicant.waitFor({state:'detached'});
- assert.deepEqual(await refused.evaluate(()=>[window.adminFixture.records.flixSubmissions.second.status,window.adminFixture.records.flixSubmissions.first.status]),['declined','pending']);
+ assert.deepEqual(await refused.evaluate(()=>[window.adminFixture.records.flixSubmissions.second.status,window.adminFixture.records.flixSubmissions.first.status]),['declined','reviewed']);
  await refused.locator('[data-group=stopped]').click();assert.match(await applicant.textContent(),/거절·철회/);await refused.close();
  // The detailed record still opens from the row and the list is read again after saving.
  const details=await openCreators(sampleRecords(),{path:'?tab=done',youtube});await details.locator('[data-tool=record]').click();await details.getByRole('button',{name:'자세한 기록',exact:true}).click();
@@ -358,23 +357,26 @@ try{
   const catalog=await page.evaluate(()=>window.adminFixture.records.flixPublic.catalog.json);
   const lookup=async()=>{await page.getByRole('button',{name:'먼저 요청하기',exact:true}).click();await dialog.getByLabel('유튜브 영상이나 채널 주소').fill('https://youtu.be/askfirst001');await dialog.getByLabel('유튜브 영상이나 채널 주소').press('Enter');await dialog.locator('.roster-invite-name').waitFor()};
   if(shots)await page.screenshot({path:shots+'/invite-list-'+width+'.png'});
-  letter.value='z';await lookup();assert.match(await dialog.textContent(),/다시 요청하지 마세요/);assert.equal(await dialog.getByRole('button',{name:'안내문 복사하고 채널 열기',exact:true}).count(),0);await dialog.getByRole('button',{name:'닫기',exact:true}).click();
-  letter.value='w';await lookup();assert.match(await dialog.textContent(),/이미 목록에 있는 제작자입니다. 지금 상태: 답변 기다리는 중/);await dialog.getByRole('button',{name:'목록에서 보기',exact:true}).click();assert.deepEqual(await page.locator('.roster-row h3').allTextContents(),['w 제작자']);
+  letter.value='z';await lookup();assert.match(await dialog.textContent(),/다시 요청하지 마세요/);assert.equal(await dialog.getByRole('button',{name:'이메일 준비하기',exact:true}).count(),0);await dialog.getByRole('button',{name:'닫기',exact:true}).click();
+  letter.value='w';await lookup();assert.match(await dialog.textContent(),/이미 목록에 있는 제작자입니다. 지금 상태: 댓글 안내문이 지워짐/);await dialog.getByRole('button',{name:'목록에서 보기',exact:true}).click();assert.deepEqual(await page.locator('.roster-row h3').allTextContents(),['w 제작자']);
   letter.value='k';await lookup();assert.ok(await page.evaluate(()=>{const d=document.querySelector('.roster-answer');return d.scrollWidth<=d.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth+1}),'ask-first dialog fits at '+width);if(shots)await page.screenshot({path:shots+'/invite-'+width+'.png'});
   assert.equal(await page.evaluate(id=>window.adminFixture.records.flixCreatorChannels[id],channelOf('k')),undefined,'finding a creator saves nothing');
   // A refusal that arrives while the dialog is open still stops the notice.
-  await page.evaluate(id=>{window.copied='';window.adminFixture.records.flixCreatorConsent[id]={channelId:id,uid:'x',name:'k 제작자',state:'withdrawn',termsVersion:1,agreedAt:{ts:1},updatedAt:{ts:1},processedAt:{ts:1}}},channelOf('k'));const openedBefore=await page.evaluate(()=>window.opened.length);
-  await dialog.getByRole('button',{name:'안내문 복사하고 채널 열기',exact:true}).click();await dialog.locator('.roster-answer-message').filter({hasText:'다시 요청하지 마세요'}).waitFor();
-  assert.deepEqual(await page.evaluate(id=>[window.copied,window.opened.length,window.adminFixture.records.flixCreatorChannels[id]],channelOf('k')),['',openedBefore,undefined]);
-  await page.evaluate(id=>{delete window.adminFixture.records.flixCreatorConsent[id]},channelOf('k'));await dialog.getByRole('button',{name:'닫기',exact:true}).click();await page.reload();await page.locator('.roster-rows').first().waitFor();letter.value='k';await lookup();
+  await page.evaluate(id=>{window.adminFixture.records.flixCreatorConsent[id]={channelId:id,uid:'x',name:'k 제작자',state:'withdrawn',termsVersion:1,agreedAt:{ts:1},updatedAt:{ts:1},processedAt:{ts:1}}},channelOf('k'));
+  await dialog.getByRole('button',{name:'이메일 준비하기',exact:true}).click();await page.locator('#status').filter({hasText:'다시 요청하지 마세요'}).waitFor();await dialog.waitFor({state:'detached'});
+  assert.equal(await page.evaluate(id=>window.adminFixture.records.flixCreatorChannels[id],channelOf('k')),undefined);
+  await page.evaluate(id=>{delete window.adminFixture.records.flixCreatorConsent[id]},channelOf('k'));await page.reload();await page.locator('.roster-rows').first().waitFor();letter.value='k';await lookup();
   for(const l of ['k','g']){
    if(l==='g'){letter.value='g';await lookup();assert.match(await dialog.textContent(),/전에 목록에서 제거한 제작자/)}
-   await dialog.getByRole('button',{name:'안내문 복사하고 채널 열기',exact:true}).click();await dialog.waitFor({state:'detached'});
-   const target=page.locator('.roster-row').filter({hasText:l+' 제작자'});await target.getByRole('button',{name:'보냈어요',exact:true}).waitFor();if(shots&&l==='k')await page.screenshot({path:shots+'/invited-'+width+'.png'});
-   assert.match(await page.evaluate(()=>window.copied),/소개하고자 합니다/);assert.ok((await page.evaluate(()=>window.opened)).at(-1).includes(channelOf(l)));
-   await target.getByRole('button',{name:'보냈어요',exact:true}).click();await target.getByText('답변 기다리는 중').waitFor();
-   const record=await page.evaluate(id=>window.adminFixture.records.flixCreatorOutreach[id],channelOf(l));assert.deepEqual([record.state,record.method],['sent','channel'],'the reply finder watches this creator');if(l==='g')assert.match(record.note,/제거.*\n다시 요청/);
+   await dialog.getByRole('button',{name:'이메일 준비하기',exact:true}).click();await dialog.getByLabel('보낼 내용').waitFor();assert.match(await dialog.getByLabel('보낼 내용').inputValue(),/소개하고자 합니다/);
+   assert.ok((await dialog.getByRole('link',{name:'채널 정보에서 이메일 찾기'}).getAttribute('href')).endsWith(channelOf(l)+'/about'));assert.equal(await page.evaluate(id=>window.adminFixture.records.flixCreatorChannels[id]?.ownerUid,channelOf('k')),l==='k'?undefined:'');
+   for(const box of await dialog.locator('button:visible,a.roster-open:visible').all())assert.ok((await box.boundingBox()).height>=44,'mail touch size at '+width);assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1),'mail dialog fits at '+width);
+   if(shots&&l==='k')await page.screenshot({path:shots+'/invited-'+width+'.png'});
+   await dialog.getByRole('button',{name:'메일을 보냈어요',exact:true}).click();await page.locator('.roster-row').filter({hasText:l+' 제작자'}).getByText('답장 기다리는 중').waitFor();
+   const record=await page.evaluate(id=>window.adminFixture.records.flixCreatorOutreach[id],channelOf(l));assert.deepEqual([record.state,record.method],['sent','email']);if(l==='g')assert.match(record.note,/제거.*\n다시 요청/);
   }
+  // No public address: the creator moves to a list that needs nothing more, and the works stay.
+  if(width===390){await page.getByLabel('제작자·작품 이름 찾기').fill('m 제작자');await page.locator('.roster-row [data-tool=ask]').click();await dialog.getByRole('button',{name:'이메일이 없어요 · 연락 안 함',exact:true}).click();await dialog.waitFor({state:'detached'});await page.getByLabel('제작자·작품 이름 찾기').fill('');await page.locator('.roster-parts button').filter({hasText:'연락 안 함'}).click();assert.deepEqual(await page.locator('.roster-row h3').allTextContents(),['m 제작자'])}
   assert.equal(await page.evaluate(()=>window.adminFixture.records.flixPublic.catalog.json),catalog,'asking never changes the public list');await page.close();
  }
  const single=await openCreators(sampleRecords(),{path:'?tab=channels&channel='+channelOf('d'),width:1280,youtube});

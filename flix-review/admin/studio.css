@@ -578,6 +578,7 @@ button{padding:6px 10px;min-height:36px}input:not([type=checkbox]):not([type=rad
 #dailyBoard .daily-grid>button{flex-wrap:nowrap;width:100%;min-height:56px;border-radius:6px;border-color:var(--studio-border);font-size:16px;padding:10px 14px}
 #dailyBoard .daily-grid>button[data-urgent=true]{border-color:#9e5069}
 #dailyBoard #dailyLater{margin:14px 0}
+#dailyBoard .daily-state{margin:0 0 12px;font-size:14px;color:var(--studio-muted);word-break:keep-all}
 #studioSummary #summary{font-size:13px;color:var(--studio-muted);margin-top:14px}
 #alertSettings .admin-alert-grid{display:none}
 /* Works: list and opened work */
