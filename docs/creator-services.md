@@ -2,6 +2,8 @@
 
 [제작자 공간](https://sosoking.co.kr/creator-studio/approval/)에서 본인 채널을 인증하고 [작품 요청·협업](https://sosoking.co.kr/admin/creators/?tab=services)에서 운영자가 검토합니다. [둘러보기](https://sosoking.co.kr/creator-studio/approval/?preview=creator)는 가상 데이터만 사용합니다.
 
+제작자가 보는 설명은 [제작자 이용 안내](https://sosoking.co.kr/for-creators/)에 있습니다. 제작자 공간의 메뉴나 기능을 바꾸면 이 페이지도 함께 고칩니다.
+
 ## 제작자 확인
 
 모든 제작자는 [제작자 화면](https://sosoking.co.kr/admin/creators/) 한 곳에서 관리합니다. 누가 먼저 시작했는지에 따라 목록이 나뉘고, 제작자마다 색칠된 버튼이 다음에 할 일입니다.
