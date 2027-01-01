@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {removeUnusedPhotos} from './flix-cast-photo-cleanup.mjs';
+import {photoStep} from './flix-cast-photo-cleanup.mjs';
 import {fetchDocument} from './flix-public-documents.mjs';
 import {castMax,castOf,castText,getStory,photoData,reviewedStory,socialUrl,storyText} from '../public/flix/creator-stories.js';
 import {weeklyReports,weekStart,publishReports} from './flix-studio-reports.mjs';
@@ -50,14 +50,12 @@ test('public photos are read from their own collection',async()=>{
  const name='projects/p/databases/(default)/documents/flixStudioPhotos/one',request=async(url,options)=>{assert.deepEqual(JSON.parse(options.body),{documents:[name]});return {ok:true,json:async()=>[{found:{name,fields:{photos:{arrayValue:{values:[{stringValue:'a'},{stringValue:''}]}}}}}]}};
  assert.deepEqual((await fetchDocument('p','one',{request,collection:'flixStudioPhotos'})).photos,['a','']);
 });
-test('unused photos are removed: declined, replaced and withdrawn ones, never open requests, current ones or fresh replacements',async()=>{
- const old=now-3*86400000,rows={open:[false,old],declined:[false,old],gone:[false,old],current:[true,old],hidden:[true,old],withdrawn:[true,old],replaced:[true,old],fresh:[true,now-3600000],busy:[false,old]},deleted=[];
- const story=(photos,change)=>({id:photos,sourceChannelId:channel,creatorStory:{photos},...change});
- const records={'flixPublic/catalog':{json:JSON.stringify([story('current'),story('hidden',{hidden:true}),story('withdrawn',{hidden:true,sourceChannelId:'left'}),{id:'plain'}])},'flixCreatorConsent/left':{state:'withdrawn'},'flixStudioRequests/open':{state:'reviewing'},'flixStudioRequests/declined':{state:'declined'},'flixStudioRequests/busy':{state:'declined'}};
- const docs=Object.entries(rows).map(([id,[open,at]])=>({id,data:()=>({public:open}),updateTime:{toMillis:()=>at},ref:{delete:async()=>{if(id==='busy')throw Object.assign(Error('changed'),{code:9});deleted.push(id)}}}));
- const db={collection:()=>({select(){return this},limit(){return this},get:async()=>({empty:!docs.length,docs})}),doc:key=>({get:async()=>({exists:!!records[key],data:()=>records[key]})})};
- assert.equal(await removeUnusedPhotos(db,now),4);assert.deepEqual(deleted.sort(),['declined','gone','replaced','withdrawn']);
- delete records['flixPublic/catalog'];await assert.rejects(removeUnusedPhotos(db,now),/catalogue/);
+test('a public photo is marked first and removed a day later, however long it was public',()=>{
+ const now=Date.now(),sets={used:new Set(['used']),withdrawn:new Set(['left']),now},step=(id,unusedAt=0)=>photoStep({id,public:true,unusedAt},sets);
+ assert.equal(step('used'),'keep');assert.equal(step('used',now-9e7),'unmark','restored by undo');
+ assert.equal(step('old'),'mark');assert.equal(step('old',now-3600000),'keep');assert.equal(step('old',now-86400000),'delete');assert.equal(step('left'),'delete');
+ const closed=state=>photoStep({id:'x',public:false,unusedAt:0},{...sets,ticket:state&&{state}});
+ assert.deepEqual(['pending','reviewing','declined',''].map(closed),['keep','keep','delete','delete']);
 });
 test('profile links retain only approved profile paths and drop query parameters',()=>{
  assert.equal(socialUrl('https://www.instagram.com/mychannel/?ref=tracking'),'https://www.instagram.com/mychannel/');

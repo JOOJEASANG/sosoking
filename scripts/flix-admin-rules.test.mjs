@@ -214,6 +214,24 @@ test('character photos stay private until the operator publishes the request',as
  assert.deepEqual((await assertSucceeds(getDoc(photo(guest,id)))).data().photos,input.photos);
  await assertFails(setDoc(photo(admin,id),{photos:[]},{merge:true}));
 });
+test('the daily cleanup reads every page, waits a day after replacement and keeps what is in use',async()=>{
+ const [{initializeApp,deleteApp},{getFirestore},{removeUnusedPhotos}]=await Promise.all([import('firebase-admin/app'),import('firebase-admin/firestore'),import('./flix-cast-photo-cleanup.mjs')]);
+ const app=initializeApp({projectId:'demo-photo-cleanup'},'photo-cleanup'),db=getFirestore(app),now=Date.now(),photo=id=>db.doc('flixStudioPhotos/'+id),left=async()=>(await db.collection('flixStudioPhotos').get()).docs.map(d=>d.id);
+ const catalog=(...works)=>db.doc('flixPublic/catalog').set({json:JSON.stringify(works.map(([photos,change])=>({id:photos,sourceChannelId:'here',creatorStory:{photos},...change})))});
+ try{
+  assert.equal(await removeUnusedPhotos(db,now),0);
+  for(const [id,open] of [['a-used',true],['b-used',true],['c-used',true],['d-hidden',true],['e-open',false],['x-declined',false],['y-replaced',true],['z-withdrawn',true]])await photo(id).set({public:open,photos:['']});
+  await assert.rejects(removeUnusedPhotos(db,now),/catalogue/);
+  await db.doc('flixStudioRequests/e-open').set({state:'pending'});await db.doc('flixStudioRequests/x-declined').set({state:'declined'});await db.doc('flixCreatorConsent/gone').set({state:'withdrawn'});
+  const current=[['a-used'],['b-used'],['c-used'],['d-hidden',{hidden:true}],['z-withdrawn',{hidden:true,sourceChannelId:'gone'}]];await catalog(...current);
+  // Pages of two: the first ones hold only photos that stay.
+  assert.equal(await removeUnusedPhotos(db,now,2),2);assert.deepEqual(await left(),['a-used','b-used','c-used','d-hidden','e-open','y-replaced']);
+  // Undo within the day brings the photo back into use; the wait starts again when it is replaced later.
+  await catalog(...current,['y-replaced']);assert.equal(await removeUnusedPhotos(db,now+90000000,2),0);
+  await catalog(...current);assert.equal(await removeUnusedPhotos(db,now+180000000,2),0);assert.ok((await left()).includes('y-replaced'));
+  assert.equal(await removeUnusedPhotos(db,now+180000000+86400000,2),1);assert.ok(!(await left()).includes('y-replaced'));
+ }finally{await deleteApp(app)}
+});
 test('collaboration needs public opt-in, admin forwarding, designated creator response and isolated aggregates',async()=>{
  const ch='UC'+'k'.repeat(22),id='c'.repeat(36),admin=adminDb(),sender=studioUser('sender'),creator=studioUser('inbox'),outsider=studioUser('unrelated');
  await setDoc(doc(admin,'flixCreatorRoles','inbox'),roleRecord(ch));
