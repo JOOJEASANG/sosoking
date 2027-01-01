@@ -84,7 +84,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   await Promise.all(from.claims.filter(c=>claimAddress(c)&&!(c.code&&c.code===inviteCode(from.manual.get(c.key)))).slice(0,10).map(async c=>{
    try{const {channelId}=await resolveClaimChannel(c),proof=(from.resolved.set(c.id,channelId),await findOwnerNumber(channelId,{code:c.code,uid:c.id,since:c.at}));if(proof)from.proofs.set(c.id,proof)}catch{}
   }));
-  if(active()&&data===from&&(from.proofs.size||from.resolved.size))render();
+  if(active()&&data===from&&(from.proofs.size||[...from.resolved.values()].some(id=>from.manual.has(id))))render();
  }
 
  const view={};

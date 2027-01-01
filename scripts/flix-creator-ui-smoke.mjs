@@ -357,6 +357,8 @@ try{
  // Applied before the creator space existed: one letter brings the consent and the space together.
  for(const width of [320,390,1280]){
   const id=channelOf('a'),board=await openCreators(sampleRecords(),{width,path:'?tab=applied',youtube}),line=board.locator('.roster-row').filter({hasText:'a 제작자'}),letter=board.locator('.roster-answer'),kept=()=>board.evaluate(id=>window.adminFixture.records.flixCreatorOutreach[id],id);
+  // The list is drawn once more when the number of another applicant is found; measuring waits for it.
+  await board.getByText('번호 확인됨 · 승인할 차례').waitFor();
   const tools=await line.locator('.roster-tool').evaluateAll(all=>all.map(x=>({label:x.textContent,top:x.getBoundingClientRect().top,fits:x.scrollWidth<=x.clientWidth})));assert.deepEqual(tools.map(x=>x.label),['이메일','인스타','공간 초대','답변 기록','영상 추가','채널']);assert.equal(new Set(tools.map(x=>x.top)).size,width>1000?1:2);assert.ok(tools.every(x=>x.fits));if(shots)await board.screenshot({path:shots+'/early-list-'+width+'.png'});
   await line.locator('[data-next]').click();await letter.waitFor();assert.match(await letter.textContent(),/먼저 신청했던 제작자.*채널에 공개된 이메일로만/);const text=await letter.getByLabel('보낼 내용').inputValue(),address=text.match(/https:\/\/sosoking\.co\.kr(\/creator-studio\/approval\/\S+)/)[1];assert.match(text,/동의하신 것으로 기록합니다/);assert.ok(await letter.getByRole('link',{name:/hello@example\.com · Gmail로 쓰기/}).isVisible());
   let record=await kept();assert.deepEqual([record.state,record.sentAt],['ready',null],'preparing a letter is not sending it');assert.ok(address.endsWith(record.note.slice(-36)));assert.ok(await letter.evaluate(d=>d.scrollWidth<=d.clientWidth+1));if(shots)await board.screenshot({path:shots+'/early-letter-'+width+'.png'});
@@ -393,7 +395,7 @@ try{
   // The third message of the day was the last one.
   await line.locator('[data-tool=social]').click();await dialog.waitFor();assert.match(await dialog.textContent(),/오늘은 그만 보내는 게 좋아요/);if(shots)await page.screenshot({path:shots+'/social-limit-'+width+'.png'});await page.close();
  }
- const creators=await openCreators(sampleRecords(),{youtube});
+ const creators=await openCreators(sampleRecords(),{youtube});await creators.getByText('번호 확인됨 · 승인할 차례').waitFor();
  const saved=(col,id)=>creators.evaluate(([col,id])=>window.adminFixture.records[col]?.[id],[col,id]),publicWorks=async()=>JSON.parse((await saved('flixPublic','catalog')).json);
  const group=name=>creators.locator('.roster-groups button').filter({hasText:name}),row=name=>creators.locator('.roster-row').filter({hasText:name}),next=name=>row(name).locator('[data-next]'),tool=(name,label)=>row(name).locator('.roster-tool').filter({hasText:label});
  const totals=async()=>Object.fromEntries(await creators.locator('.roster-groups button').evaluateAll(all=>all.map(b=>[b.dataset.group,Number(b.lastChild.textContent)])));
