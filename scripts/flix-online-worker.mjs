@@ -12,6 +12,8 @@ import {shouldReadScan,compactScan,scanFailed} from './flix-worker-state.mjs';
 import {initializeApp,applicationDefault} from 'firebase-admin/app';import {getFirestore,FieldValue,Timestamp} from 'firebase-admin/firestore';import {getAuth} from 'firebase-admin/auth';import {lookupLinks,parseYouTubeLinks} from './flix-link-lookup.mjs';import {validateCatalog} from './flix-catalog-validation.mjs';import {POLICY_VERSION} from './flix-discovery-policy.mjs';import {cleanCuration,metadataFields,originalIds,compilationItems,visibleCompilations,compilationIdentity} from '../public/flix/curation-core.js';import {dispatchPush} from './flix-push-worker.mjs';import {dispatchAdminAlerts} from './flix-admin-alert-worker.mjs';import {rankWorks,retainCompleteRankings,RECOMMENDATION_VERSION} from './flix-recommendations.mjs';import {dayOf} from './flix-stats-core.mjs';import {searchBudget,reserveSearch,trackingSuggestions,shouldScan} from './flix-operations-core.mjs';import {isFullEpisode} from './flix-discovery-policy.mjs';import {hideAgeRestricted} from './flix-auto-publish.mjs';
 import {episodeIdentity,seriesLookupResult} from './flix-track-series.mjs';
 import {careEligible,careSignature,careSchedule,inspectSeed,carePlan,hideUnavailable,unavailableHeld,keepUnavailableHeld,restoreAvailable,uploadCoverage} from './flix-catalog-care.mjs';
+import {tidyCatalog} from './flix-catalog-tidy.mjs';
+import {countMembers,memberCountDue} from './flix-member-count.mjs';
 import {scanEpisodeUpdates} from './flix-episode-updates.mjs';
 import {dailyDiscovery,discoveryDay,unwantedPick} from './flix-daily-discovery.mjs';
 import {autoJournal} from './flix-auto-journal.mjs';
@@ -196,7 +198,13 @@ async function processRefresh(){
 }
 try{const count=await processConsentWithdrawals(db,timestamp);if(count)console.log('Creator public suspension processed:',count)}catch(e){operationFailed=true;console.error('Creator suspension failed:',String(e.code||e.message||'unknown').slice(0,120))}
 try{const r=await processRightsReports(db,timestamp);if(r.held||r.review)console.log('Rights reports processed:',JSON.stringify(r))}catch(e){operationFailed=true;console.error('Rights hold failed:',String(e.code||e.message||'unknown').slice(0,120))}
+try{if(await tidyCatalog(db,timestamp))console.log('Catalog correction applied: sequel joined to its work.')}catch(e){operationFailed=true;console.error('Catalog correction failed:',String(e.code||e.message||'unknown').slice(0,120))}
 await processLookup();if(!await processRefresh())await scan();
+// A full report replaces the previous one together with this state, so both are written again after it.
+if(memberCountDue(latestScan?.membersAt)){
+ try{const members=await countMembers(getAuth());await reportRef.set({members},{merge:true});await scanStateRef.set({membersAt:members.at},{merge:true});console.log('Member totals updated.')}
+ catch(e){console.log('Member count failed:',String(e.code||'unknown').slice(0,100))}
+}
 if(process.env.FLIX_PUSH_ENABLED==='true'){try{const snap=await catalogRef.get(),d=snap.data();if(d)await dispatchPush(db,validateCatalog(JSON.parse(d.json)),d.revision)}catch(e){operationFailed=true;console.log('Push worker failed:',String(e.code||e.message||'unknown').slice(0,120))}}
 // Only scheduled runs perform housekeeping. Cache the day on the existing small scan state.
 try{

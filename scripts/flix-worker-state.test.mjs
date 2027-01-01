@@ -27,7 +27,7 @@ async function runWorker(initial={},env={},fetchImpl=async()=>({ok:false,status:
  const ref=path=>({path,get:async()=>{reads.push(path);return snap(path)},set:async(value,options)=>{writes.push(path);rows.set(path,options?.merge?{...rows.get(path),...value}:value)}});
  const db={doc:ref,getAll:async(r,{fieldMask})=>{reads.push(r.path);projections.push({path:r.path,fieldMask});const row=rows.get(r.path);return [{exists:rows.has(r.path),data:()=>row&&Object.fromEntries(fieldMask.filter(k=>k in row).map(k=>[k,row[k]]))}]},runTransaction:async fn=>fn({get:r=>r.get(),set:(r,v,opts)=>{writes.push(r.path);rows.set(r.path,opts?.merge?{...rows.get(r.path),...v}:v)}}),collection:name=>{const q={where:()=>q,limit:()=>q,get:async()=>{const docs=(collections[name]||[]).map(x=>({data:()=>x}));return {size:docs.length,docs}}};return q}};
  const process={env,exitCode:0};
- const args={fs,process,initializeApp:()=>{},applicationDefault:()=>({}),getFirestore:()=>db,FieldValue:{serverTimestamp:()=>stamp(Date.now())},Timestamp:{fromMillis:stamp},getAuth:()=>({getUser:async()=>({disabled:false})}),fetch:fetchImpl,console:{log:(...x)=>logs.push(x),error:(...x)=>logs.push(x)},dispatchPush:async()=>{throw Error('Unexpected push')}};
+ const args={fs,process,initializeApp:()=>{},applicationDefault:()=>({}),getFirestore:()=>db,FieldValue:{serverTimestamp:()=>stamp(Date.now())},Timestamp:{fromMillis:stamp},getAuth:()=>({getUser:async()=>({disabled:false}),listUsers:async()=>({users:[{uid:'u',email:'someone@example.com',providerData:[{providerId:'google.com'}],metadata:{creationTime:new Date().toUTCString()}}]})}),fetch:fetchImpl,console:{log:(...x)=>logs.push(x),error:(...x)=>logs.push(x)},dispatchPush:async()=>{throw Error('Unexpected push')}};
  for(const match of source.matchAll(/import\s*\{([^}]+)\}\s*from\s*'([^']+)'/g)){
   if(!match[2].startsWith('.')||match[2].includes('push-worker'))continue;
   const module=await import(new URL(match[2],import.meta.url));
@@ -40,11 +40,18 @@ async function runWorker(initial={},env={},fetchImpl=async()=>({ok:false,status:
  return {reads,writes,rows,exitCode:process.exitCode,logs,projections};
 }
 test('idle worker reads only four small queue/state documents and writes nothing',async()=>{
- const state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(Date.now()),signalRevision:0};
- const r=await runWorker({'flixAutomation/scanState':state,'flixAutomation/lookup':{status:'done',owner:'admin',id:'previous-request',requestedAt:stamp(Date.now()),result:'x'.repeat(600000)}});
- assert.deepEqual(r.reads.sort(),['flixAutomation/catalogSignal','flixAutomation/lookup','flixAutomation/refresh','flixAutomation/scanState']);
+ const state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(Date.now()),signalRevision:0,membersAt:Date.now()};
+ const r=await runWorker({'flixAutomation/tidyDueoksini':{},'flixAutomation/scanState':state,'flixAutomation/lookup':{status:'done',owner:'admin',id:'previous-request',requestedAt:stamp(Date.now()),result:'x'.repeat(600000)}});
+ // The one-time correction marker is read only until its last day.
+ assert.deepEqual(r.reads.filter(p=>p!=='flixAutomation/tidyDueoksini').sort(),['flixAutomation/catalogSignal','flixAutomation/lookup','flixAutomation/refresh','flixAutomation/scanState']);
  assert.deepEqual(r.writes,[]);assert.equal(r.exitCode,0);
  assert.deepEqual(r.projections,[{path:'flixAutomation/lookup',fieldMask:['status','owner','id','requestedAt','links']}]);
+});
+test('an hourly count adds member totals without identities and without reading the full report',async()=>{
+ const state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(Date.now()),signalRevision:0,membersAt:Date.now()-3600001};
+ const r=await runWorker({'flixAutomation/scanState':state,'flixAutomation/report':{state:'ok',health:'[]'}}),report=r.rows.get('flixAutomation/report');
+ assert.deepEqual([report.members.total,report.members.week,report.health,r.exitCode],[1,1,'[]',0]);assert.ok(Date.now()-r.rows.get('flixAutomation/scanState').membersAt<60000);
+ assert.equal(r.reads.includes('flixAutomation/report'),false);assert.doesNotMatch(JSON.stringify([report,r.logs]),/someone@|"u"/);
 });
 test('missing API key is a failed execution, then idle retries avoid heavy reads',async()=>{
  const r=await runWorker({'flixPublic/catalog':{json:'[]',revision:1}});
@@ -61,7 +68,7 @@ test('API error yields partial failure and a bounded retry instead of a green ru
 });
 
 test('pending admin lookup retains request fields and reports a missing key rather than silently skipping',async()=>{
- const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0};
+ const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0,membersAt:now};
  const lookup={owner:'admin',id:'request-1234567890',status:'pending',links:'abcdefghijk',requestedAt:stamp(now)};
  const r=await runWorker({'flixAutomation/scanState':state,'flixAutomation/lookup':lookup,'admins/admin':{enabled:true}});
  assert.equal(r.exitCode,1);const result=r.rows.get('flixAutomation/lookup');
@@ -70,7 +77,7 @@ test('pending admin lookup retains request fields and reports a missing key rath
 });
 
 test('expired admin lookup finishes with a retry notice without failing an otherwise healthy worker',async()=>{
- const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0};
+ const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0,membersAt:now};
  const lookup={owner:'admin',id:'expired-lookup',status:'pending',links:'abcdefghijk',requestedAt:stamp(now-13*3600000)};
  const r=await runWorker({'flixAutomation/scanState':state,'flixAutomation/lookup':lookup,'admins/admin':{enabled:true}}, {}, async()=>{throw Error('Expired requests must not call YouTube')});
  const result=r.rows.get('flixAutomation/lookup');
@@ -90,7 +97,7 @@ test('admin lookup survives the hours between scheduled runs and keeps its links
 });
 
 test('expired refresh finishes with a retry notice and still checks the regular scan schedule',async()=>{
- const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0};
+ const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0,membersAt:now};
  const refresh={owner:'admin',id:'expired-refresh',status:'pending',requestedAt:stamp(now-13*3600000)};
  const r=await runWorker({'flixAutomation/scanState':state,'flixAutomation/refresh':refresh,'admins/admin':{enabled:true}}, {}, async()=>{throw Error('An idle scan must not call YouTube')});
  const result=r.rows.get('flixAutomation/refresh');
@@ -110,7 +117,7 @@ test('expired refresh does not hide a genuine scheduled scan failure',async()=>{
 });
 
 test('a current lookup with a YouTube API failure still fails the worker',async()=>{
- const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0};
+ const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0,membersAt:now};
  const lookup={owner:'admin',id:'current-lookup',status:'pending',links:'abcdefghijk',requestedAt:stamp(now)};
  const r=await runWorker({'flixAutomation/scanState':state,'flixAutomation/lookup':lookup,'admins/admin':{enabled:true}}, {YOUTUBE_API_KEY:'test-only'});
  assert.equal(r.rows.get('flixAutomation/lookup').status,'error');
@@ -119,7 +126,7 @@ test('a current lookup with a YouTube API failure still fails the worker',async(
 });
 
 test('a wrong link is answered in the admin screen without failing the scheduled worker',async()=>{
- const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0};
+ const now=Date.now(),state={policyVersion:POLICY_VERSION,state:'ok',checkedAt:stamp(now),signalRevision:0,membersAt:now};
  const video=title=>async url=>({ok:true,json:async()=>({items:url.pathname.endsWith('/videos')?[{id:'abcdefghijk',snippet:{title,channelTitle:'공식 채널',channelId:'UC'+'a'.repeat(22),publishedAt:'2026-11-30T00:00:00Z',description:'AI 제작'},status:{privacyStatus:'public',embeddable:true},contentDetails:{duration:'PT10M'},statistics:{}}]:[]})});
  for(const [links,fetcher,notice] of [
   ['series:abcdefghijk',video('별빛 여행 7화'),/본편 1화 링크/],

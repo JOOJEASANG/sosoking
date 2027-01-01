@@ -85,6 +85,11 @@
     ],
     "redirects": [
       {
+        "source": "/works/yt-r4vvrqpco0k{,/**}",
+        "destination": "/works/yt-ygaz-h-ikny/",
+        "type": 301
+      },
+      {
         "source": "/creator-studio/planner{,/**}",
         "destination": "/creator-studio/approval/",
         "type": 302

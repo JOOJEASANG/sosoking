@@ -205,6 +205,10 @@ export function secondaryFields(labels,original){
 export function releaseFilmType(w){
  return w.type==='영화'&&w.workForm==='시리즈'?{...w,...classificationFields(secondaryGenreLabels(w))}:w;
 }
+// Two films joined into one work are a series. Any other chosen form stays.
+export function combinedForm(items,id){
+ return items.map(w=>w.id===id&&w.workForm==='단편'&&w.episodes.length>1?releaseFilmType({...w,workForm:'시리즈'}):w);
+}
 export function planFormChange(works,settings,action){
  const rows=formSettingsRows(works,settings).map(r=>({...r}));
  const label=classificationName(action.label),i=rows.findIndex(r=>key(r.label)===key(label));
