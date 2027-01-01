@@ -29,7 +29,7 @@ try{
  await page.goto(base);
  await page.locator('#viewerConsent').waitFor({state:'visible'});
  assert.equal(viewerRequests,0);assert.equal(memberRequests,0);
- assert.equal(await page.locator('#viewerConsentStats').isChecked(),false,'statistics must never be preselected');
+ assert.equal(await page.locator('#viewerConsent input').count(),0);assert.equal(await page.evaluate(()=>['viewerConsentAllow','viewerConsentAccept'].includes(document.activeElement?.id)),false,'neither answer is preselected');
  await page.locator('#viewerConsentAccept').click();
  await page.locator('#hero').waitFor({state:'visible'});
  assert.equal(await page.evaluate(()=>localStorage.getItem('sosoking.flix.analyticsConsent')),null);assert.equal(await page.locator('#analyticsToggle').getAttribute('aria-pressed'),'false');
@@ -53,7 +53,7 @@ try{
  await page.reload();
  await page.locator('#viewerConsentStatus').filter({hasText:'서비스를 시작하지 못했습니다'}).waitFor();
  assert.ok(await page.locator('#viewerConsent').isVisible());
- assert.equal(await page.locator('#viewerConsentAccept').textContent(),'새로고침 후 다시 시도');
+ assert.equal(await page.locator('#viewerConsentAccept').textContent(),'새로고침 후 다시 시도');assert.ok(await page.locator('#viewerConsentAllow').isHidden());
  failViewer=false;
  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('#viewerConsentAccept').click()]);
  await page.locator('#hero').waitFor({state:'visible'});
@@ -74,8 +74,8 @@ try{
   await p.route('**/viewer-stats.js',route=>route.fulfill({contentType:'text/javascript',body:'window.moves=[];export async function startViewerStats(){}export async function stopViewerStats(){}export async function sendReaction(){}export async function sendYoutubeVisit(t){window.moves.push(t)}'}));
   await p.goto(base+'/?tab=latest');
   if(!legacy){
-   await p.locator('#viewerConsent').waitFor({state:'visible'});for(const width of [320,390,1280]){await p.setViewportSize({width,height:844});assert.ok(await p.locator('#viewerConsent').evaluate(d=>d.scrollWidth<=d.clientWidth+1),'consent overflow '+width);if(shots&&allow)await p.screenshot({path:shots+'/consent-'+width+'.png'})}
-   await p.setViewportSize({width:390,height:844});if(allow)await p.locator('.consent-stats').click();await p.locator('#viewerConsentAccept').click();
+   await p.locator('#viewerConsent').waitFor({state:'visible'});for(const width of [320,390,1280]){await p.setViewportSize({width,height:844});assert.ok(await p.locator('#viewerConsent').evaluate(d=>d.scrollWidth<=d.clientWidth+1),'consent overflow '+width);const look=await p.evaluate(()=>['viewerConsentAllow','viewerConsentAccept'].map(id=>{const e=document.getElementById(id),r=e.getBoundingClientRect(),c=getComputedStyle(e);return [r.width,r.height,c.backgroundColor,c.color,c.fontSize,c.fontWeight].map(x=>typeof x==='number'?Math.round(x):x)}));assert.deepEqual(look[0],look[1],'both answers look the same '+width);assert.ok(look[0][1]>=44);assert.ok(await p.evaluate(()=>['viewerConsentAllow','viewerConsentAccept'].every(id=>{const r=document.getElementById(id).getBoundingClientRect(),d=document.getElementById('viewerConsent').getBoundingClientRect();return r.top>=d.top&&r.bottom<=Math.min(d.bottom,innerHeight)})),'both answers are visible without scrolling '+width);if(shots&&allow)await p.screenshot({path:shots+'/consent-'+width+'.png'})}
+   await p.setViewportSize({width:390,height:844});await p.getByRole('button',{name:allow?'통계 허용하고 시청하기':'통계 없이 시청하기',exact:true}).click();
   }
   const row=p.locator('.calendar-soon .calendar-row');await row.waitFor();assert.equal(await row.count(),1);assert.match(await row.textContent(),/월 .*일\(.\).*저녁 7시 다음 화/);if(shots&&allow)await p.locator('#calendarPanel').screenshot({path:shots+'/soon.png'});
   await row.locator('button').click();await p.locator('#watchStory').waitFor({state:'attached'});assert.match(await p.locator('#watchStory').textContent(),/공개 예정 · 저녁 7시 다음 화/);

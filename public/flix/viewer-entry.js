@@ -1,6 +1,7 @@
 const KEY='sosoking.flix.policyConsent',VERSION='2026-11-30-v1';
 const dialog=document.getElementById('viewerConsent');
 const accept=document.getElementById('viewerConsentAccept');
+const allow=document.getElementById('viewerConsentAllow');
 const status=document.getElementById('viewerConsentStatus');
 // Listed by scripts/build.mjs: every module the viewer needs.
 const MODULES=[];
@@ -26,6 +27,7 @@ async function start(){
   status.textContent='서비스를 시작하지 못했습니다. 새로고침 후 다시 시도하세요.';
   // Failed module imports can be retained for this document. A user-requested
   // reload starts a new document and allows a failed module to be fetched again.
+  allow.hidden=true;
   accept.textContent='새로고침 후 다시 시도';
   accept.disabled=false;
   accept.onclick=()=>location.reload();
@@ -44,16 +46,19 @@ async function start(){
   account.onclick=()=>location.reload();
  });
 }
-accept.onclick=()=>{
+const choose=statistics=>{
  try{
   localStorage.setItem(KEY,VERSION);
-  // Statistics stay off unless this separate box was ticked by the visitor.
-  if(document.getElementById('viewerConsentStats').checked){localStorage.setItem('sosoking.flix.analyticsConsent','true');localStorage.setItem('sosoking.flix.analyticsScope','"visits1"')}
+  // Statistics run only for a visitor who pressed the button that allows them.
+  if(statistics){localStorage.setItem('sosoking.flix.analyticsConsent','true');localStorage.setItem('sosoking.flix.analyticsScope','"visits1"')}
+  else{localStorage.removeItem('sosoking.flix.analyticsConsent');localStorage.removeItem('sosoking.flix.analyticsScope')}
  }catch{}
- accept.disabled=true;
+ accept.disabled=allow.disabled=true;
  status.textContent='서비스 연결 중…';
  void start();
 };
+allow.onclick=()=>choose(true);
+accept.onclick=()=>choose(false);
 dialog.addEventListener('cancel',event=>event.preventDefault());
 // A menu pressed while the page is still loading opens as soon as it is ready.
 let pressed=null;
