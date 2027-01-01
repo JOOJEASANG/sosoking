@@ -360,3 +360,24 @@ html body .register-problems a[href]{display:block;min-height:0;margin:0;padding
 /* Final, so it is the last button and coloured apart from the other steps. */
 #body .roster-tools [data-tool=remove]{border-color:#7a3a48;color:#ffb3c0}
 @media(max-width:400px){.roster-tools{gap:4px}#body .roster-tools .roster-tool{white-space:normal;word-break:keep-all;letter-spacing:-.04em}}
+.story-cast{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px;list-style:none;margin:8px 0 14px;padding:0}
+.story-cast li{min-width:0;margin:0;padding:10px 12px;border:1px solid #3b4b60;border-radius:10px;background:#10182680;overflow-wrap:anywhere}
+.story-cast li p{margin:0!important;line-height:1.55;word-break:keep-all}
+.story-cast b{color:#fff;margin-right:8px}
+.story-cast span{color:#9ce7d5;font-size:14px}
+.cast-editor{margin:12px 0;padding:0 12px;border:1px solid #3d4a60;border-radius:12px}
+.cast-editor[open]{padding-bottom:12px}
+.cast-person{margin:10px 0;padding:10px 12px;border-radius:10px;background:#1d2738}
+.cast-person>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cast-person label{margin:6px 0}
+.cast-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:0 10px}
+.cast-editor>small{margin-left:6px}
+.story-cast .has-photo{display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:12px;align-content:center}
+.story-cast .has-photo img{grid-row:1/span 2;width:72px;height:72px;object-fit:cover;border-radius:10px;background:#1d2738}
+.story-cast .has-photo p:only-of-type{grid-row:1/span 2;align-self:center}
+.cast-photo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.cast-photo>img,.cast-photo>span{width:72px;height:72px;border-radius:10px;object-fit:cover;background:#101623}
+.cast-photo>span{display:grid;place-items:center;border:1px dashed #64718a;color:#b4bfd1;font-size:13px}
+.cast-photo>[hidden]{display:none}
+.cast-photo>small{flex-basis:100%;color:#ffb4b4}
+.cast-photo>small:empty{display:none}

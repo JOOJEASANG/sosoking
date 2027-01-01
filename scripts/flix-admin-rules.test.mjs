@@ -160,9 +160,14 @@ test('studio tickets preserve concurrent requests, verify ownership at publicati
  const base=JSON.parse(fs.readFileSync('public/flix/catalog.json'))[0];base.sourceChannelId=channel;base.hidden=false;
  const cat=doc(admin,'flixPublic','catalog'),rev=(await getDoc(cat)).data().revision;
  await setDoc(cat,{json:JSON.stringify([base]),revision:rev+1,updatedAt:serverTimestamp()});
- const ticket={kind:'story',workId:base.id,hook:'공개할 소개',point:'새로운 단서',body:'운영자 전용 메모'};
+ const ticket={kind:'story',workId:base.id,hook:'공개할 소개',point:'새로운 단서',cast:'윤서|주인공|기억을 찾는 수사관',body:'운영자 전용 메모'};
  const c=studioContext(creator,'studioA',channel),a=studioContext(admin,'owner');
  await assertFails(sendTicket(studioContext(other,'studioB',channel),ticket));
+ // Pages opened before this update send no characters; too much text or another type is refused.
+ const raw=change=>{const key=String(9999999999999-Date.now())+'-'+'C'.repeat(20),b=writeBatch(creator),d={uid:'studioA',channelId:channel,workId:base.id,kind:'story',body:'',hook:'소개',point:'',entry:'',news:'',answer1:'',answer2:'',state:'pending',reply:'',inbox:'',profile:'',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),...change};b.set(doc(creator,'flixStudioReceipts','studioA'),{id:key,at:serverTimestamp()});b.set(doc(creator,'flixStudioRequests',key),d);return {done:b.commit(),key}};
+ for(const cast of ['가'.repeat(621),['윤서'],null])await assertFails(raw({cast}).done);
+ const before=raw({});await assertSucceeds(before.done);
+ await env.withSecurityRulesDisabled(async c=>{await deleteDoc(doc(c.firestore(),'flixStudioRequests',before.key));await deleteDoc(doc(c.firestore(),'flixStudioReceipts','studioA'))});
  await assertSucceeds(sendTicket(c,ticket));
  await assertFails(sendTicket(c,ticket));
  const own=await assertSucceeds(getDocs(ownRequests(creator,'uid','studioA')));
@@ -183,9 +188,49 @@ test('studio tickets preserve concurrent requests, verify ownership at publicati
  await assertSucceeds(reviewTicket(a,first,params));
  await assert.rejects(reviewTicket(a,first,params),/변경/);
  const live=(await getDoc(cat)).data();
- assert.equal(JSON.parse(live.json)[0].creatorStory.hook,ticket.hook);assert.ok(!live.json.includes(ticket.body));
+ assert.equal(JSON.parse(live.json)[0].creatorStory.hook,ticket.hook);assert.equal(JSON.parse(live.json)[0].creatorStory.cast,ticket.cast);assert.ok(!live.json.includes(ticket.body));
  assert.equal((await getDoc(doc(admin,'flixOperations','v'+live.revision))).exists(),true);
  assert.equal((await getDoc(doc(creator,path))).data().state,'published');
+});
+test('character photos stay private until the operator publishes the request',async()=>{
+ const channel='UC'+'p'.repeat(22),admin=adminDb(),creator=studioUser('photoA'),other=studioUser('photoB'),guest=env.unauthenticatedContext().firestore(),image='data:image/jpeg;base64,'+'A'.repeat(39000);
+ await setDoc(doc(admin,'flixCreatorRoles','photoA'),roleRecord(channel));
+ const base=JSON.parse(fs.readFileSync('public/flix/catalog.json'))[0];base.sourceChannelId=channel;base.hidden=false;
+ const cat=doc(admin,'flixPublic','catalog'),rev=(await getDoc(cat)).data()?.revision||0;
+ await setDoc(cat,{json:JSON.stringify([base]),revision:rev+1,updatedAt:serverTimestamp()});
+ const input={kind:'story',workId:base.id,hook:'소개',cast:'윤서||\n도하||',photos:[image,'']},c=studioContext(creator,'photoA',channel),photo=(db,id)=>doc(db,'flixStudioPhotos',id);
+ for(const photos of [['https://example.com/a.jpg'],['data:image/svg+xml;base64,AAAA'],[image+'A'.repeat(2000)],Array(7).fill(image),['',7]])await assertFails(sendTicket(c,{...input,photos}));
+ await assertSucceeds(sendTicket(c,input));
+ const id=(await getDocs(ownRequests(creator,'uid','photoA'))).docs[0].id;
+ assert.deepEqual((await assertSucceeds(getDoc(photo(creator,id)))).data().photos,input.photos);await assertSucceeds(getDoc(photo(admin,id)));
+ for(const db of [guest,other])await assertFails(getDoc(photo(db,id)));
+ await assertFails(getDocs(query(collection(admin,'flixStudioPhotos'),limit(5))));
+ // No photos without a new request of one's own, and no early or changed publication.
+ const loose={uid:'photoA',photos:[image],public:false,createdAt:serverTimestamp()};
+ await assertFails(setDoc(photo(creator,'9999999999998-'+'L'.repeat(20)),loose));await assertFails(setDoc(photo(creator,id),loose));await assertFails(setDoc(photo(creator,id),{public:true},{merge:true}));
+ await assertFails(setDoc(photo(admin,id),{public:true},{merge:true}));await assertFails(deleteDoc(photo(creator,id)));
+ await assertSucceeds(reviewTicket(studioContext(admin,'owner'),await getDoc(doc(admin,'flixStudioRequests',id)),{state:'published',reply:'승인',pick:'',reason:''}));
+ assert.equal(JSON.parse((await getDoc(cat)).data().json)[0].creatorStory.photos,id);
+ assert.deepEqual((await assertSucceeds(getDoc(photo(guest,id)))).data().photos,input.photos);
+ await assertFails(setDoc(photo(admin,id),{photos:[]},{merge:true}));
+});
+test('the daily cleanup reads every page, waits a day after replacement and keeps what is in use',async()=>{
+ const [{initializeApp,deleteApp},{getFirestore},{removeUnusedPhotos}]=await Promise.all([import('firebase-admin/app'),import('firebase-admin/firestore'),import('./flix-cast-photo-cleanup.mjs')]);
+ const app=initializeApp({projectId:'demo-photo-cleanup'},'photo-cleanup'),db=getFirestore(app),now=Date.now(),photo=id=>db.doc('flixStudioPhotos/'+id),left=async()=>(await db.collection('flixStudioPhotos').get()).docs.map(d=>d.id);
+ const catalog=(...works)=>db.doc('flixPublic/catalog').set({json:JSON.stringify(works.map(([photos,change])=>({id:photos,sourceChannelId:'here',creatorStory:{photos},...change})))});
+ try{
+  assert.equal(await removeUnusedPhotos(db,now),0);
+  for(const [id,open] of [['a-used',true],['b-used',true],['c-used',true],['d-hidden',true],['e-open',false],['x-declined',false],['y-replaced',true],['z-withdrawn',true]])await photo(id).set({public:open,photos:['']});
+  await assert.rejects(removeUnusedPhotos(db,now),/catalogue/);
+  await db.doc('flixStudioRequests/e-open').set({state:'pending'});await db.doc('flixStudioRequests/x-declined').set({state:'declined'});await db.doc('flixCreatorConsent/gone').set({state:'withdrawn'});
+  const current=[['a-used'],['b-used'],['c-used'],['d-hidden',{hidden:true}],['z-withdrawn',{hidden:true,sourceChannelId:'gone'}]];await catalog(...current);
+  // Pages of two: the first ones hold only photos that stay.
+  assert.equal(await removeUnusedPhotos(db,now,2),2);assert.deepEqual(await left(),['a-used','b-used','c-used','d-hidden','e-open','y-replaced']);
+  // Undo within the day brings the photo back into use; the wait starts again when it is replaced later.
+  await catalog(...current,['y-replaced']);assert.equal(await removeUnusedPhotos(db,now+90000000,2),0);
+  await catalog(...current);assert.equal(await removeUnusedPhotos(db,now+180000000,2),0);assert.ok((await left()).includes('y-replaced'));
+  assert.equal(await removeUnusedPhotos(db,now+180000000+86400000,2),1);assert.ok(!(await left()).includes('y-replaced'));
+ }finally{await deleteApp(app)}
 });
 test('collaboration needs public opt-in, admin forwarding, designated creator response and isolated aggregates',async()=>{
  const ch='UC'+'k'.repeat(22),id='c'.repeat(36),admin=adminDb(),sender=studioUser('sender'),creator=studioUser('inbox'),outsider=studioUser('unrelated');

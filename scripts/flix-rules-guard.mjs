@@ -18,7 +18,12 @@ export const beforePairedAuthorDelete=rules=>rules.replace(pairedAuthorDelete,()
 const read=name=>fs.readFileSync(new URL(name,import.meta.url),'utf8');
 export const beforeFiveParts=rules=>rules.replace(read('./flix-ratings.rules'),()=>read('./flix-three-part-ratings-rules.txt'));
 export const beforeRatingParts=rules=>beforeFiveParts(rules).replace(read('./flix-three-part-ratings-rules.txt'),()=>read('./flix-previous-ratings-rules.txt'));
+const castKey="'answer1','answer2','cast','photos','state'",castRule="     && studioText(d.get('cast',''),620)\n     && d.get('photos',0) is int && d.get('photos',0) >= 0 && d.get('photos',0) <= 6\n";
+const castPhotos=()=>read('./flix-cast-photos.rules'),hasCast=rules=>[castKey,castRule,castPhotos()].every(part=>rules.split(part).length===2);
+export const beforeCast=rules=>hasCast(rules)?rules.replace(castKey,()=>"'answer1','answer2','state'").replace(castRule,()=>'').replace(castPhotos(),()=>''):rules;
 export function checkRules(proposed,live){const p=normalize(proposed),l=normalize(live);if(p===l)return 'unchanged';
+ // Characters in work introductions: undo exactly this change, then verify the earlier baselines.
+ if(hasCast(p)){checkRules(beforeCast(p),beforeCast(l));return 'apply';}
  // Story and visual ratings: undo exactly this section, then verify the earlier baselines.
  if(p.split(read('./flix-ratings.rules')).length===2){checkRules(beforeFiveParts(p),beforeFiveParts(l));return 'apply';}
  // Ratings by part: undo exactly this section, then verify the earlier baselines.

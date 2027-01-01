@@ -31,6 +31,9 @@ try{
    appendInterview(section,{},'답변 없는 작품');
    appendInterview(section,{answer2:'마지막 열차를 눈여겨보세요.',body:'비공개'},'밤의 우편국');
   });
+  // Characters: shown only when there are any, and as plain text.
+  const people=await page.evaluate(async()=>{const {castList,showStory}=await import('/creator-display.js'),box=document.createElement('div'),id='UC'+'a'.repeat(22);showStory(box,{sourceChannelId:id,creatorStory:{channelId:id,hook:'소개',cast:'<img src=x>|주인공|'+'가'.repeat(60)+'\n도하'}});document.querySelector('#detail').append(box);return [castList(''),box.querySelectorAll('.story-cast li').length,box.querySelectorAll('img').length,document.documentElement.scrollWidth<=innerWidth+1]});
+  assert.deepEqual(people,[null,2,0,true]);
   assert.equal(await page.locator('#studio-interviews summary').count(),1);
   await page.getByText('밤의 우편국',{exact:true}).click();
   assert.equal(await page.locator('#studio-interviews p').innerText(),'마지막 열차를 눈여겨보세요.');
@@ -82,6 +85,12 @@ try{
  await page.getByLabel('한 줄 소개',{exact:true}).fill('별이 사라진 날');
  assert.notEqual(await canvas.evaluate(el=>el.toDataURL()),original);
  const soon=new Date(Date.now()+32400000+86400000).toISOString().slice(0,10);await page.getByLabel('다음 공개일 · 선택',{exact:true}).fill(soon);assert.match(await page.locator('.studio-proof').textContent(),/공개 예정/);
+ // Characters: add, edit, remove, up to six, with the public look shown beside the form.
+ const promo=page.locator('.studio-promo').first(),proof=promo.locator('.studio-proof .story-cast li');assert.equal(await proof.count(),2);
+ await promo.getByRole('button',{name:'+ 등장인물 추가'}).click();await promo.getByLabel('등장인물 3 이름',{exact:true}).fill('하람');await promo.getByLabel('등장인물 3 역할',{exact:true}).fill('라이벌');
+ assert.match(await proof.nth(2).textContent(),/하람라이벌/);await promo.getByRole('button',{name:'등장인물 1 지우기',exact:true}).click();assert.equal(await proof.count(),2);assert.equal(await promo.getByLabel('등장인물 2 이름',{exact:true}).inputValue(),'하람');
+ for(let i=0;i<4;i++)await promo.getByRole('button',{name:'+ 등장인물 추가'}).click();assert.ok(await promo.getByRole('button',{name:'+ 등장인물 추가'}).isHidden());assert.match(await promo.locator('.cast-editor').textContent(),/6 \/ 6명/);assert.equal(await proof.count(),2);
+ if(process.env.TOOL_SHOTS)for(const width of [390,1280]){await page.setViewportSize({width,height:900});await promo.screenshot({path:process.env.TOOL_SHOTS+'/cast-'+width+'.png'})}
  assert.ok(await page.getByRole('button',{name:'유튜브 고정 댓글 복사'}).isVisible());if(process.env.TOOL_SHOTS)await page.locator('.studio-promo').first().screenshot({path:process.env.TOOL_SHOTS+'/promo.png'});
  assert.ok(await page.getByRole('button',{name:'소개 검토 요청'}).isDisabled());
  const [cardFile]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'PNG 저장'}).click()]);
@@ -185,11 +194,11 @@ try{
    return {docs,size:docs.length};
   };
   return {
-   getFirestore:()=>({}),serverTimestamp:()=>now,documentId:()=>'id',collection:(db,col)=>({col}),doc:(db,col,id)=>({col,id}),
+   getFirestore:()=>({}),serverTimestamp:()=>now,documentId:()=>'id',collection:(db,col)=>({col}),doc:(db,col,id)=>col?{col,id}:{col:db.col,id:'A'.repeat(20)},writeBatch:()=>{const writes=[];return {set:(ref,v)=>writes.push(()=>put(ref,v)),commit:async()=>{for(const write of writes)write()}}},
    query:(q,...parts)=>({...q,parts}),where:(field,op,value)=>({field,value}),limit:max=>({max}),orderBy:()=>({}),startAfter:after=>({after}),
    getDocFromServer:async ref=>snap(ref),getDocsFromServer:async q=>list(q),setDoc:async(ref,v,o)=>put(ref,v,o?.merge),updateDoc:async(ref,v)=>put(ref,v,true),deleteDoc:async ref=>{delete store[ref.col][ref.id]},
    runTransaction:async(db,run)=>{
-    const writes=[],result=await run({get:async ref=>{if(writes.length)throw Error('read after write');return snap(ref)},set:(ref,v,o)=>writes.push(()=>put(ref,v,o?.merge)),delete:ref=>writes.push(()=>{delete store[ref.col][ref.id]})});
+    const writes=[],result=await run({get:async ref=>{if(writes.length)throw Error('read after write');return snap(ref)},set:(ref,v,o)=>writes.push(()=>put(ref,v,o?.merge)),update:(ref,v)=>writes.push(()=>put(ref,v,true)),delete:ref=>writes.push(()=>{delete store[ref.col][ref.id]})});
     for(const write of writes)write();return result;
    }
   };
@@ -200,10 +209,10 @@ try{
   './flix-firebase-client.mjs':"module.exports={firebaseApp:async()=>({})}",
   './flix-admin-session.mjs':"module.exports={memberApp:()=>({}),sharedSiteSession:async()=>({app:{},auth:{currentUser:{uid:'operator',getIdTokenResult:async()=>({})}}}),hasAdminAccess:async()=>true}",
   './flix-admin-alert-ui.mjs':"module.exports={mountAdminAlerts:(root,{onCounts})=>{onCounts({services:2});return()=>{}},setAdminAlertBadge:(target,n)=>{if(target)target.dataset.waiting=n},totalAlertCount:counts=>Object.values(counts).reduce((a,b)=>a+(b||0),0)}",
-  './flix-public-cloud.mjs':"module.exports={readPublicCatalog:async()=>{const f=window.adminFixture;if(f.offline)throw Error('offline');return JSON.parse(f.records.flixPublic.catalog.json)},readRecommendations:async()=>null}"
+  './flix-public-cloud.mjs':"module.exports={readPublicCatalog:async()=>{const f=window.adminFixture;if(f.offline)throw Error('offline');return JSON.parse(f.records.flixPublic.catalog.json)},readRecommendations:async()=>null,readCastPhotos:async id=>{const d=window.adminFixture.records.flixStudioPhotos?.[id];if(!d?.public)throw Error('closed');return d.photos}}"
  };
  const adminApp=await build({entryPoints:['scripts/flix-creator-approval.mjs'],bundle:true,format:'esm',platform:'browser',write:false,plugins:[{name:'sample-records',setup(b){b.onResolve({filter:/.*/},args=>stubs[args.path]?{path:args.path.replace('.mjs','.cjs'),namespace:'sample',pluginData:stubs[args.path]}:undefined);b.onLoad({filter:/.*/,namespace:'sample'},args=>({contents:args.pluginData,loader:'js'}))}}]});
- const openCreators=async(records,{path='',width=390,offline=false,youtube={},uid=''}={})=>{
+ const openCreators=async(records,{path='',width=390,offline=false,youtube={},uid='',wait=''}={})=>{
   const admin=await browser.newPage({viewport:{width,height:844}});admin.on('pageerror',e=>errors.push(e.message));admin.on('dialog',d=>d.accept());
   await admin.route('https://**/*',r=>r.abort());await admin.route('**/youtube-config.json',r=>r.fulfill({json:{publicApiKey:'fixture'}}));await admin.route('**/creator-consent-config.json',r=>r.fulfill({json:{}}));
   for(const [name,items] of Object.entries(youtube))await admin.route('https://www.googleapis.com/youtube/v3/'+name+'?**',r=>r.fulfill({json:{items}}));
@@ -213,7 +222,7 @@ try{
    window.open=url=>{if(url!=='about:blank')window.opened.push(url);return {location:{replace:to=>window.opened.push(to)},close(){}}};
    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}});
   },{records,offline,uid});
-  await admin.goto(base+(uid?'/creator-studio/approval/':'/admin/creators/')+path);await admin.locator(uid?'.creator-register button':offline?'.roster button':'.roster-rows').first().waitFor();
+  await admin.goto(base+(uid?'/creator-studio/approval/':'/admin/creators/')+path);await admin.locator(wait||(uid?'.creator-register button':offline?'.roster button':'.roster-rows')).first().waitFor();
   assert.ok(await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'creator list overflow at '+width);
   return admin;
  };
@@ -246,6 +255,30 @@ try{
   if(width===320){await choose(/더 기다리기/);await inbox.locator('.roster-answer').waitFor({state:'detached'});assert.equal((await kept()).state,'waiting');assert.equal(await part('답장 기다리는 중').locator('b').textContent(),'2');assert.equal(await inbox.locator('.roster-reply').count(),0)}
   else{await choose('동의했어요');await inbox.locator('.roster-answer').waitFor({state:'detached'});assert.equal((await kept()).state,'agreed');assert.match((await kept()).note,/동의 확인 · https:\/\/www\.youtube\.com\/watch\?v=abcdefghijk&lc=thread\.reply-1$/)}
   await inbox.close();
+ }
+ // A creator introduces characters with a photo; it becomes public only with the operator's approval and survives the next edit.
+ for(const width of [320,1280]){
+  const records=sampleRecords(),id=channelOf('m');records.flixPublic.catalog.json=JSON.stringify([sampleWork('work-m','m')]);records.flixCreatorRoles={maker:{enabled:true,channelId:id,name:'m 제작자',updatedAt:before}};records.flixCreatorConsent={};records.flixStudioRequests={};records.flixStudioPhotos={};
+  const picture=await browser.newPage({viewport:{width:600,height:900}});await picture.setContent('<body style="margin:0;height:900px;background:linear-gradient(#e88,#48c)">');const file={name:'face.png',mimeType:'image/png',buffer:await picture.screenshot()};await picture.close();
+  const maker=await openCreators(records,{uid:'maker',path:'?tab=works',width}),promo=maker.locator('.studio-promo').first();await promo.locator('summary').first().click();
+  await promo.getByLabel('한 줄 소개',{exact:true}).fill('달빛 아래 두 사람');await promo.locator('.cast-editor>summary').click();await promo.getByRole('button',{name:'+ 등장인물 추가'}).click();
+  await promo.locator('.cast-person input[type=file]').setInputFiles({name:'x.png',mimeType:'image/png',buffer:Buffer.from('not a picture')});await promo.getByText('이 사진은 열 수 없습니다').waitFor();
+  await promo.locator('.cast-person input[type=file]').setInputFiles(file);await promo.locator('.cast-photo img:not([hidden])').waitFor();
+  await promo.getByRole('button',{name:'소개 검토 요청'}).click();await promo.getByText('등장인물 1의 이름을 입력하세요').waitFor();
+  await promo.getByLabel('등장인물 1 이름',{exact:true}).fill('윤서');await promo.getByLabel('등장인물 1 역할',{exact:true}).fill('주인공');await promo.getByRole('button',{name:'+ 등장인물 추가'}).click();await promo.getByLabel('등장인물 2 이름',{exact:true}).fill('도하');
+  await promo.locator('.studio-proof .story-cast img').waitFor();if(process.env.TOOL_SHOTS)await promo.screenshot({path:process.env.TOOL_SHOTS+'/cast-photo-'+width+'.png'});
+  assert.ok(await maker.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'photo form overflow '+width);
+  await promo.getByRole('button',{name:'소개 검토 요청'}).click();await promo.getByText('접수했습니다',{exact:false}).waitFor();
+  const sent=await maker.evaluate(()=>window.adminFixture.records),[key,ask]=Object.entries(sent.flixStudioRequests)[0],kept=sent.flixStudioPhotos[key];await maker.close();
+  assert.equal(ask.cast,'윤서|주인공|\n도하||');assert.equal(ask.photos,2);assert.equal(kept.public,false);assert.equal(kept.photos[1],'');assert.match(kept.photos[0],/^data:image\/jpeg;base64,/);assert.ok(kept.photos[0].length<=40000);
+  const board=await openCreators(sent,{path:'?tab=services',width,wait:'.approval-list article'}),card=board.locator('.approval-list article').filter({hasText:'윤서'});await card.locator('.story-cast img').waitFor();
+  assert.equal(await card.locator('.story-cast img').evaluate(async i=>{await i.decode();return i.naturalWidth}),240);if(process.env.TOOL_SHOTS)await card.screenshot({path:process.env.TOOL_SHOTS+'/cast-review-'+width+'.png'});
+  await card.getByLabel('처리 상태').selectOption('published');await card.getByLabel('신청자에게 보낼 답변').fill('승인');await card.getByRole('button',{name:'검토 결과 저장'}).click();await board.waitForFunction(()=>Object.values(window.adminFixture.records.flixStudioPhotos)[0].public);
+  const done=await board.evaluate(()=>window.adminFixture.records);await board.close();assert.equal(JSON.parse(done.flixPublic.catalog.json)[0].creatorStory.photos,key);
+  // The next edit starts with the approved photo and sends it along.
+  const again=await openCreators(done,{uid:'maker',path:'?tab=works',width}),form=again.locator('.studio-promo').first();await form.locator('summary').first().click();await form.locator('.cast-photo img:not([hidden])').waitFor();assert.equal(await form.locator('.cast-person').count(),2);
+  await form.getByRole('button',{name:'소개 검토 요청'}).click();await form.getByText('접수했습니다',{exact:false}).waitFor();
+  assert.deepEqual(await again.evaluate(old=>Object.entries(window.adminFixture.records.flixStudioPhotos).filter(([id])=>id!==old).map(([,d])=>[d.public,d.photos]),key),[[false,kept.photos]]);await again.close();
  }
  // A creator registers own videos, the operator publishes one and declines the other, and the creator sees both answers.
  const clip=(id,title,{channel='d',embeddable=true}={})=>({id,snippet:{title,description:'AI로 만든 작품입니다.',channelId:channelOf(channel),channelTitle:channel+' 제작자',publishedAt:'2026-12-10T00:00:00Z'},status:{privacyStatus:'public',embeddable,containsSyntheticMedia:true},contentDetails:{duration:'PT6M'}});
@@ -380,7 +413,7 @@ try{
   assert.equal(await page.evaluate(()=>window.adminFixture.records.flixPublic.catalog.json),catalog,'asking never changes the public list');await page.close();
  }
  const single=await openCreators(sampleRecords(),{path:'?tab=channels&channel='+channelOf('d'),width:1280,youtube});
- assert.deepEqual(await single.locator('.roster-row h3').allTextContents(),['d 제작자']);const name=await single.locator('.roster-row h3').boundingBox(),side=await single.locator('.roster-tools').boundingBox();assert.ok(side.x>name.x+name.width&&side.y<name.y+name.height,'buttons sit beside the name on a wide screen');
+ assert.deepEqual(await single.locator('.roster-row h3').allTextContents(),['d 제작자']);const [name,side]=await single.evaluate(()=>['.roster-row h3','.roster-tools'].map(q=>document.querySelector(q).getBoundingClientRect().toJSON()));assert.ok(side.x>name.x+name.width&&side.y<name.y+name.height,'buttons sit beside the name on a wide screen');
  await single.getByRole('button',{name:'전체 제작자 보기',exact:true}).click();assert.doesNotMatch(single.url(),/channel=/);assert.ok(await single.locator('.roster-groups').isVisible());await single.close();
  const records=await openCreators(sampleRecords(),{path:'?tab=claims'});assert.equal(await records.locator('.roster-groups [data-group=applied]').getAttribute('aria-pressed'),'true');await records.close();
  const roles=await openCreators(sampleRecords(),{path:'?tab=roles'});assert.ok(await roles.locator('#creatorRecords').evaluate(x=>x.open&&x===x.parentElement.firstElementChild));assert.equal(await roles.locator('#creatorRecords .approval-list:visible h2').textContent(),'제작자 공간 권한');await roles.close();

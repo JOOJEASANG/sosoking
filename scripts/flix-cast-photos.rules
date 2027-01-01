@@ -1,0 +1,26 @@
+  // BEGIN FLIX CAST PHOTOS
+  // Photos of characters wait beside their request and become public only when the operator publishes it.
+  match /flixStudioPhotos/{id} {
+   function ticket() { return getAfter(/databases/$(database)/documents/flixStudioRequests/$(id)).data; }
+   function photo(list, i) {
+    return list.size() <= i || (list[i] is string && list[i].size() <= 40000
+     && (list[i] == '' || list[i].matches('^data:image/jpeg;base64,[A-Za-z0-9+/]+=*$')));
+   }
+   function validPhotos(d) {
+    return d.keys().hasOnly(['uid','photos','public','createdAt']) && d.uid == request.auth.uid
+     && d.public == false && d.createdAt == request.time && d.photos is list && d.photos.size() <= 6
+     && photo(d.photos,0) && photo(d.photos,1) && photo(d.photos,2)
+     && photo(d.photos,3) && photo(d.photos,4) && photo(d.photos,5);
+   }
+   allow get: if flixAdmin() || resource.data.public == true
+    || (verifiedGoogle() && resource.data.uid == request.auth.uid);
+   allow list: if false;
+   // Only together with the creator's own new request, whose rules verify the channel and the pace.
+   allow create: if verifiedGoogle() && validPhotos(request.resource.data)
+    && ticket().uid == request.auth.uid && ticket().createdAt == request.time
+    && ticket().kind in ['story','pick','interview'] && ticket().photos > 0;
+   allow update: if flixAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['public'])
+    && request.resource.data.public == true && ticket().state == 'published';
+   allow delete: if flixAdmin();
+  }
+  // END FLIX CAST PHOTOS

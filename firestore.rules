@@ -400,11 +400,13 @@ service cloud.firestore {
      && (d.kind in ['story','pick','interview'] ? d.hook.size()>0 : d.body.size()>0);
    }
    function validRequest(d) {
-    return d.keys().hasOnly(['uid','channelId','workId','kind','body','hook','point','entry','news','answer1','answer2','state','reply','createdAt','updatedAt','inbox','profile'])
+    return d.keys().hasOnly(['uid','channelId','workId','kind','body','hook','point','entry','news','answer1','answer2','cast','photos','state','reply','createdAt','updatedAt','inbox','profile'])
      && d.uid == request.auth.uid && studioChannel(d.channelId) && d.state == 'pending'
      && d.inbox == '' && d.reply == '' && d.createdAt == request.time && d.updatedAt == request.time
      && studioText(d.hook,60) && studioText(d.point,150) && studioText(d.entry,60) && studioText(d.news,120)
      && studioText(d.answer1,300) && studioText(d.answer2,300) && studioText(d.body,1000)
+     && studioText(d.get('cast',''),620)
+     && d.get('photos',0) is int && d.get('photos',0) >= 0 && d.get('photos',0) <= 6
      && (d.kind == 'partner' ? partner(d) : creatorRequest(d));
    }
    allow get: if flixAdmin() || owns() || myInbox();
@@ -426,6 +428,32 @@ service cloud.firestore {
    allow update: if request.resource.data.updatedAt == request.time && studioText(request.resource.data.reply,1000)
     && (operatorDecision(request.resource.data) || respond(request.resource.data));
   }
+  // BEGIN FLIX CAST PHOTOS
+  // Photos of characters wait beside their request and become public only when the operator publishes it.
+  match /flixStudioPhotos/{id} {
+   function ticket() { return getAfter(/databases/$(database)/documents/flixStudioRequests/$(id)).data; }
+   function photo(list, i) {
+    return list.size() <= i || (list[i] is string && list[i].size() <= 40000
+     && (list[i] == '' || list[i].matches('^data:image/jpeg;base64,[A-Za-z0-9+/]+=*$')));
+   }
+   function validPhotos(d) {
+    return d.keys().hasOnly(['uid','photos','public','createdAt']) && d.uid == request.auth.uid
+     && d.public == false && d.createdAt == request.time && d.photos is list && d.photos.size() <= 6
+     && photo(d.photos,0) && photo(d.photos,1) && photo(d.photos,2)
+     && photo(d.photos,3) && photo(d.photos,4) && photo(d.photos,5);
+   }
+   allow get: if flixAdmin() || resource.data.public == true
+    || (verifiedGoogle() && resource.data.uid == request.auth.uid);
+   allow list: if false;
+   // Only together with the creator's own new request, whose rules verify the channel and the pace.
+   allow create: if verifiedGoogle() && validPhotos(request.resource.data)
+    && ticket().uid == request.auth.uid && ticket().createdAt == request.time
+    && ticket().kind in ['story','pick','interview'] && ticket().photos > 0;
+   allow update: if flixAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['public'])
+    && request.resource.data.public == true && ticket().state == 'published';
+   allow delete: if flixAdmin();
+  }
+  // END FLIX CAST PHOTOS
   // Aggregates contain no identifiers for individual viewers. Only the scheduled worker writes.
   match /flixStudioReports/{channel} {
    allow get: if activeCreator() && creatorRole(request.auth.uid).channelId == channel;

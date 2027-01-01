@@ -1,4 +1,4 @@
-import {getStory,newsText,picks,questions} from '../public/flix/creator-stories.js';
+import {castOf,getStory,newsText,picks,questions} from '../public/flix/creator-stories.js';
 import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';import {validateCatalog} from './flix-catalog-validation.mjs';import {categorySlug} from './flix-category-slug.mjs';
 import {genreDisplayText,classificationName,hasClassification,classifications} from '../public/flix/classification.js';
 import {displayedEpisodeNumber,episodeLabel,episodeTotal,numberFromTitles,episodeTimeline,WORK_TYPE_CATEGORIES} from '../public/flix/curation-core.js';
@@ -57,7 +57,8 @@ const tagsMarkup=w=>'<ul class="seo-info-tags" aria-label="작품 분류">'+work
 function storyMarkup(w){
  const s=getStory(w);if(!s)return '<section class="seo-work-info" data-live-story hidden></section>';
  const rows=[[s.pick?picks[s.pick]:'',s.reason],['관전 포인트',s.point],['추천 시청 순서',s.entry],['연재 소식',newsText(s.news)],[questions[0],s.answer1],[questions[1],s.answer2]];
- return '<section class="seo-work-info" data-live-story>'+rows.filter(([,v])=>v).map(([q,v])=>'<h3>'+esc(q)+'</h3><p>'+esc(v)+'</p>').join('')+(s.profile?'<a href="/creator-studio/?id='+esc(s.profile)+'">제작자 공식 소개</a>':'')+'</section>';
+ const cast=castOf(s.cast).map(p=>'<li><p><b>'+esc(p.name)+'</b>'+(p.role?'<span>'+esc(p.role)+'</span>':'')+'</p>'+(p.about?'<p>'+esc(p.about)+'</p>':'')+'</li>').join('');
+ return '<section class="seo-work-info" data-live-story>'+(cast?'<h3>등장인물</h3><ul class="story-cast">'+cast+'</ul>':'')+rows.filter(([,v])=>v).map(([q,v])=>'<h3>'+esc(q)+'</h3><p>'+esc(v)+'</p>').join('')+(s.profile?'<a href="/creator-studio/?id='+esc(s.profile)+'">제작자 공식 소개</a>':'')+'</section>';
 }
 function infoMarkup(w,detail=false){
  const synopsis=confirmedSynopsis(w),facts=workFacts(w);

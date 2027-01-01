@@ -1,5 +1,6 @@
 import {validateCatalog} from './flix-catalog-validation.mjs';
-import {documentReader} from './flix-public-documents.mjs';
+import {photoId} from '../public/flix/creator-stories.js';
+import {documentReader,fetchDocument} from './flix-public-documents.mjs';
 import {validateGenreSettings} from '../public/flix/classification.js';
 import {validYoutubeSnapshot,verticalVideoIds} from '../public/flix/youtube-counts.js';
 import {cachedRead,CATALOG_CACHE,RECOMMENDATIONS_CACHE,CATALOG_TTL,RECOMMENDATIONS_TTL} from '../public/flix/data-cache.js';
@@ -22,6 +23,14 @@ export function readRecommendations({force=false}={}) {
     const ids=(key,max)=>(Array.isArray(d[key])?d[key]:[]).filter(x=>typeof x==='string'&&/^[a-z0-9][a-z0-9-]{0,79}$/.test(x)).slice(0,max);
     return {ranked:ids('ranked',100),popular:ids('popular',10),popularSource:'watch',monthlyPopular:ids('monthlyPopular',10),newWorks:ids('newWorks',10),youtubeStats:validYoutubeSnapshot(d.youtubeStats),verticalVideos:verticalVideoIds(d.verticalVideos)};
   }});
+}
+
+// Approved photos never change under the same id, so each is read once per visit.
+const castPhotos=new Map();
+export function readCastPhotos(id){
+ if(!PUBLIC_PROJECT||!photoId(id))return Promise.resolve([]);
+ if(!castPhotos.has(id))castPhotos.set(id,fetchDocument(PUBLIC_PROJECT,id,{collection:'flixStudioPhotos'}).then(d=>Array.isArray(d?.photos)?d.photos:[]).catch(error=>{castPhotos.delete(id);throw error}));
+ return castPhotos.get(id);
 }
 
 export function readGenreSettings({force=false}={}){

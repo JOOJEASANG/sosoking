@@ -1,18 +1,21 @@
-import {collection,doc,getDocsFromServer,where,query,limit,orderBy,documentId,startAfter,writeBatch,serverTimestamp,runTransaction} from 'firebase/firestore';
+import {collection,doc,getDocFromServer,getDocsFromServer,where,query,limit,orderBy,documentId,startAfter,writeBatch,serverTimestamp,runTransaction} from 'firebase/firestore';
 import {validateCatalog} from './flix-catalog-validation.mjs';
 import {cachePublicValue,CATALOG_CACHE} from '../public/flix/data-cache.js';
+import {castList} from '../public/flix/creator-display.js';
 import {newsText,requestKinds,requestStates,questions,picks,socialUrl,reviewedStory,storyText,getStory,monthOf} from '../public/flix/creator-stories.js';
 import {node,button,field,select,announce,saveAction} from '../public/flix/creator-studio/promotion.js';
-const tickets='flixStudioRequests';
+const tickets='flixStudioRequests',castPhotos='flixStudioPhotos';
 const display=w=>w?.displayTitle||w?.title||'';
 const isArticle=d=>['story','interview','pick'].includes(d.kind);
 export async function sendTicket({db,user,role,active},data){
  if(!active())throw Error('로그인 계정을 확인해 주세요.');
  // Inverted time keeps single-field equality queries newest-first with the default ID index.
+ const photos=data.photos?.some(Boolean)?data.photos:[];
  const list=collection(db,tickets),id=String(9999999999999-Date.now())+'-'+doc(list).id;
  const tx=writeBatch(db);
  tx.set(doc(db,'flixStudioReceipts',user.uid),{id,at:serverTimestamp()});
- tx.set(doc(list,id),{...storyText(data),kind:data.kind,workId:data.workId||'',profile:data.profile||'',
+ if(photos.length)tx.set(doc(db,castPhotos,id),{uid:user.uid,photos,public:false,createdAt:serverTimestamp()});
+ tx.set(doc(db,tickets,id),{...storyText(data),photos:photos.length,kind:data.kind,workId:data.workId||'',profile:data.profile||'',
   uid:user.uid,channelId:role.channelId,body:data.body||'',inbox:'',state:'pending',reply:'',
   createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
  await tx.commit();
@@ -34,12 +37,13 @@ export function profileInputs(form,existing,works){
   return {lead:lead.value,social:url,milestones:milestones.value.trim(),premiere:premiere.value.trim(),openFor:openFor.value.trim()};
  };
 }
-function describe(root,d,w){
+function describe(root,d,w,ctx,id){
  const stamp=d.createdAt?.toDate?.().toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'})||'';
  root.append(node('h3',[requestKinds[d.kind],display(w)||d.workId,stamp].filter(Boolean).join(' · ')));
  if(isArticle(d))for(const [key,label] of [['hook','한 줄 소개'],['point','관전 포인트'],['entry','시청 순서'],['news','연재 소식'],['answer1',questions[0]],['answer2',questions[1]]]){
   if(d[key])root.append(node('strong',label),node('p',key==='news'?newsText(d[key]):d[key]));
  }
+ const cast=isArticle(d)&&castList(d.cast,d.photos>0?getDocFromServer(doc(ctx.db,castPhotos,id)).then(s=>s.data()?.photos):[]);if(cast)root.append(node('strong','등장인물'),cast);
  if(d.body)root.append(node('p',(isArticle(d)?'비공개 메모 · ':'')+d.body));
  if(d.reply)root.append(node('p','답변 · '+d.reply,'studio-message'));
 }
@@ -65,7 +69,10 @@ export async function reviewTicket(ctx,snap,values){
     if(consent.data()?.state==='withdrawn'||consent.data()?.state==='declined')throw Error('소개 동의 상태를 다시 확인해 주세요.');
     const profile=review.data()?.approved?review.data().publicId:'';
     const approved=profile&&(await tx.get(doc(db,'flixCreatorPublic',profile))).data()?.sourceChannelId===d.channelId?profile:'';
-    work.creatorStory=reviewedStory(work,d,values,approved);
+    const photos=d.photos>0?await tx.get(doc(db,castPhotos,snap.id)):null;
+    if(photos&&!photos.exists())throw Error('인물 사진을 찾지 못했습니다. 반려한 뒤 다시 요청받아 주세요.');
+    work.creatorStory=reviewedStory(work,d,{...values,photos:photos?snap.id:''},approved);
+    if(photos)tx.update(photos.ref,{public:true});
    }
    saveCatalog(tx,db,user.uid,cat,data,items);
   }
@@ -85,7 +92,7 @@ export function saveCatalog(tx,db,owner,cat,data,items,kind='edit'){
 export function adminRequest(card,snap,ctx,works){
  const d=snap.data(),w=works.find(w=>w.id===d.workId&&w.sourceChannelId===d.channelId);
  card.replaceChildren(node('span',requestStates[d.state],'state-label'));
- describe(card,d,w);
+ describe(card,d,w,ctx,snap.id);
  const a=node('a',w?w.creator+' · 원본 채널 확인':'원본 채널 확인');
  a.href='https://www.youtube.com/channel/'+d.channelId;a.target='_blank';a.rel='noopener noreferrer';card.append(a);
  if(w){const open=node('a','공개 작품 확인');open.href='/?work='+encodeURIComponent(w.id);open.target='_blank';open.rel='noopener';card.append(open)}
@@ -163,7 +170,7 @@ export function requestHistory(parent,ctx,{inbox=false,profile='',works=[]}={}){
     const d=snap.data();
     if(profile&&(d.profile!==profile||d.kind!=='partner'))continue;
     const card=node('article');card.append(node('span',requestStates[d.state],'state-label'));
-    describe(card,d,works.find(x=>x.id===d.workId));
+    describe(card,d,works.find(x=>x.id===d.workId),ctx,snap.id);
     if(inbox&&d.state==='forwarded'){
      const reply=field(card,'제안자에게 전할 답변',1000,'','제안자에게만 전달할 회신 내용을 적어 주세요.',3);
      const result=announce(card);
