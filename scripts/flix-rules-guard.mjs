@@ -21,7 +21,12 @@ export const beforeRatingParts=rules=>beforeFiveParts(rules).replace(read('./fli
 const castKey="'answer1','answer2','cast','photos','state'",castRule="     && studioText(d.get('cast',''),620)\n     && d.get('photos',0) is int && d.get('photos',0) >= 0 && d.get('photos',0) <= 6\n";
 const castPhotos=()=>read('./flix-cast-photos.rules'),hasCast=rules=>[castKey,castRule,castPhotos()].every(part=>rules.split(part).length===2);
 export const beforeCast=rules=>hasCast(rules)?rules.replace(castKey,()=>"'answer1','answer2','state'").replace(castRule,()=>'').replace(castPhotos(),()=>''):rules;
+// The link of a confirmation mail applies again in place of the waiting application, which nobody has decided yet.
+const claimRetry="(resource == null || (resource.data.state in ['declined','pending'] && request.time >= resource.data.updatedAt + duration.value(30,'s')));\n   allow update: if flixAdmin() && resource.data.state == 'pending'\n";
+export const beforeClaimRetry=rules=>rules.replace(claimRetry,()=>claimRetry.replace("in ['declined','pending']","== 'declined'"));
 export function checkRules(proposed,live){const p=normalize(proposed),l=normalize(live);if(p===l)return 'unchanged';
+ // Applying again while waiting: undo exactly this change, then verify the earlier baselines.
+ if(p.split(claimRetry).length===2){checkRules(beforeClaimRetry(p),beforeClaimRetry(l));return 'apply';}
  // Characters in work introductions: undo exactly this change, then verify the earlier baselines.
  if(hasCast(p)){checkRules(beforeCast(p),beforeCast(l));return 'apply';}
  // Story and visual ratings: undo exactly this section, then verify the earlier baselines.
