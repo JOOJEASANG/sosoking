@@ -531,3 +531,4 @@ html body [data-nav-action]:not([hidden]){display:inline-flex;align-items:center
  .watch-bar .auto-next{grid-column:1/-1;margin:0}
  #mainContent .work-tools button{flex-direction:column;gap:4px;min-height:56px;padding:7px 4px;font-size:13px}
 }
+.submit-studio{padding:14px;border:1px solid #3d5a52;border-radius:8px;background:#14201d}.submit-studio[hidden]{display:none}.submit-studio p{margin:0 0 10px;line-height:1.6}.submit-studio p.meta{margin:10px 0 0}#submitStudioLink{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:8px;background:#a8243b;color:#fff;text-decoration:none;font-weight:700}

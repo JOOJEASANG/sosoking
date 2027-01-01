@@ -73,7 +73,7 @@ export async function resolveCreatorLink(input,{fetcher=(...a)=>fetch(...a)}={})
  if(!await publicKey(fetcher))throw Error('유튜브 조회 키가 설정되지 않았습니다.');
  const found=(await resolveApplicationVideos([ref.id],{fetcher})).get(ref.id);
  if(!found)throw Error('유튜브에서 공개된 영상을 찾지 못했습니다. 주소를 확인하거나 채널 주소를 붙여넣으세요.');
- return found;
+ return {...found,videoId:ref.id};
 }
 /** Resolve the applicant's channel address through the official API with the existing restricted browser key. */
 export async function resolveClaimChannel(claim,{fetcher=(...a)=>fetch(...a)}={}){
