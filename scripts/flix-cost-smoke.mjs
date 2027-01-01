@@ -175,6 +175,13 @@ try{
  await seasons.locator('#seasonButtons [data-season="1"]').click();await seasons.locator('#seasonButtons [data-season="1"][aria-pressed="true"]').waitFor();assert.equal(new URL(seasons.url()).searchParams.get('work'),'season-fixture-1');
  await seasons.locator('#next').click();await seasons.locator('#seasonButtons [data-season="2"][aria-pressed="true"]').waitFor();assert.equal(new URL(seasons.url()).searchParams.get('ep'),'1');
  await seasons.locator('#back').click();await seasons.locator('#mainNav [data-tab="my"]').click();for(const name of ['찜한 작품','이어서 보기'])assert.match(await seasons.locator('#listing').innerText(),new RegExp(name));assert.ok(await seasons.locator('#listing .work').count()>=2);
+ // Seasons published under one name are told apart on the watch page; a name that has its number keeps it once.
+ for(const [same,expected] of [[true,'같은 이름 시즌 '],[false,'시즌 검증 작품 시즌 ']]){
+  const named=await viewer({viewport:{width:390,height:840}}),rows=seasonFixture.map((w,i)=>same?{...w,title:'같은 이름',seriesTitle:'같은 이름',season:i+1}:w);
+  await named.route('**/cloud-catalog.js',r=>r.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(rows)+'}export async function readRecommendations(){return {ids:[],fixed:false}}'}));
+  for(const n of [1,2]){await named.goto(base+'/?work=season-fixture-'+n);await named.locator('#seasonPanel').waitFor({state:'visible'});assert.equal((await named.locator('#watchTitle').textContent()).split(' · ')[0],expected+n);assert.equal(await named.locator('#cinemaTitle').textContent(),expected+n+' · 1화');assert.match(await named.title(),new RegExp('^'+expected+n+' · '))}
+  await named.close();
+ }
  await seasons.close();
 
  const admin=await browser.newPage();await admin.route('https://**',r=>r.abort());admin.on('dialog',d=>d.accept());

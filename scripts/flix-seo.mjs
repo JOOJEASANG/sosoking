@@ -2,7 +2,7 @@ import {castOf,getStory,newsText,picks,questions} from '../public/flix/creator-s
 import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';import {validateCatalog} from './flix-catalog-validation.mjs';import {categorySlug} from './flix-category-slug.mjs';
 import {genreDisplayText,classificationName,hasClassification,classifications} from '../public/flix/classification.js';
 import {displayedEpisodeNumber,episodeLabel,episodeTotal,numberFromTitles,episodeTimeline,WORK_TYPE_CATEGORIES} from '../public/flix/curation-core.js';
-import {linkSeasons,seriesMembers,seasonTitle} from '../public/flix/season-core.js';
+import {linkSeasons,seasonName,seasonTitle} from '../public/flix/season-core.js';
 import {detailSourceSignature,episodeSourceSignature,episodeFingerprint} from '../public/flix/publication-view.js';
 import {workDescription,confirmedSynopsis,workOverview,workFacts,workTags,episodeOverview,runtimeLabel,detailIntroduction} from '../public/flix/work-information.js';
 export const origin='https://sosoking.co.kr';
@@ -19,7 +19,7 @@ const ownTitle=w=>w.displayTitle?.trim()||w.title,display=w=>w.pageTitle||ownTit
 // Seasons the site links together may share one name; search results need the number to tell them apart.
 export function nameSeasons(works){
  const linked=linkSeasons(works);
- return works.map((w,i)=>seriesMembers(linked[i],linked).length>1&&!seasonTitle(w).number?{...w,pageTitle:ownTitle(w)+' 시즌 '+linked[i].season}:w);
+ return works.map((w,i)=>{const pageTitle=seasonName(linked[i],linked);return pageTitle===ownTitle(w)?w:{...w,pageTitle}});
 }
 const typeLabel=w=>'AI '+genreDisplayText(w);
 const compilationRows=w=>(w.compilations||[]).filter(c=>!c.hidden);
