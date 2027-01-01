@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {inviteCode,inviteLine,inviteMail,inviteUrl,joinNote,shownNote,APPLIED_NOTE,REMOVED_NOTE,removedFromList,boardGroups,boardGuides,boardTab,claimAddress,consentOf,creatorRows,matchesCreator,videoOwners} from './flix-creator-rows.mjs';
+import {confirmMail,earlyInviteMail,CONFIRM_NOTE,inviteCode,inviteLine,inviteMail,inviteUrl,joinNote,shownNote,APPLIED_NOTE,REMOVED_NOTE,removedFromList,boardGroups,boardGuides,boardTab,claimAddress,consentOf,creatorRows,matchesCreator,videoOwners} from './flix-creator-rows.mjs';
 import {removeCreatorPlan} from './flix-moderation.mjs';
 const channel=letter=>'UC'+letter.repeat(22);
 const work=(id,letter,extra={})=>({id,title:id+' 원제목',displayTitle:id,creator:letter+' 제작자',sourceChannelId:channel(letter),addedAt:'2026-12-01',episodes:[{videoId:(id+'-episode').padEnd(11,'0').slice(0,11)}],...extra});
@@ -34,7 +34,7 @@ test('creator first: look at the video, register it, done',()=>{
 test('a creator who applied is never listed as registered by the operator first',()=>{
  const items=[work('one','a')],videoId=items[0].episodes[0].videoId,channels=[registered('a')];
  const pending=creatorRows({items,channels,applications:[{id:'app',videoId,status:'pending',at:1}]});assert.deepEqual(pending.finished,['app']);
- const row=only({items,channels,applications:[{id:'app',videoId,status:'reviewed',at:1}]});assert.deepEqual(brief(row),['applied','ask','them']);assert.match(row.step.label,/공개 중.*선택/);
+ const row=only({items,channels,applications:[{id:'app',videoId,status:'reviewed',at:1}]});assert.deepEqual(brief(row),['applied','invite','them']);assert.match(row.step.label,/공개 중.*선택/);
  assert.equal(only({items,channels,applications:[{id:'app',videoId,status:'declined',at:1}]}).step.group,'mine');
  assert.equal(only({items,channels:[registered('a',{ownerUid:'member'})]}).step.group,'applied');
  assert.equal(only({items,channels,manual:new Map([[channel('a'),{state:'agreed',note:APPLIED_NOTE+' · 답글'}]])}).applied,true);
@@ -66,10 +66,26 @@ test('a private invitation replaces the number only for the creator it was made 
  const code='0a1b2c3d-0000-4000-8000-000000000001',claim={id:'member',key:channel('a'),url:'https://www.youtube.com/channel/'+channel('a'),code,at:5},record=(state,note=inviteLine(code))=>new Map([[channel('a'),{state,note}]]),channels=[registered('a')];
  const studio=extra=>creatorRows({claims:[claim],channels,...extra}).rows.find(r=>r.key==='studio:member');
  assert.deepEqual(brief(studio({manual:record('agreed')})),['applied','verify','me']);assert.equal(studio({manual:record('agreed')}).step.label,'초대한 제작자 · 승인할 차례');
+ // A letter sent before any answer works the same way; the page asks for the consent.
+ for(const state of ['ready','sent','waiting','replied'])assert.equal(studio({manual:record(state)}).application.invited,true,state);
+ assert.equal(studio({manual:record('agreed'),online:new Map([[channel('a'),{state:'withdrawn',processedAt:1}]])}).application.invited,false);
  for(const manual of [record('declined'),record('agreed','다른 기록'),record('agreed',inviteLine(code.replace(/1$/,'2'))),new Map([[channel('b'),{state:'agreed',note:inviteLine(code)}]])])assert.equal(studio({manual}).application.invited,false);
  const mail=inviteMail('가나',channel('a'),code);assert.ok(mail.body.includes(inviteUrl(channel('a'),code)));assert.ok(new URL(inviteUrl(channel('a'),code)).hash.endsWith(code),'the secret never reaches a server log');
  const long=joinNote(inviteLine(code),'가'.repeat(300),'나'.repeat(350));assert.ok(long.length<=500);assert.equal(inviteCode({note:long}),code);assert.ok(long.endsWith('나'.repeat(350)));assert.doesNotMatch(shownNote(long),/0a1b2c3d/);
  assert.equal(joinNote('','가'.repeat(600)).length,500);
+});
+test('a letter that only confirms an application is not one more creator to contact',()=>{
+ const code='0a1b2c3d-0000-4000-8000-000000000001',claim={id:'member',key:'@a',url:'https://www.youtube.com/@a',code:'0a1b2c3d-0000-4000-8000-000000000009',at:5},note=joinNote(CONFIRM_NOTE,inviteLine(code)),channels=[registered('a',{url:'https://www.youtube.com/channel/'+channel('a')})],manual=state=>new Map([[channel('a'),{state,method:'email',note}]]),resolved=new Map([['member',channel('a')]]);
+ const waiting=only({claims:[claim],channels,manual:manual('sent'),resolved});assert.deepEqual([waiting.key,waiting.step.label,...brief(waiting)],['studio:member','확인 메일의 답을 기다리는 중','applied','verify','them']);
+ // The link applies again with the channel ID and its own code.
+ const back=only({claims:[{...claim,key:channel('a'),url:'https://www.youtube.com/channel/'+channel('a'),code}],channels,manual:manual('sent')});assert.deepEqual(brief(back),['applied','verify','me']);assert.equal(back.application.invited,true);
+ assert.deepEqual(creatorRows({channels,manual:manual('sent')}).rows,[],'a removed application leaves nothing behind');
+ assert.equal(only({channels,manual:manual('sent'),items:[work('one','a')]}).name,'a 제작자');assert.equal(only({channels,manual:manual('declined')}).step.group,'stopped');
+ for(const mail of [confirmMail,earlyInviteMail]){const {subject,body}=mail('가나',channel('a'),code);assert.match(subject,/^\[소소킹\]/);assert.ok(body.includes(inviteUrl(channel('a'),code)));assert.match(body,/동의하신 것으로 기록합니다/);assert.match(body,/답장해 주세요/)}
+});
+test('a message on a social service is not mistaken for a comment that disappeared',()=>{
+ const missing=new Map([['status',{missing:[channel('a')],failed:[channel('a')]}]]),record=extra=>new Map([[channel('a'),{state:'sent',method:'other',note:'인스타그램 메시지 보냄',...extra}]]),row=manual=>only({channels:[registered('a')],items:[work('one','a')],manual,replies:missing});
+ assert.deepEqual([row(record()).noticeMissing,row(record()).replyFailed,row(record()).step.label],[false,false,'답장 기다리는 중']);assert.equal(row(record({note:''})).noticeMissing,true);
 });
 test('an address that is not the applied channel is neither opened nor approved, and never breaks the list',()=>{
  const claim={id:'member',key:'@a',url:'https://www.youtube.com/@a',code:'x',at:1};assert.equal(claimAddress(claim),claim.url);

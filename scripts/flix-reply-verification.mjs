@@ -1,12 +1,22 @@
 import {parseYouTubeLinks} from './flix-link-lookup.mjs';
 import {creatorChannel} from './flix-approval-plan.mjs';
+import {socialLinks} from './flix-social-message.mjs';
 // The channel owner proves control by writing the number as a comment under one of the channel's own videos. The operator never comments.
 export function verificationNumber(code){
  if(!/^[a-f0-9-]{36}$/.test(code||''))throw Error('확인번호를 만들 수 없습니다. 다시 신청해 주세요.');
  return code.replace(/-/g,'').slice(0,6).toUpperCase();
 }
+/**
+ * The number an applicant leaves. It belongs to the account, not to the application: everyone can read a channel description
+ * and an application may carry any code, but nobody else can apply with this account.
+ */
+export async function accountNumber(uid){
+ if(typeof uid!=='string'||!uid)throw Error('확인번호를 만들 수 없습니다. 다시 로그인해 주세요.');
+ const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('sosoking-creator:'+uid)));
+ return [...hash.slice(0,3)].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
+}
 /** What the applicant copies. The second sentence is the consent and may be left out. */
-export const ownerComment=code=>'소소킹 확인 '+verificationNumber(code)+' · 현재와 앞으로 공개할 작품을 소소킹에서 소개하는 데 동의합니다';
+export const ownerComment=number=>'소소킹 확인 '+number+' · 현재와 앞으로 공개할 작품을 소소킹에서 소개하는 데 동의합니다';
 async function publicKey(fetcher){
  const config=await fetcher('/youtube-config.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({}));
  return typeof config.publicApiKey==='string'?config.publicApiKey.trim():'';
@@ -27,28 +37,39 @@ async function readItems(name,params,key,fetcher){
  const response=await fetcher(url).catch(()=>null);return response?.ok?(await response.json().catch(()=>null))?.items||[]:null;
 }
 /**
- * Looks for the number under the channel's own videos. Only a comment written by the channel itself counts, and only one
- * written after the application: a number copied from somebody else's comment is always older than the copy.
+ * Looks for the number where only the channel owner can write it: a comment by the channel under its own videos, or the channel
+ * description. A comment counts only after the application, because a number copied from somebody else's comment is always older
+ * than the copy. A description has no time, so only the number that belongs to the account counts there. Numbers shown before
+ * 2027 came from the application code; they are still accepted in comments.
  */
-export async function findOwnerNumber(channelId,code,since,{fetcher=(...a)=>fetch(...a)}={}){
- const number=verificationNumber(code),key=await publicKey(fetcher);if(!key||!since)return null;
- const items=await readItems('commentThreads',{part:'snippet',allThreadsRelatedToChannelId:channelId,searchTerms:number,maxResults:'50',textFormat:'plainText'},key,fetcher);
- for(const item of items||[]){
+export async function findOwnerNumber(channelId,{code,uid,since},{fetcher=(...a)=>fetch(...a)}={}){
+ const own=await accountNumber(uid),numbers=[own,verificationNumber(code)],key=await publicKey(fetcher);if(!key||!since)return null;
+ const has=(text,number)=>new RegExp('(^|[^A-Z0-9])'+number+'($|[^A-Z0-9])','i').test(text);
+ const [about,...lists]=await Promise.all([readItems('channels',{part:'snippet',id:channelId,fields:'items(snippet(description))'},key,fetcher),
+  ...numbers.map(number=>readItems('commentThreads',{part:'snippet',allThreadsRelatedToChannelId:channelId,searchTerms:number,maxResults:'50',textFormat:'plainText'},key,fetcher))]);
+ for(const [i,items] of lists.entries())for(const item of items||[]){
   const c=item?.snippet?.topLevelComment,text=String(c?.snippet?.textDisplay||'').trim(),video=item?.snippet?.videoId;
-  if(c?.snippet?.authorChannelId?.value===channelId&&new RegExp('(^|[^A-Z0-9])'+number+'($|[^A-Z0-9])','i').test(text)&&Date.parse(c.snippet.publishedAt)>=since)
-   return {text:text.slice(0,300),agreed:/동의합니다/.test(text),url:/^[A-Za-z0-9_-]{11}$/.test(video||'')&&/^[A-Za-z0-9_.-]{10,120}$/.test(c.id||'')?'https://www.youtube.com/watch?v='+video+'&lc='+c.id:''};
+  if(c?.snippet?.authorChannelId?.value===channelId&&has(text,numbers[i])&&Date.parse(c.snippet.publishedAt)>=since)
+   return {place:'comment',text:text.slice(0,300),agreed:/동의합니다/.test(text),url:/^[A-Za-z0-9_-]{11}$/.test(video||'')&&/^[A-Za-z0-9_.-]{10,120}$/.test(c.id||'')?'https://www.youtube.com/watch?v='+video+'&lc='+c.id:''};
  }
- return null;
+ const line=String(about?.[0]?.snippet?.description||'').split(/\r?\n/).find(x=>has(x,own))?.trim();
+ return line?{place:'description',text:line.slice(0,300),agreed:/동의합니다/.test(line),url:'https://www.youtube.com/channel/'+channelId+'/about'}:null;
 }
-/** Addresses the creator published for contact, in the channel description or under the newest videos. Read when asked for, never saved. */
-export async function findPublicEmails(channelId,{fetcher=(...a)=>fetch(...a)}={}){
- if(!/^UC[A-Za-z0-9_-]{22}$/.test(channelId||''))return [];
- const key=await publicKey(fetcher);if(!key)return [];
+/** What the creator wrote in the channel description and under the newest videos. Read when asked for, never saved. */
+async function readDescriptions(channelId,fetcher){
+ if(!/^UC[A-Za-z0-9_-]{22}$/.test(channelId||''))return '';
+ const key=await publicKey(fetcher);if(!key)return '';
  const lists=await Promise.all([readItems('channels',{part:'snippet',id:channelId,fields:'items(snippet(description))'},key,fetcher),
   readItems('playlistItems',{part:'snippet',playlistId:'UU'+channelId.slice(2),maxResults:'10',fields:'items(snippet(description))'},key,fetcher)]);
- const text=lists.flatMap(l=>l||[]).map(x=>String(x?.snippet?.description||'')).join('\n');
+ return lists.flatMap(l=>l||[]).map(x=>String(x?.snippet?.description||'')).join('\n');
+}
+/** Addresses the creator published for contact. */
+export async function findPublicEmails(channelId,{fetcher=(...a)=>fetch(...a)}={}){
+ const text=await readDescriptions(channelId,fetcher);
  return [...new Set((text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g)||[]).map(x=>x.toLowerCase()))].filter(x=>x!=='sosoday1976@gmail.com').slice(0,3);
 }
+/** Social accounts the creator published. YouTube keeps the links of the channel page to itself, so those are pasted by hand. */
+export async function findSocialLinks(channelId,{fetcher=(...a)=>fetch(...a)}={}){return socialLinks(await readDescriptions(channelId,fetcher)).slice(0,4)}
 /** The words of the found replies, read from YouTube each time and never saved. */
 export async function readReplyTexts(ids,{fetcher=(...a)=>fetch(...a)}={}){
  const wanted=[...new Set(ids)].filter(id=>/^[A-Za-z0-9_.-]{10,120}$/.test(id)),found=new Map(),key=wanted.length?await publicKey(fetcher):'';

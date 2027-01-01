@@ -598,7 +598,7 @@ service cloud.firestore {
     && studioText(request.resource.data.url,250)
     && request.resource.data.code is string && request.resource.data.code.matches('^[a-f0-9-]{36}$')
     && request.resource.data.state == 'pending' && request.resource.data.updatedAt == request.time
-    && (resource == null || (resource.data.state == 'declined' && request.time >= resource.data.updatedAt + duration.value(30,'s')));
+    && (resource == null || (resource.data.state in ['declined','pending'] && request.time >= resource.data.updatedAt + duration.value(30,'s')));
    allow update: if flixAdmin() && resource.data.state == 'pending'
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','updatedAt'])
     && request.resource.data.state in ['approved','declined'] && request.resource.data.updatedAt == request.time;
