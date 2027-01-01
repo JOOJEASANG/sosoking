@@ -34,6 +34,11 @@ export function seasonTitle(w){
  const name=(number?title.replace(seasonMark,' '):title).replace(/\s+/g,' ').replace(/^[\s|:·,\-–—]+|[\s|:·,\-–—]+$/g,'');
  return {name,number};
 }
+// A linked season whose own name has no number would look the same as the other seasons.
+export function seasonName(w,works){
+ const name=w?.displayTitle?.trim()||w?.title||'';
+ return seriesMembers(w,works).length>1&&!seasonTitle(w).number?name+' 시즌 '+w.season:name;
+}
 const nameKey=name=>String(name||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
 // Fill in the links nobody typed. Nothing is stored: the published catalog keeps its own fields.
 // A group needs one verified channel, one type, the same name and distinct season numbers; otherwise every work stays separate.
