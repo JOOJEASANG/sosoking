@@ -25,6 +25,10 @@
 
 [운영 비용](https://sosoking.co.kr/admin/?panel=ops)에서 자동 회차 검색 채널 수와 자동 검색 요청 수를 구분해서 확인하세요. 80% 경고는 서비스 내부 검색 한도 기준입니다. 실제 청구액과 예산 알림은 [Google Cloud 결제](https://console.cloud.google.com/billing)에서 별도 관리합니다.
 
+## 회원 수
+
+[통계](https://sosoking.co.kr/admin/?panel=stats)에 전체 회원 수와 최근 7일 새 회원 수가 나옵니다. 구글로 로그인한 계정 기준이며 운영자 계정도 포함합니다. 정기 작업이 실행될 때 한 시간 이상 지났으면 다시 셉니다. 이름과 이메일은 관리자 화면에 저장하거나 표시하지 않습니다. 개별 계정은 Firebase 콘솔의 Authentication에서 확인하세요.
+
 ## YouTube 조회수·좋아요 관리
 
 [관리자 운영 홈](https://sosoking.co.kr/admin/?panel=overview)에서 **YouTube 원본 통계**를 확인합니다. 소소킹 시청자 수와 주간 리포트는 별도로 집계합니다.

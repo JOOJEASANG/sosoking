@@ -10,7 +10,7 @@ const down=(videoId,reason)=>({videoId,available:false,reason,checkedAt:new Date
 const seed={'admins/owner':{enabled:true},'flixPublic/catalog':{json:JSON.stringify(works),revision:7},'flixAutomation/curation':{excluded:[],held:[],trusted:[]},
  'flixAutomation/report':{policyVersion:POLICY_VERSION,state:'ok',checkedAt:at(now),healthAt:at(now),
   health:JSON.stringify([down('avideo00001','비공개 영상'),down('avideo00002','비공개 영상'),{videoId:'bvideo00001',available:true},down('bvideo00002','영상 없음'),{videoId:'bvideo00003',available:true},{videoId:'cvideo00001',available:true},{videoId:'cvideo00002',available:true}]),
-  review:JSON.stringify(picks),dailyDiscoveryState:JSON.stringify({day,status:'ok'}),episodeUpdates:'[]',episodeUpdateState:'{}',
+  review:JSON.stringify(picks),dailyDiscoveryState:JSON.stringify({day,status:'ok'}),episodeUpdates:'[]',episodeUpdateState:'{}',members:{total:12,week:3,at:now},
   unavailableHeld:JSON.stringify({'work-auto':{at:now,key:ch('d')+' dvideo00001'}})},
  'flixSubmissions/one':{kind:'suggestion',status:'pending',videoId:'tipvideo001',createdAt:at(now)}};
 const videos=[...picks.map(p=>video(p.videoId,p.title,p.channelId,p.creator)),video('pickvideo1b','달빛 여관 2화',ch('e'),'달빛 채널'),video('kvideo00005','[별빛서원 EP.05-07] 완결 이야기',ch('k'),'별빛서원 제작'),video('tipvideo001','이용자가 알려준 영상 1화',ch('h'),'추천 채널')];
@@ -23,6 +23,11 @@ try{
   const saved=revision=>page.waitForFunction(r=>window.__db.get('flixPublic/catalog').revision===r,revision);
   const wide=()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
   const go=panel=>page.evaluate(p=>document.dispatchEvent(new CustomEvent('studio-panel',{detail:p})),panel);
+  // Member totals come from the report; no member list or address is shown.
+  await go('stats');await page.waitForFunction(()=>document.getElementById('statMembers').textContent==='12명');assert.ok(await page.locator('#statMembers').isVisible());
+  assert.equal(await page.locator('#statMembersNew').textContent(),'3명');assert.match(await page.locator('#membersStatus').textContent(),/운영자 포함/);assert.ok(await wide()<=0,'statistics must fit '+width);
+  if(process.env.TOOL_SHOTS)await page.locator('#viewerDashboard').screenshot({path:process.env.TOOL_SHOTS+'/members-'+width+'.png'});
+  await go('overview');
   // Unplayable works: the reason and every action are on the to-do screen.
   const card=page.locator('.daily-grid>button',{hasText:'재생 안 되는 작품'});await card.waitFor();assert.match(await card.textContent(),/2$/);
   assert.ok(await page.locator('#healthBox').isHidden());await card.click();
