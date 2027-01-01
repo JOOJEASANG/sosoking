@@ -198,10 +198,11 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   video:(row,b)=>act(b,async()=>{if(!row.channelId)throw Error('유튜브에서 영상을 찾지 못했습니다. 비공개이거나 삭제된 영상이면 신청을 제외하세요.');await register(row);location.href=registerUrl(row)}),
   drop:(row,b)=>act(b,async()=>{
    const a=row.application;
-   if(!confirm('이 신청을 목록에서 뺄까요? 제작자에게 자동으로 알리지 않습니다.'+(row.works.length?' 공개 중인 작품은 그대로 둡니다.':'')))return;
-   if(a.kind==='studio'){await setDoc(doc(db,'flixCreatorClaims',a.id),{state:'declined',updatedAt:serverTimestamp()},{merge:true});data.claims=data.claims.filter(c=>c.id!==a.id);await Promise.all((a.videos||[]).map(v=>settle(v.id,'declined')))}
+   // The videos may come from someone else, such as the real creator of a falsely claimed channel: they stay for their own decision.
+   if(!confirm((a.videos?'제작자 공간 신청을 목록에서 뺄까요? 함께 표시된 작품 신청은 따로 남습니다.':'이 신청을 목록에서 뺄까요?')+' 제작자에게 자동으로 알리지 않습니다.'+(row.works.length?' 공개 중인 작품은 그대로 둡니다.':'')))return;
+   if(a.kind==='studio'){await setDoc(doc(db,'flixCreatorClaims',a.id),{state:'declined',updatedAt:serverTimestamp()},{merge:true});data.claims=data.claims.filter(c=>c.id!==a.id)}
    else{await updateDoc(doc(db,'flixSubmissions',a.id),{status:'declined',reviewedAt:serverTimestamp()});data.applications.find(x=>x.id===a.id).status='declined'}
-   if(!active())return;render();status('신청을 목록에서 뺐습니다.');
+   if(!active())return;render();status(a.videos?'제작자 공간 신청을 뺐습니다. 작품 신청은 목록에 남아 있으니 따로 확인하세요.':'신청을 목록에서 뺐습니다.');
   }),
   stop:(row,b)=>act(b,()=>withdraw(data.withdrawals.get(row.channelId)))
  };

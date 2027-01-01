@@ -334,6 +334,13 @@ try{
   await board.evaluate(()=>{addEventListener('pagehide',()=>sessionStorage.setItem('approved',JSON.stringify(window.adminFixture.records)))});await yes.click();await board.waitForURL('**/admin/?channel='+own+'&pick=newvideo001');
   const done=JSON.parse(await board.evaluate(()=>sessionStorage.getItem('approved')));assert.equal(done.flixCreatorRoles.fresh.channelId,own);assert.equal(done.flixCreatorOutreach[own].state,'agreed');assert.equal(done.flixCreatorClaims.fresh.state,'approved');await board.close();
  }
+ // Turning down a claim keeps the work request, which may come from the real creator.
+ {
+  const own=channelOf('n'),records={...sampleRecords(),flixSubmissions:{real:{videoId:'newvideo001',kind:'creator',status:'pending',createdAt:{ts:Date.now()}}},flixCreatorClaims:{fake:{key:own,url:'https://www.youtube.com/channel/'+own,code:'0a1b2c3d-0000-4000-8000-000000000009',state:'pending',updatedAt:{ts:Date.now()}}}};
+  const board=await openCreators(records,{path:'?tab=applied',youtube}),row=board.locator('.roster-row').filter({hasText:'새로 신청한 영상'});await row.getByText('작품 등록 · 제작자 공간 신청',{exact:false}).waitFor();let asked='';board.once('dialog',d=>{asked=d.message()});
+  await row.getByRole('button',{name:/^제외/}).click();await board.locator('.roster-row').filter({hasText:'작품 등록 · 제작자 공간 신청'}).waitFor({state:'detached'});assert.match(asked,/작품 신청은 따로 남습니다/);assert.equal(await row.count(),1);
+  const left=await board.evaluate(()=>window.adminFixture.records);assert.deepEqual([left.flixCreatorClaims.fake.state,left.flixSubmissions.real.status],['declined','pending']);await board.close();
+ }
  // Registered by the operator first: whoever agreed opens the private link and needs no number.
  for(const width of [320,1280]){
   const id=channelOf('d'),board=await openCreators(sampleRecords(),{width,path:'?tab=done',youtube}),line=board.locator('.roster-row').filter({hasText:'d 제작자'});await line.getByRole('button',{name:'공간 초대 · d 제작자',exact:true}).click();
