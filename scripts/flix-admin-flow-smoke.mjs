@@ -51,6 +51,9 @@ try{
   await page.waitForFunction(()=>document.querySelector('#creatorEpisodeDrop')?.textContent.includes('이용자가 알려준 영상'));
   assert.deepEqual(errors,[]);await page.close();
  }
+ // After approving a creator, the registration screen opens with the applied video already picked.
+ const chosen=await fx.open(browser,{...seed,['flixCreatorChannels/'+ch('e')]:{name:'달빛 채널',url:'https://www.youtube.com/channel/'+ch('e'),ownerUid:'maker',updatedAt:at(now)}},{viewport:{width:390,height:844},search:'?channel='+ch('e')+'&pick=pickvideo1b'});
+ await chosen.waitForFunction(()=>document.querySelector('#creatorEpisodeDrop')?.textContent.includes('달빛 여관 2화'));assert.ok(await chosen.locator('section[data-studio-panel=links]').first().isVisible());assert.doesNotMatch(chosen.url(),/pick=|channel=/,'a reload must not pick again');if(process.env.TOOL_SHOTS)await chosen.screenshot({path:process.env.TOOL_SHOTS+'/pick-390.png'});await chosen.close();
  // A failed save must put the work back, never leave it looking hidden.
  const page=await fx.open(browser,seed,{viewport:{width:390,height:844}});page.on('dialog',d=>d.accept());
  await page.locator('.daily-grid>button',{hasText:'재생 안 되는 작품'}).click();await page.evaluate(()=>{window.__db.get('flixPublic/catalog').revision=99});

@@ -422,7 +422,7 @@ function stagePick(id){
  if(looksLikeBinge(c))stageCompilation(id);else stageCreatorVideo(id);
 }
 // Opens the creator's uploads with the pick already chosen; an older upload is looked up by itself.
-async function openPick(c){
+export async function openPick(c){
  if(await openCreatorVideos(c)===false)return;
  if(lookupData?.verified&&!lookupData.items.some(x=>x.videoId===c.videoId)){$('links').value='https://www.youtube.com/watch?v='+c.videoId;await runLookup(false,true)}
  stagePick(c.videoId);

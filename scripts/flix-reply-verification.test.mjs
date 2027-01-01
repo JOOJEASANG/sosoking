@@ -50,7 +50,7 @@ test('applied videos are named in one request and unknown ones are left out',asy
 test('one pasted video or channel address leads to the creator',async()=>{
  const video=[{id:'aaaaaaaaaaa',snippet:{title:'첫 작품',channelId:id,channelTitle:'제작자'}}];
  for(const text of ['https://youtu.be/aaaaaaaaaaa?si=x','https://www.youtube.com/watch?v=aaaaaaaaaaa&t=3','https://youtube.com/shorts/aaaaaaaaaaa','youtube.com/watch?v=aaaaaaaaaaa','첫 작품 https://youtu.be/aaaaaaaaaaa'])
-  assert.deepEqual(await resolveCreatorLink(text,{fetcher:api(video)}),{channelId:id,name:'제작자',title:'첫 작품'},text);
+  assert.deepEqual(await resolveCreatorLink(text,{fetcher:api(video)}),{channelId:id,name:'제작자',title:'첫 작품',videoId:'aaaaaaaaaaa'},text);
  for(const text of ['https://www.youtube.com/@studio','https://www.youtube.com/@studio/videos','@studio']){const calls=[];assert.equal((await resolveCreatorLink(text,{fetcher:api([{id,snippet:{title:'A'}}],calls)})).channelId,id);assert.equal(new URL(calls[1]).searchParams.get('forHandle'),'@studio')}
  await assert.rejects(resolveCreatorLink('',{}),/붙여넣으세요/);
  await assert.rejects(resolveCreatorLink('https://example.com/@studio',{fetcher:api([])}),/주소를 확인/);
