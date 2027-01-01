@@ -10,8 +10,8 @@ function plain(value){
 }
 function plainFields(fields={}){return Object.fromEntries(Object.entries(fields).map(([key,value])=>[key,plain(value)]))}
 
-export async function fetchDocument(project,name,{request=fetch,timeout=6000}={}){
- const document=location(project)+'/flixPublic/'+name;
+export async function fetchDocument(project,name,{request=fetch,timeout=6000,collection='flixPublic'}={}){
+ const document=location(project)+'/'+collection+'/'+name;
  // text/plain avoids an extra permission round trip between sites.
  const response=await request('https://firestore.googleapis.com/v1/'+location(project)+':batchGet',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({documents:[document]}),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(timeout)});
  if(!response.ok)throw Error('공개 정보 조회 실패 '+response.status);

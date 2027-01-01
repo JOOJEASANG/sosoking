@@ -1,6 +1,7 @@
 import {classificationText} from '../classification.js';
 import {castList} from '../creator-display.js';
-import {castFields,castMax,castOf,castText,getStory,joinPremiere,newsText,premiereNote,premiereOf,storyText,storyFields,questions,picks,reactions} from '../creator-stories.js';
+import {makePhoto} from './cast-photo.js';
+import {castFields,castMax,castOf,castText,photoData,getStory,joinPremiere,newsText,premiereNote,premiereOf,storyText,storyFields,questions,picks,reactions} from '../creator-stories.js';
 export function node(tag,text,cls){
  const el=document.createElement(tag);
  if(text!==undefined)el.textContent=text;
@@ -64,16 +65,17 @@ export function pinnedComment(work,address){
  return [count>1?'▶ 1화부터 순서대로 이어보기 (총 '+count+'개 영상)':'▶ 소소킹에서 작품 정보와 함께 보기',address,news?'다음 소식: '+news:''].filter(Boolean).join('\n');
 }
 // Up to six people, each with a name and, if wanted, a role and one line about them.
-export function castInputs(parent,text){
- const box=node('details',undefined,'cast-editor'),list=node('div'),count=node('small'),rows=[];
+export function castInputs(parent,text,{stored=null}={}){
+ const box=node('details',undefined,'cast-editor'),list=node('div'),count=node('small'),rows=[];let photosEdited=false,lost=false;
  const add=button('+ 등장인물 추가');
- box.append(node('summary','등장인물 소개 · 선택'),node('p','결말이나 반전은 적지 않는 것이 좋습니다. 최대 '+castMax+'명까지 작품 화면에 표시합니다.'),list,add,count);
+ box.append(node('summary','등장인물 소개 · 선택'),node('p','결말이나 반전은 적지 않는 것이 좋습니다. 최대 '+castMax+'명까지 작품 화면에 표시합니다.\n사진은 직접 만든 AI 인물처럼 사용할 권리가 있는 것만 올려 주세요. 실제 인물은 본인 동의가 필요합니다.'),list,add,count);
  const changed=()=>box.dispatchEvent(new Event('input',{bubbles:true}));
  function refresh(){
   rows.forEach((row,i)=>{
    row.title.textContent='등장인물 '+(i+1);row.remove.setAttribute('aria-label','등장인물 '+(i+1)+' 지우기');
    for(const [key,label] of [['name','이름'],['role','역할'],['about','소개']])row[key].setAttribute('aria-label','등장인물 '+(i+1)+' '+label);
   });
+  rows.forEach((row,i)=>{row.pick.setAttribute('aria-label','등장인물 '+(i+1)+' 사진 선택');row.drop.setAttribute('aria-label','등장인물 '+(i+1)+' 사진 빼기')});
   add.hidden=rows.length>=castMax;count.textContent=rows.length+' / '+castMax+'명';
  }
  function append(person={}){
@@ -81,20 +83,33 @@ export function castInputs(parent,text){
   head.append(row.title,row.remove);card.append(head,pair);
   row.name=field(pair,'이름',castFields.name,person.name,'예) 윤서');
   row.role=field(pair,'역할 · 선택',castFields.role,person.role,'예) 주인공 · 기억 수사관');
+ const photo=node('div',undefined,'cast-photo'),shown=node('img'),empty=node('span','사진 없음'),file=node('input'),problem=node('small');
+  file.type='file';file.accept='image/*';file.hidden=true;shown.alt='';problem.setAttribute('role','alert');
+  row.pick=button('사진 선택',()=>file.click());row.drop=button('사진 빼기',()=>{row.setPhoto('');photosEdited=true;changed();row.pick.focus()});
+  row.setPhoto=data=>{row.photo=data;if(data)shown.src=data;else shown.removeAttribute('src');shown.hidden=row.drop.hidden=!data;empty.hidden=!!data;row.pick.textContent=data?'사진 바꾸기':'사진 선택'};
+  file.onchange=async()=>{
+   const chosen=file.files[0];file.value='';if(!chosen)return;
+   problem.textContent='';row.pick.disabled=true;
+   try{row.setPhoto(await makePhoto(chosen));photosEdited=true;changed()}catch(e){problem.textContent=e.message||'다른 사진을 선택하세요.'}finally{row.pick.disabled=false}
+  };
+  photo.append(shown,empty,row.pick,row.drop,file,problem);card.append(photo);row.setPhoto('');
   row.about=field(card,'한 줄 소개 · 선택',castFields.about,person.about,'예) 잃어버린 기억을 찾아다니는 신입 수사관',2);
   row.remove.onclick=()=>{rows.splice(rows.indexOf(row),1);card.remove();refresh();changed();(rows.at(-1)?.name||add).focus()};
   rows.push(row);list.append(card);refresh();return row;
  }
  add.onclick=()=>append().name.focus();
- castOf(text).forEach(append);box.open=rows.length>0;refresh();parent.append(box);
+ const first=castOf(text).map(append);box.open=rows.length>0;refresh();parent.append(box);
+ // Photos already approved are sent again with the next request, so they must be here before it goes.
+ const ready=Promise.resolve(stored).then(found=>{first.forEach((row,i)=>{const data=photoData(found?.[i]);if(data&&!row.photo&&rows.includes(row))row.setPhoto(data)});if(found?.length)box.dispatchEvent(new Event('castphotos'))}).catch(()=>{lost=true});
  const people=()=>rows.map(r=>({name:r.name.value,role:r.role.value,about:r.about.value}));
  return {
-  read:()=>castText(people()),
-  // A person with a role or a line but no name would silently disappear, so ask for the name.
-  check(){const i=people().findIndex(p=>!p.name.trim()&&(p.role.trim()||p.about.trim()));if(i>=0){box.open=true;rows[i].name.focus();throw Error('등장인물 '+(i+1)+'의 이름을 입력하세요.')}},
+  box,ready,read:()=>castText(people()),edited:()=>photosEdited,
+  photos(){const list=rows.filter(r=>castText([{name:r.name.value}])).map(r=>r.photo);return list.some(Boolean)?list:[]},
+  // A person with a photo, a role or a line but no name would silently disappear, so ask for the name.
+  async check(){await ready;if(lost)throw Error('공개 중인 인물 사진을 불러오지 못했습니다. 새로고침한 뒤 다시 요청해 주세요.');const i=people().findIndex((p,n)=>!castText([p])&&(rows[n].photo||p.role.trim()||p.about.trim()));if(i>=0){box.open=true;rows[i].name.focus();throw Error('등장인물 '+(i+1)+'의 이름을 입력하세요.')}},
  };
 }
-export function mountPromotion(parent,work,{preview=false,submit}){
+export function mountPromotion(parent,work,{preview=false,submit,readPhotos}){
  const old=getStory(work),details=node('details',undefined,'studio-promo');
  details.append(node('summary','작품 소개 · 등장인물 · 홍보 카드'));
  parent.append(details);
@@ -109,7 +124,7 @@ export function mountPromotion(parent,work,{preview=false,submit}){
   fields.hook=field(edit,'한 줄 소개',storyFields.hook,old?.hook||(preview?'도시가 잠든 시간, 잃어버린 기억을 찾아 떠나는 두 사람.':''),'결말을 밝히지 않는 한 문장',2);
   edit.append(counter);
   fields.point=field(edit,'관전 포인트',150,old?.point,'어떤 장면을 눈여겨보면 좋을까요?',3);
-  const cast=castInputs(edit,old?.cast??(preview?'윤서|주인공|잃어버린 기억을 찾아다니는 신입 수사관\n도하|조력자|밤마다 같은 꿈을 꾸는 사진가':''));
+  const cast=castInputs(edit,old?.cast??(preview?'윤서|주인공|잃어버린 기억을 찾아다니는 신입 수사관\n도하|조력자|밤마다 같은 꿈을 꾸는 사진가':''),{stored:old?.photos&&readPhotos?readPhotos(old.photos):null});
   fields.entry=field(edit,'처음 보는 분께 추천하는 순서',60,old?.entry||'1화부터 차례대로');
   const planned=premiereOf(old?.news),today=new Date(Date.now()+32400000).toISOString().slice(0,10);
   const date=field(edit,'다음 공개일 · 선택',10,planned?.date);date.type='date';date.min=today;date.value=planned?.date||'';
@@ -129,12 +144,12 @@ export function mountPromotion(parent,work,{preview=false,submit}){
   send.onclick=saveAction(send,message,async()=>{
    const data=read();
    if(!data.hook){fields.hook.focus();throw Error('한 줄 소개를 입력하세요.')}
-   cast.check();
+   await cast.check();
    if(date.value&&date.value<today){date.focus();throw Error('다음 공개일은 오늘 이후로 정해 주세요.')}
    if(date.value&&news.value.trim().length>premiereNote){news.focus();throw Error('공개일을 정하면 예고는 '+premiereNote+'자까지 쓸 수 있습니다.')}
    if(kind.value==='interview'&&!data.answer1&&!data.answer2){interview.open=true;fields.answer1.focus();throw Error('인터뷰에 한 가지 이상 답변해 주세요.')}
    if(!confirm('공개할 소개와 소식을 검토 요청할까요? 승인 전에는 기존 소개가 유지됩니다.'))return '검토 요청을 취소했습니다.';
-   await submit({...data,body:privateNote.value.trim(),kind:kind.value,workId:work.id});
+   await submit({...data,photos:cast.photos(),body:privateNote.value.trim(),kind:kind.value,workId:work.id});
    delete details.dataset.dirty;return '접수했습니다. 요청사항에서 진행 상태와 답변을 확인하세요.';
   });
   const canvas=node('canvas'),quote=node('p'),order=node('p'),people=node('div'),share=node('div',undefined,'studio-actions');
@@ -144,14 +159,14 @@ export function mountPromotion(parent,work,{preview=false,submit}){
   back.className='studio-jump';view.append(back);
   const notice=announce(view);
   function draw(){
-   const info=read(),draft=preview||!old||Object.keys(info).some(k=>info[k]!==old[k]);
+   const info=read(),draft=preview||!old||cast.edited()||Object.keys(info).some(k=>info[k]!==old[k]);
    poster(canvas,work,info,draft);canvas.setAttribute('aria-label',work.title+' · '+info.hook);
    counter.textContent=fields.hook.value.length+' / 60자';
    quote.textContent=info.point;order.textContent=[info.entry,newsText(info.news)].filter(Boolean).join(' · ');
-   const shown=castList(info.cast);people.replaceChildren(...(shown?[node('strong','등장인물'),shown]:[]));
+   const shown=castList(info.cast,cast.photos());people.replaceChildren(...(shown?[node('strong','등장인물'),shown]:[]));
    notice.textContent=draft?'검토 전 카드에는 미리보기 표시가 들어갑니다.':'승인된 소개입니다.';
   }
-  edit.oninput=draw;draw();
+  edit.oninput=draw;cast.box.addEventListener('castphotos',draw);draw();
   if(old?.pick){const note=node('p',picks[old.pick]+' · '+old.reason);view.insertBefore(note,canvas)}
   const address=preview?'':'https://sosoking.co.kr/?work='+encodeURIComponent(work.id);
   const copying=(title,write,done)=>button(title,async()=>{

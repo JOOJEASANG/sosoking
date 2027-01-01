@@ -59,6 +59,6 @@ test('five rating parts replace one exact section and preserve unrelated live ru
  assert.equal(checkRules(next,old),'apply');assert.equal(checkRules(next,next),'unchanged');assert.equal(checkRules(next,old.replace(fs.readFileSync('scripts/flix-creator-works.rules','utf8'),()=>'')),'apply');
  assert.throws(()=>checkRules(next,old+'\n// unknown edit'),/differ/);assert.throws(()=>checkRules(next.replace('value <= 5; }','value <= 6; }'),old),/differ/)});
 
-test('characters in introductions change two exact lines and preserve unrelated live rules',()=>{const next=fs.readFileSync('firestore.rules','utf8'),old=beforeCast(next);assert.notEqual(next,old);assert.doesNotMatch(old,/'cast'/);assert.equal(beforeCast(old),old);
+test('characters in introductions change exact lines and one section and preserve unrelated live rules',()=>{const next=fs.readFileSync('firestore.rules','utf8'),old=beforeCast(next);assert.notEqual(next,old);assert.doesNotMatch(old,/'cast'/);assert.equal(beforeCast(old),old);
  assert.equal(checkRules(next,old),'apply');assert.equal(checkRules(next,next),'unchanged');assert.equal(checkRules(next,beforeFiveParts(old)),'apply');
- assert.throws(()=>checkRules(next,old+'\n// unknown edit'),/differ/);assert.throws(()=>checkRules(next.replace("d.get('cast',''),620","d.get('cast',''),62000"),old),/differ/)});
+ assert.throws(()=>checkRules(next,old+'\n// unknown edit'),/differ/);assert.throws(()=>checkRules(next.replace('allow get: if flixAdmin() || resource.data.public == true','allow get: if true'),old),/differ/);assert.throws(()=>checkRules(next.replace("d.get('cast',''),620","d.get('cast',''),62000"),old),/differ/)});

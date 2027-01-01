@@ -50,7 +50,7 @@ function applyLiveGenres(items){
    const text=detailIntroduction(w),synopsis=confirmedSynopsis(w);
    hook.textContent=synopsis?.text===text?synopsis.label+' · '+text:text;
    const story=node.closest('#seoWorkContent')?.querySelector('[data-live-story]');
-   if(story)showStory(story,w);
+   if(story)showStory(story,w,id=>import('./cloud-catalog.js').then(m=>m.readCastPhotos(id)));
   }
  }
  search?.dispatchEvent(new Event('input'));

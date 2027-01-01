@@ -105,3 +105,6 @@ html body a.public-header-search[href]{display:grid;place-items:center;flex:none
 .story-cast li p{margin:0!important;line-height:1.55;word-break:keep-all}
 .story-cast b{color:#fff;margin-right:8px}
 .story-cast span{color:#9ce7d5;font-size:14px}
+.story-cast .has-photo{display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:12px;align-content:center}
+.story-cast .has-photo img{grid-row:1/span 2;width:72px;height:72px;object-fit:cover;border-radius:10px;background:#1d2738}
+.story-cast .has-photo p:only-of-type{grid-row:1/span 2;align-self:center}

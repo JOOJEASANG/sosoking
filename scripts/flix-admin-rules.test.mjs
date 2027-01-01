@@ -192,6 +192,28 @@ test('studio tickets preserve concurrent requests, verify ownership at publicati
  assert.equal((await getDoc(doc(admin,'flixOperations','v'+live.revision))).exists(),true);
  assert.equal((await getDoc(doc(creator,path))).data().state,'published');
 });
+test('character photos stay private until the operator publishes the request',async()=>{
+ const channel='UC'+'p'.repeat(22),admin=adminDb(),creator=studioUser('photoA'),other=studioUser('photoB'),guest=env.unauthenticatedContext().firestore(),image='data:image/jpeg;base64,'+'A'.repeat(39000);
+ await setDoc(doc(admin,'flixCreatorRoles','photoA'),roleRecord(channel));
+ const base=JSON.parse(fs.readFileSync('public/flix/catalog.json'))[0];base.sourceChannelId=channel;base.hidden=false;
+ const cat=doc(admin,'flixPublic','catalog'),rev=(await getDoc(cat)).data()?.revision||0;
+ await setDoc(cat,{json:JSON.stringify([base]),revision:rev+1,updatedAt:serverTimestamp()});
+ const input={kind:'story',workId:base.id,hook:'소개',cast:'윤서||\n도하||',photos:[image,'']},c=studioContext(creator,'photoA',channel),photo=(db,id)=>doc(db,'flixStudioPhotos',id);
+ for(const photos of [['https://example.com/a.jpg'],['data:image/svg+xml;base64,AAAA'],[image+'A'.repeat(2000)],Array(7).fill(image),['',7]])await assertFails(sendTicket(c,{...input,photos}));
+ await assertSucceeds(sendTicket(c,input));
+ const id=(await getDocs(ownRequests(creator,'uid','photoA'))).docs[0].id;
+ assert.deepEqual((await assertSucceeds(getDoc(photo(creator,id)))).data().photos,input.photos);await assertSucceeds(getDoc(photo(admin,id)));
+ for(const db of [guest,other])await assertFails(getDoc(photo(db,id)));
+ await assertFails(getDocs(query(collection(admin,'flixStudioPhotos'),limit(5))));
+ // No photos without a new request of one's own, and no early or changed publication.
+ const loose={uid:'photoA',photos:[image],public:false,createdAt:serverTimestamp()};
+ await assertFails(setDoc(photo(creator,'9999999999998-'+'L'.repeat(20)),loose));await assertFails(setDoc(photo(creator,id),loose));await assertFails(setDoc(photo(creator,id),{public:true},{merge:true}));
+ await assertFails(setDoc(photo(admin,id),{public:true},{merge:true}));await assertFails(deleteDoc(photo(creator,id)));
+ await assertSucceeds(reviewTicket(studioContext(admin,'owner'),await getDoc(doc(admin,'flixStudioRequests',id)),{state:'published',reply:'승인',pick:'',reason:''}));
+ assert.equal(JSON.parse((await getDoc(cat)).data().json)[0].creatorStory.photos,id);
+ assert.deepEqual((await assertSucceeds(getDoc(photo(guest,id)))).data().photos,input.photos);
+ await assertFails(setDoc(photo(admin,id),{photos:[]},{merge:true}));
+});
 test('collaboration needs public opt-in, admin forwarding, designated creator response and isolated aggregates',async()=>{
  const ch='UC'+'k'.repeat(22),id='c'.repeat(36),admin=adminDb(),sender=studioUser('sender'),creator=studioUser('inbox'),outsider=studioUser('unrelated');
  await setDoc(doc(admin,'flixCreatorRoles','inbox'),roleRecord(ch));

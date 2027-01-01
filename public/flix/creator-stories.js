@@ -13,6 +13,8 @@ const castPerson=p=>Object.fromEntries(Object.entries(castFields).map(([k,n])=>[
 const castPeople=rows=>rows.map(castPerson).filter(p=>p.name).slice(0,castMax);
 export const castText=rows=>castPeople(rows).map(p=>[p.name,p.role,p.about].join('|')).join('\n');
 export const castOf=text=>typeof text==='string'?castPeople(text.split('\n').map(line=>{const [name,role,about]=line.split('|');return {name,role,about}})):[];
+export const photoId=value=>/^[0-9]{13}-[A-Za-z0-9]{20}$/.test(value||'')?value:'';
+export const photoData=value=>typeof value==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(value)?value:'';
 export const storyText=d=>({...Object.fromEntries(Object.entries(storyFields).map(([k,n])=>[k,clean(d?.[k],n)])),cast:castText(castOf(d?.cast))});
 export const monthOf=(time=Date.now())=>new Date(time+32400000).toISOString().slice(0,7);
 // A dated notice is kept inside the reviewed news text as "2027-01-15 공개 예정 · 설명".
@@ -33,7 +35,7 @@ export function getStory(work,now=Date.now()){
  const pick=Object.hasOwn(picks,s.pick)&&(s.pick!=='month'||s.month===monthOf(now))?s.pick:'';
  const text=storyText(s),dated=premiereOf(text.news);
  if(dated&&dated.date<koreanDay(now))text.news='';
- return {...text,pick,reason:pick?clean(s.reason,180):'',profile:/^[a-f0-9-]{36}$/.test(s.profile||'')?s.profile:''};
+ return {...text,photos:text.cast?photoId(s.photos):'',pick,reason:pick?clean(s.reason,180):'',profile:/^[a-f0-9-]{36}$/.test(s.profile||'')?s.profile:''};
 }
 export function reviewedStory(work,request,selection,profile='',now=Date.now()){
  if(!work||work.hidden||!request.channelId||work.sourceChannelId!==request.channelId||work.id!==request.workId)throw Error('공개 작품과 인증 채널을 다시 확인하세요.');
@@ -42,7 +44,7 @@ export function reviewedStory(work,request,selection,profile='',now=Date.now()){
  if(!s.hook)throw Error('한 줄 소개가 필요합니다.');
  if(selection.pick&&!Object.hasOwn(picks,selection.pick))throw Error('선정 항목을 확인하세요.');
  if(selection.pick&&!clean(selection.reason,180))throw Error('선정 이유를 입력하세요.');
- return {...s,channelId:work.sourceChannelId,profile,
+ return {...s,photos:s.cast?photoId(selection.photos):'',channelId:work.sourceChannelId,profile,
   pick:selection.pick||'',reason:selection.pick?clean(selection.reason,180):'',
   month:selection.pick==='month'?monthOf(now):''};
 }

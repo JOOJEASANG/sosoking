@@ -372,3 +372,12 @@ html body .register-problems a[href]{display:block;min-height:0;margin:0;padding
 .cast-person label{margin:6px 0}
 .cast-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:0 10px}
 .cast-editor>small{margin-left:6px}
+.story-cast .has-photo{display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:12px;align-content:center}
+.story-cast .has-photo img{grid-row:1/span 2;width:72px;height:72px;object-fit:cover;border-radius:10px;background:#1d2738}
+.story-cast .has-photo p:only-of-type{grid-row:1/span 2;align-self:center}
+.cast-photo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.cast-photo>img,.cast-photo>span{width:72px;height:72px;border-radius:10px;object-fit:cover;background:#101623}
+.cast-photo>span{display:grid;place-items:center;border:1px dashed #64718a;color:#b4bfd1;font-size:13px}
+.cast-photo>[hidden]{display:none}
+.cast-photo>small{flex-basis:100%;color:#ffb4b4}
+.cast-photo>small:empty{display:none}
