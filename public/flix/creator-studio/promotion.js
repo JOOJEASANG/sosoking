@@ -1,5 +1,6 @@
 import {classificationText} from '../classification.js';
-import {getStory,joinPremiere,newsText,premiereNote,premiereOf,storyText,storyFields,questions,picks,reactions} from '../creator-stories.js';
+import {castList} from '../creator-display.js';
+import {castFields,castMax,castOf,castText,getStory,joinPremiere,newsText,premiereNote,premiereOf,storyText,storyFields,questions,picks,reactions} from '../creator-stories.js';
 export function node(tag,text,cls){
  const el=document.createElement(tag);
  if(text!==undefined)el.textContent=text;
@@ -62,9 +63,40 @@ export function pinnedComment(work,address){
  const count=work.episodes.length,news=newsText(getStory(work)?.news);
  return [count>1?'▶ 1화부터 순서대로 이어보기 (총 '+count+'개 영상)':'▶ 소소킹에서 작품 정보와 함께 보기',address,news?'다음 소식: '+news:''].filter(Boolean).join('\n');
 }
+// Up to six people, each with a name and, if wanted, a role and one line about them.
+export function castInputs(parent,text){
+ const box=node('details',undefined,'cast-editor'),list=node('div'),count=node('small'),rows=[];
+ const add=button('+ 등장인물 추가');
+ box.append(node('summary','등장인물 소개 · 선택'),node('p','결말이나 반전은 적지 않는 것이 좋습니다. 최대 '+castMax+'명까지 작품 화면에 표시합니다.'),list,add,count);
+ const changed=()=>box.dispatchEvent(new Event('input',{bubbles:true}));
+ function refresh(){
+  rows.forEach((row,i)=>{
+   row.title.textContent='등장인물 '+(i+1);row.remove.setAttribute('aria-label','등장인물 '+(i+1)+' 지우기');
+   for(const [key,label] of [['name','이름'],['role','역할'],['about','소개']])row[key].setAttribute('aria-label','등장인물 '+(i+1)+' '+label);
+  });
+  add.hidden=rows.length>=castMax;count.textContent=rows.length+' / '+castMax+'명';
+ }
+ function append(person={}){
+  const card=node('section',undefined,'cast-person'),row={card,title:node('strong'),remove:button('지우기')},head=node('div'),pair=node('div',undefined,'cast-pair');
+  head.append(row.title,row.remove);card.append(head,pair);
+  row.name=field(pair,'이름',castFields.name,person.name,'예) 윤서');
+  row.role=field(pair,'역할 · 선택',castFields.role,person.role,'예) 주인공 · 기억 수사관');
+  row.about=field(card,'한 줄 소개 · 선택',castFields.about,person.about,'예) 잃어버린 기억을 찾아다니는 신입 수사관',2);
+  row.remove.onclick=()=>{rows.splice(rows.indexOf(row),1);card.remove();refresh();changed();(rows.at(-1)?.name||add).focus()};
+  rows.push(row);list.append(card);refresh();return row;
+ }
+ add.onclick=()=>append().name.focus();
+ castOf(text).forEach(append);box.open=rows.length>0;refresh();parent.append(box);
+ const people=()=>rows.map(r=>({name:r.name.value,role:r.role.value,about:r.about.value}));
+ return {
+  read:()=>castText(people()),
+  // A person with a role or a line but no name would silently disappear, so ask for the name.
+  check(){const i=people().findIndex(p=>!p.name.trim()&&(p.role.trim()||p.about.trim()));if(i>=0){box.open=true;rows[i].name.focus();throw Error('등장인물 '+(i+1)+'의 이름을 입력하세요.')}},
+ };
+}
 export function mountPromotion(parent,work,{preview=false,submit}){
  const old=getStory(work),details=node('details',undefined,'studio-promo');
- details.append(node('summary','작품 소개 · 홍보 카드'));
+ details.append(node('summary','작품 소개 · 등장인물 · 홍보 카드'));
  parent.append(details);
  let mounted=false;
  details.addEventListener('toggle',()=>{
@@ -77,6 +109,7 @@ export function mountPromotion(parent,work,{preview=false,submit}){
   fields.hook=field(edit,'한 줄 소개',storyFields.hook,old?.hook||(preview?'도시가 잠든 시간, 잃어버린 기억을 찾아 떠나는 두 사람.':''),'결말을 밝히지 않는 한 문장',2);
   edit.append(counter);
   fields.point=field(edit,'관전 포인트',150,old?.point,'어떤 장면을 눈여겨보면 좋을까요?',3);
+  const cast=castInputs(edit,old?.cast??(preview?'윤서|주인공|잃어버린 기억을 찾아다니는 신입 수사관\n도하|조력자|밤마다 같은 꿈을 꾸는 사진가':''));
   fields.entry=field(edit,'처음 보는 분께 추천하는 순서',60,old?.entry||'1화부터 차례대로');
   const planned=premiereOf(old?.news),today=new Date(Date.now()+32400000).toISOString().slice(0,10);
   const date=field(edit,'다음 공개일 · 선택',10,planned?.date);date.type='date';date.min=today;date.value=planned?.date||'';
@@ -92,10 +125,11 @@ export function mountPromotion(parent,work,{preview=false,submit}){
   const jump=button('홍보 카드 미리보기 ↓',()=>view.scrollIntoView({block:'start'}));
   jump.className='studio-jump';edit.prepend(jump);
   const message=announce(edit);
-  const read=()=>storyText({...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value])),news:joinPremiere(date.value,news.value.trim())});
+  const read=()=>storyText({...Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value])),news:joinPremiere(date.value,news.value.trim()),cast:cast.read()});
   send.onclick=saveAction(send,message,async()=>{
    const data=read();
    if(!data.hook){fields.hook.focus();throw Error('한 줄 소개를 입력하세요.')}
+   cast.check();
    if(date.value&&date.value<today){date.focus();throw Error('다음 공개일은 오늘 이후로 정해 주세요.')}
    if(date.value&&news.value.trim().length>premiereNote){news.focus();throw Error('공개일을 정하면 예고는 '+premiereNote+'자까지 쓸 수 있습니다.')}
    if(kind.value==='interview'&&!data.answer1&&!data.answer2){interview.open=true;fields.answer1.focus();throw Error('인터뷰에 한 가지 이상 답변해 주세요.')}
@@ -103,9 +137,9 @@ export function mountPromotion(parent,work,{preview=false,submit}){
    await submit({...data,body:privateNote.value.trim(),kind:kind.value,workId:work.id});
    delete details.dataset.dirty;return '접수했습니다. 요청사항에서 진행 상태와 답변을 확인하세요.';
   });
-  const canvas=node('canvas'),quote=node('p'),order=node('p'),share=node('div',undefined,'studio-actions');
+  const canvas=node('canvas'),quote=node('p'),order=node('p'),people=node('div'),share=node('div',undefined,'studio-actions');
   canvas.width=1200;canvas.height=675;canvas.setAttribute('role','img');
-  view.append(node('h3','공유용 홍보 카드'),canvas,quote,order,share);
+  view.append(node('h3','공유용 홍보 카드'),canvas,quote,order,people,share);
   const back=button('소개 문구 수정 ↑',()=>{fields.hook.focus();fields.hook.scrollIntoView({block:'center'})});
   back.className='studio-jump';view.append(back);
   const notice=announce(view);
@@ -114,6 +148,7 @@ export function mountPromotion(parent,work,{preview=false,submit}){
    poster(canvas,work,info,draft);canvas.setAttribute('aria-label',work.title+' · '+info.hook);
    counter.textContent=fields.hook.value.length+' / 60자';
    quote.textContent=info.point;order.textContent=[info.entry,newsText(info.news)].filter(Boolean).join(' · ');
+   const shown=castList(info.cast);people.replaceChildren(...(shown?[node('strong','등장인물'),shown]:[]));
    notice.textContent=draft?'검토 전 카드에는 미리보기 표시가 들어갑니다.':'승인된 소개입니다.';
   }
   edit.oninput=draw;draw();

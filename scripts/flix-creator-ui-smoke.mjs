@@ -31,6 +31,9 @@ try{
    appendInterview(section,{},'답변 없는 작품');
    appendInterview(section,{answer2:'마지막 열차를 눈여겨보세요.',body:'비공개'},'밤의 우편국');
   });
+  // Characters: shown only when there are any, and as plain text.
+  const people=await page.evaluate(async()=>{const {castList,showStory}=await import('/creator-display.js'),box=document.createElement('div'),id='UC'+'a'.repeat(22);showStory(box,{sourceChannelId:id,creatorStory:{channelId:id,hook:'소개',cast:'<img src=x>|주인공|'+'가'.repeat(60)+'\n도하'}});document.querySelector('#detail').append(box);return [castList(''),box.querySelectorAll('.story-cast li').length,box.querySelectorAll('img').length,document.documentElement.scrollWidth<=innerWidth+1]});
+  assert.deepEqual(people,[null,2,0,true]);
   assert.equal(await page.locator('#studio-interviews summary').count(),1);
   await page.getByText('밤의 우편국',{exact:true}).click();
   assert.equal(await page.locator('#studio-interviews p').innerText(),'마지막 열차를 눈여겨보세요.');
@@ -82,6 +85,12 @@ try{
  await page.getByLabel('한 줄 소개',{exact:true}).fill('별이 사라진 날');
  assert.notEqual(await canvas.evaluate(el=>el.toDataURL()),original);
  const soon=new Date(Date.now()+32400000+86400000).toISOString().slice(0,10);await page.getByLabel('다음 공개일 · 선택',{exact:true}).fill(soon);assert.match(await page.locator('.studio-proof').textContent(),/공개 예정/);
+ // Characters: add, edit, remove, up to six, with the public look shown beside the form.
+ const promo=page.locator('.studio-promo').first(),proof=promo.locator('.studio-proof .story-cast li');assert.equal(await proof.count(),2);
+ await promo.getByRole('button',{name:'+ 등장인물 추가'}).click();await promo.getByLabel('등장인물 3 이름',{exact:true}).fill('하람');await promo.getByLabel('등장인물 3 역할',{exact:true}).fill('라이벌');
+ assert.match(await proof.nth(2).textContent(),/하람라이벌/);await promo.getByRole('button',{name:'등장인물 1 지우기',exact:true}).click();assert.equal(await proof.count(),2);assert.equal(await promo.getByLabel('등장인물 2 이름',{exact:true}).inputValue(),'하람');
+ for(let i=0;i<4;i++)await promo.getByRole('button',{name:'+ 등장인물 추가'}).click();assert.ok(await promo.getByRole('button',{name:'+ 등장인물 추가'}).isHidden());assert.match(await promo.locator('.cast-editor').textContent(),/6 \/ 6명/);assert.equal(await proof.count(),2);
+ if(process.env.TOOL_SHOTS)for(const width of [390,1280]){await page.setViewportSize({width,height:900});await promo.screenshot({path:process.env.TOOL_SHOTS+'/cast-'+width+'.png'})}
  assert.ok(await page.getByRole('button',{name:'유튜브 고정 댓글 복사'}).isVisible());if(process.env.TOOL_SHOTS)await page.locator('.studio-promo').first().screenshot({path:process.env.TOOL_SHOTS+'/promo.png'});
  assert.ok(await page.getByRole('button',{name:'소개 검토 요청'}).isDisabled());
  const [cardFile]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'PNG 저장'}).click()]);
@@ -380,7 +389,7 @@ try{
   assert.equal(await page.evaluate(()=>window.adminFixture.records.flixPublic.catalog.json),catalog,'asking never changes the public list');await page.close();
  }
  const single=await openCreators(sampleRecords(),{path:'?tab=channels&channel='+channelOf('d'),width:1280,youtube});
- assert.deepEqual(await single.locator('.roster-row h3').allTextContents(),['d 제작자']);const name=await single.locator('.roster-row h3').boundingBox(),side=await single.locator('.roster-tools').boundingBox();assert.ok(side.x>name.x+name.width&&side.y<name.y+name.height,'buttons sit beside the name on a wide screen');
+ assert.deepEqual(await single.locator('.roster-row h3').allTextContents(),['d 제작자']);const [name,side]=await single.evaluate(()=>['.roster-row h3','.roster-tools'].map(q=>document.querySelector(q).getBoundingClientRect().toJSON()));assert.ok(side.x>name.x+name.width&&side.y<name.y+name.height,'buttons sit beside the name on a wide screen');
  await single.getByRole('button',{name:'전체 제작자 보기',exact:true}).click();assert.doesNotMatch(single.url(),/channel=/);assert.ok(await single.locator('.roster-groups').isVisible());await single.close();
  const records=await openCreators(sampleRecords(),{path:'?tab=claims'});assert.equal(await records.locator('.roster-groups [data-group=applied]').getAttribute('aria-pressed'),'true');await records.close();
  const roles=await openCreators(sampleRecords(),{path:'?tab=roles'});assert.ok(await roles.locator('#creatorRecords').evaluate(x=>x.open&&x===x.parentElement.firstElementChild));assert.equal(await roles.locator('#creatorRecords .approval-list:visible h2').textContent(),'제작자 공간 권한');await roles.close();

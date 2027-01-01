@@ -100,3 +100,8 @@ html body a.public-header-search[href]{display:grid;place-items:center;flex:none
 .public-header .public-header-search+.public-header-cta{margin-left:0}
 @media(max-width:400px){.public-header-inner:has(.public-header-search){flex-wrap:wrap;gap:6px 8px}.public-header-inner:has(.public-header-search) .public-brand{flex:1 1 90px}}
 .seo-page [data-live-hook]{word-break:keep-all;overflow-wrap:anywhere}
+.story-cast{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px;list-style:none;margin:8px 0 14px;padding:0}
+.story-cast li{min-width:0;margin:0;padding:10px 12px;border:1px solid #3b4b60;border-radius:10px;background:#10182680;overflow-wrap:anywhere}
+.story-cast li p{margin:0!important;line-height:1.55;word-break:keep-all}
+.story-cast b{color:#fff;margin-right:8px}
+.story-cast span{color:#9ce7d5;font-size:14px}

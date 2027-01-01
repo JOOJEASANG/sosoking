@@ -160,9 +160,14 @@ test('studio tickets preserve concurrent requests, verify ownership at publicati
  const base=JSON.parse(fs.readFileSync('public/flix/catalog.json'))[0];base.sourceChannelId=channel;base.hidden=false;
  const cat=doc(admin,'flixPublic','catalog'),rev=(await getDoc(cat)).data().revision;
  await setDoc(cat,{json:JSON.stringify([base]),revision:rev+1,updatedAt:serverTimestamp()});
- const ticket={kind:'story',workId:base.id,hook:'공개할 소개',point:'새로운 단서',body:'운영자 전용 메모'};
+ const ticket={kind:'story',workId:base.id,hook:'공개할 소개',point:'새로운 단서',cast:'윤서|주인공|기억을 찾는 수사관',body:'운영자 전용 메모'};
  const c=studioContext(creator,'studioA',channel),a=studioContext(admin,'owner');
  await assertFails(sendTicket(studioContext(other,'studioB',channel),ticket));
+ // Pages opened before this update send no characters; too much text or another type is refused.
+ const raw=change=>{const key=String(9999999999999-Date.now())+'-'+'C'.repeat(20),b=writeBatch(creator),d={uid:'studioA',channelId:channel,workId:base.id,kind:'story',body:'',hook:'소개',point:'',entry:'',news:'',answer1:'',answer2:'',state:'pending',reply:'',inbox:'',profile:'',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),...change};b.set(doc(creator,'flixStudioReceipts','studioA'),{id:key,at:serverTimestamp()});b.set(doc(creator,'flixStudioRequests',key),d);return {done:b.commit(),key}};
+ for(const cast of ['가'.repeat(621),['윤서'],null])await assertFails(raw({cast}).done);
+ const before=raw({});await assertSucceeds(before.done);
+ await env.withSecurityRulesDisabled(async c=>{await deleteDoc(doc(c.firestore(),'flixStudioRequests',before.key));await deleteDoc(doc(c.firestore(),'flixStudioReceipts','studioA'))});
  await assertSucceeds(sendTicket(c,ticket));
  await assertFails(sendTicket(c,ticket));
  const own=await assertSucceeds(getDocs(ownRequests(creator,'uid','studioA')));
@@ -183,7 +188,7 @@ test('studio tickets preserve concurrent requests, verify ownership at publicati
  await assertSucceeds(reviewTicket(a,first,params));
  await assert.rejects(reviewTicket(a,first,params),/변경/);
  const live=(await getDoc(cat)).data();
- assert.equal(JSON.parse(live.json)[0].creatorStory.hook,ticket.hook);assert.ok(!live.json.includes(ticket.body));
+ assert.equal(JSON.parse(live.json)[0].creatorStory.hook,ticket.hook);assert.equal(JSON.parse(live.json)[0].creatorStory.cast,ticket.cast);assert.ok(!live.json.includes(ticket.body));
  assert.equal((await getDoc(doc(admin,'flixOperations','v'+live.revision))).exists(),true);
  assert.equal((await getDoc(doc(creator,path))).data().state,'published');
 });

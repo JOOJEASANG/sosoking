@@ -3,7 +3,7 @@ import {getFirestore,doc,collection,query,where,orderBy,documentId,limit,startAf
 import {getAuth,signInWithPopup,GoogleAuthProvider} from 'firebase/auth';
 import {memberApp} from './flix-admin-session.mjs';
 import {mountPartnership} from './flix-studio-requests.mjs';
-import {appendInterview} from '../public/flix/creator-display.js';
+import {appendInterview,castList} from '../public/flix/creator-display.js';
 import {getStory,picks,socialUrl} from '../public/flix/creator-stories.js';
 import {firebaseApp} from './flix-firebase-client.mjs';
 import {creatorChannel} from './flix-approval-plan.mjs';
@@ -42,6 +42,13 @@ const metrics=works.length?await readRecommendations().catch(()=>null):null,metr
  if(w.id===extra.lead)card.append(el('small','대표작'));
  if(story?.pick)card.append(el('small',picks[story.pick]));
  card.append(el('strong',w.displayTitle||w.title),el('small',[classificationText(w),w.status,w.episodes.length+'회'].filter(Boolean).join(' · ')));if(thumb){const stats=el('small',youtubeCountDisplay(metricIndex,thumb).replace('YouTube ','YouTube 대표 영상 · '));stats.className='muted';card.append(stats)}if(story?.hook)card.append(el('p',story.hook));grid.append(card)}if(!works.length)grid.append(empty(catalogAvailable?'현재 공개된 작품이 없습니다.':'작품 목록을 불러오지 못했습니다.'));
+ let casts;
+ for(const work of works){
+  const list=castList(getStory(work)?.cast);if(!list)continue;
+  if(!casts){casts=publicSection(root,'studio-cast','등장인물');nav.append(link('등장인물','#studio-cast'))}
+  const box=el('details');box.open=!casts.querySelector('details');
+  box.append(el('summary',work.displayTitle||work.title),list);casts.append(box);
+ }
  let interviews;
  for(const work of works){
   const story=getStory(work);

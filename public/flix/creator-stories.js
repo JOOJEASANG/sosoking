@@ -6,7 +6,14 @@ export const requestKinds={story:'작품 소개·홍보',update:'휴재·완결�
 export const requestStates={pending:'접수',reviewing:'검토 중',completed:'처리 완료',published:'소개 공개',declined:'반려',forwarded:'제작자 검토 중',accepted:'제안 수락',passed:'제안 거절'};
 export const clean=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
 export const storyFields={hook:60,point:150,entry:60,news:120,answer1:300,answer2:300};
-export const storyText=d=>Object.fromEntries(Object.entries(storyFields).map(([k,n])=>[k,clean(d?.[k],n)]));
+// Characters are kept as one text with a line per person: "이름|역할|소개".
+export const castFields={name:20,role:20,about:60},castMax=6;
+const castPart=(value,max)=>typeof value==='string'?value.replace(/[|\s]+/g,' ').trim().slice(0,max).trim():'';
+const castPerson=p=>Object.fromEntries(Object.entries(castFields).map(([k,n])=>[k,castPart(p[k],n)]));
+const castPeople=rows=>rows.map(castPerson).filter(p=>p.name).slice(0,castMax);
+export const castText=rows=>castPeople(rows).map(p=>[p.name,p.role,p.about].join('|')).join('\n');
+export const castOf=text=>typeof text==='string'?castPeople(text.split('\n').map(line=>{const [name,role,about]=line.split('|');return {name,role,about}})):[];
+export const storyText=d=>({...Object.fromEntries(Object.entries(storyFields).map(([k,n])=>[k,clean(d?.[k],n)])),cast:castText(castOf(d?.cast))});
 export const monthOf=(time=Date.now())=>new Date(time+32400000).toISOString().slice(0,7);
 // A dated notice is kept inside the reviewed news text as "2027-01-15 공개 예정 · 설명".
 const premiereForm=/^(\d{4}-\d{2}-\d{2}) 공개 예정(?: · (.*))?$/s,koreanDay=now=>new Date(now+32400000).toISOString().slice(0,10);

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {getStory,reviewedStory,socialUrl} from '../public/flix/creator-stories.js';
+import {castMax,castOf,castText,getStory,reviewedStory,socialUrl,storyText} from '../public/flix/creator-stories.js';
 import {weeklyReports,weekStart,publishReports} from './flix-studio-reports.mjs';
 import {dayOf,dayLabel} from './flix-stats-core.mjs';
-import {checkRules,beforeConsentHandover} from './flix-rules-guard.mjs';
+import {checkRules,beforeCast,beforeConsentHandover} from './flix-rules-guard.mjs';
 import {generateSeo} from './flix-seo.mjs';
 const channel='UC'+'a'.repeat(22);
 const work={id:'work-one',sourceChannelId:channel,title:'작품'};
@@ -24,6 +24,17 @@ test('reviewed story is bound to a public work and only contains publishable fie
  assert.equal(getStory({...work,creatorStory:story},now).pick,'month');
  assert.equal(getStory({...work,creatorStory:story},Date.parse('2026-12-31T15:00:00Z')).pick,'');
  assert.equal(getStory({...work,sourceChannelId:'another',creatorStory:story}),null);
+});
+test('characters keep name, role and one line, within the limits, and only reach the public story once reviewed',()=>{
+ assert.deepEqual(castOf('윤서|주인공|기억을 찾는 수사관\n도하||\n|이름 없음|버림'),[{name:'윤서',role:'주인공',about:'기억을 찾는 수사관'},{name:'도하',role:'',about:''}]);
+ for(const bad of [undefined,null,'',7,['윤서'],'\n\n||'])assert.deepEqual(castOf(bad),[]);
+ // A separator or a line break typed inside a value never creates another person.
+ assert.equal(castText([{name:'가|나\n다',role:' 주 인공 ',about:'한\n줄'},{name:' ',role:'이름 없음'}]),'가 나 다|주 인공|한 줄');
+ const full=castText(Array.from({length:9},()=>({name:'가'.repeat(30),role:'나'.repeat(30),about:'다'.repeat(90)})));
+ assert.equal(castOf(full).length,castMax);assert.equal(full.length,617);assert.equal(storyText({cast:full}).cast,full);
+ const story=reviewedStory(work,{...ticket,cast:'윤서|주인공|'},{},'',now);
+ assert.equal(getStory({...work,creatorStory:story},now).cast,'윤서|주인공|');
+ assert.equal(getStory({...work,creatorStory:{channelId:channel,hook:'예전 소개'}},now).cast,'');
 });
 test('profile links retain only approved profile paths and drop query parameters',()=>{
  assert.equal(socialUrl('https://www.instagram.com/mychannel/?ref=tracking'),'https://www.instagram.com/mychannel/');
@@ -78,13 +89,13 @@ test('SEO uses confirmed compilations, unique synopsis and an external first act
   const ep=read('episode/1');
   assert.match(ep,/YouTube에서 보기 · 1화/);assert.doesNotMatch(ep,/소소킹에서 1화 시청하기/);
   assert.match(read('episode/2'),/소소킹에서 2화 시청하기/);
-  w.creatorStory=reviewedStory(w,{...ticket,hook:'<태그>',answer1:'<script>bad</script>'},{pick:'award',reason:'기억에 남는 서사'});
-  generateSeo(dir,[w]);assert.match(read(''),/소소킹 선정 우수작/);assert.doesNotMatch(read(''),/<script>bad|비공개 메모/);
+  w.creatorStory=reviewedStory(w,{...ticket,hook:'<태그>',answer1:'<script>bad</script>',cast:'<b>윤서|주인공|기억을 찾는 <script>bad'},{pick:'award',reason:'기억에 남는 서사'});
+  generateSeo(dir,[w]);assert.match(read(''),/소소킹 선정 우수작/);assert.match(read(''),/<h3>등장인물<\/h3><ul class="story-cast"><li><p><b>&lt;b&gt;윤서<\/b><span>주인공<\/span>/);assert.doesNotMatch(read(''),/<script>bad|비공개 메모/);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
 test('migration requires exact studio changes and unchanged legacy rules',()=>{
  const rules=fs.readFileSync('firestore.rules','utf8').replace(/  \/\/ BEGIN DAILY NEW WORK BUDGET\n[\s\S]*?  \/\/ END DAILY NEW WORK BUDGET\n/,'').replace(fs.readFileSync('scripts/flix-genre-settings.rules','utf8'),'').replace(fs.readFileSync('scripts/flix-youtube-refresh.rules','utf8'),''),service=fs.readFileSync('scripts/flix-studio-services.rules','utf8');
- const old=beforeConsentHandover(rules).replace(service,'').replace('&& validStudioExtras(d) && studioText(d.bio,1500)','&& studioText(d.bio,1500)')
+ const old=beforeConsentHandover(beforeCast(rules)).replace(service,'').replace('&& validStudioExtras(d) && studioText(d.bio,1500)','&& studioText(d.bio,1500)')
  .replace("'channel','video','extra','updatedAt'","'channel','video','updatedAt'").replace("'channel','video','extra','catalogName'","'channel','video','catalogName'");
  assert.equal(checkRules(rules,old),'apply');
  assert.throws(()=>checkRules(rules,old+'\n// foreign change'));

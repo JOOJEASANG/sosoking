@@ -400,11 +400,12 @@ service cloud.firestore {
      && (d.kind in ['story','pick','interview'] ? d.hook.size()>0 : d.body.size()>0);
    }
    function validRequest(d) {
-    return d.keys().hasOnly(['uid','channelId','workId','kind','body','hook','point','entry','news','answer1','answer2','state','reply','createdAt','updatedAt','inbox','profile'])
+    return d.keys().hasOnly(['uid','channelId','workId','kind','body','hook','point','entry','news','answer1','answer2','cast','state','reply','createdAt','updatedAt','inbox','profile'])
      && d.uid == request.auth.uid && studioChannel(d.channelId) && d.state == 'pending'
      && d.inbox == '' && d.reply == '' && d.createdAt == request.time && d.updatedAt == request.time
      && studioText(d.hook,60) && studioText(d.point,150) && studioText(d.entry,60) && studioText(d.news,120)
      && studioText(d.answer1,300) && studioText(d.answer2,300) && studioText(d.body,1000)
+     && studioText(d.get('cast',''),620)
      && (d.kind == 'partner' ? partner(d) : creatorRequest(d));
    }
    allow get: if flixAdmin() || owns() || myInbox();
