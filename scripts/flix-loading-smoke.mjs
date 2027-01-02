@@ -45,7 +45,7 @@ async function visit({width=390,address='/',history=null,login=false,direct=true
   const name=route.request().postDataJSON().documents[0];state.reads.push(name.split('/').at(-1));
   // Long enough for the placeholder to be painted, as on a real connection.
   await wait(350);
-  const fields=lists[name.split('/').at(-1)];
+  const fields=name.includes('/flixWorkRatings/')?Object.fromEntries(Object.entries({count:12,story:54,visual:57,art:50,craft:48,fun:55}).map(([key,n])=>[key,{integerValue:String(n)}])):lists[name.split('/').at(-1)];
   await route.fulfill({json:[fields?{found:{name,fields}}:{missing:name}]}).catch(()=>{});
  });
  await page.route('https://www.youtube.com/iframe_api',route=>route.fulfill({contentType:'text/javascript',body:`window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class{constructor(id,o){setTimeout(()=>o.events.onReady(),0)}getCurrentTime(){return 0}getDuration(){return 802}getPlayerState(){return 2}destroy(){}}};window.onYouTubeIframeAPIReady();`}));
@@ -69,10 +69,11 @@ try{
   const box=await page.locator('#catalogLoading .loading-main').boundingBox();assert.ok(box.x>=0&&box.x+box.width<=screen.width,'placeholder fits '+name(screen));
   await settled(state);
   assert.equal(await page.locator('html').getAttribute('data-loading'),null);assert.ok(await page.locator('#catalogLoading').isHidden());
+  if(screen.address===watch)assert.match(await page.locator('#ratingValue').innerText(),/4\.4 \/ 5 · 12명/,'the average arrives '+name(screen));
   if(screen.resume)assert.ok(await page.locator('#resumeShortcut').isVisible());
   const shifts=await page.evaluate(()=>window.shifts),total=shifts.reduce((sum,[value])=>sum+value,0);
   assert.ok(total<.03,'nothing jumps '+name(screen)+' '+JSON.stringify(shifts));
-  assert.deepEqual(state.reads.sort(),['catalog','genreSettings','recommendations'],'one read per list '+name(screen));
+  assert.deepEqual(state.reads.sort(),['catalog','genreSettings','recommendations',...(screen.address===watch?[first.id]:[])].sort(),'one read per list, and the rating of an opened work '+name(screen));
   // Guests never download the sign-in code or the full database client, and no module twice.
   assert.ok(!state.own.some(p=>/member-auth|cloud-live/.test(p)),name(screen));
   const modules=state.own.filter(p=>p.endsWith('.js'));assert.equal(new Set(modules).size,modules.length,'a module was fetched twice: '+modules.filter((p,i)=>modules.indexOf(p)!==i));

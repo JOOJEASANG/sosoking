@@ -37,6 +37,8 @@ export function ratingDelta(aggregate,old,vote){
  if(!Number.isSafeInteger(count)||count<0)throw Error('평점 데이터 오류');
  return next;
 }
+/** Averages are shown to viewers from this many votes on, so that one score never stands for a whole work. */
+export const RATING_PUBLIC_MIN=5;
 export function ratingAverage(totals){return totals.count?partKeys.reduce((n,k)=>n+totals[k],0)/partKeys.length/totals.count:0}
 
 // Do not repeat a series name already embedded in its episode title.

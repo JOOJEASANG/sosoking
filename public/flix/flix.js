@@ -419,7 +419,7 @@ function applyCatalog(data,{authoritative=true}={}){
  }else renderList();
  return true;
 }
-installMemberExperience(localLibrary,data=>applyLibrary(data));
+installMemberExperience(localLibrary,data=>applyLibrary(data),id=>cloudClient().then(m=>m.readWorkRating(id)));
 const narrowClasses=matchMedia('(max-width: 640px)');
 function renderClassificationFilters(){
  classOptions=secondaryGenreOptions(catalog);
