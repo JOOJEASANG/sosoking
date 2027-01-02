@@ -719,6 +719,87 @@ service cloud.firestore {
     && get(/databases/$(database)/documents/flixCreatorReviews/$(request.auth.uid)).data.publicId == id;
   }
   // END FLIX CREATOR LEAVE
+  // BEGIN FLIX CREATOR INVITES
+  // A private link mailed to the address a channel published. Whoever holds its code answers for the channel:
+  // declining needs no account, agreeing opens one creator space once. Every record of it is written together.
+  function inviteCode(uid) {
+   return getAfter(/databases/$(database)/documents/flixCreatorClaims/$(uid)).data.code;
+  }
+  function inviteBefore(uid) {
+   return get(/databases/$(database)/documents/flixCreatorInvites/$(inviteCode(uid))).data;
+  }
+  function inviteAfter(uid) {
+   return getAfter(/databases/$(database)/documents/flixCreatorInvites/$(inviteCode(uid))).data;
+  }
+  function takesInvite(uid, channel) {
+   return verifiedGoogle() && request.auth.uid == uid
+    && inviteBefore(uid).state in ['open','declined'] && inviteBefore(uid).channelId == channel
+    && inviteAfter(uid).state == 'accepted' && inviteAfter(uid).updatedAt == request.time
+    && !(get(/databases/$(database)/documents/flixCreatorOutreach/$(channel)).data.state in ['declined','withdrawn']);
+  }
+  match /flixCreatorInvites/{code} {
+   function stateOnly() {
+    return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','updatedAt'])
+     && request.resource.data.updatedAt == request.time;
+   }
+   allow get: if true;
+   allow list: if flixAdmin() && request.query.limit <= 30;
+   allow create: if flixAdmin() && code.matches('^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$')
+    && request.resource.data.keys().hasAll(['channelId','name','state','createdAt','updatedAt'])
+    && request.resource.data.keys().hasOnly(['channelId','name','state','createdAt','updatedAt'])
+    && studioChannel(request.resource.data.channelId)
+    && studioText(request.resource.data.name,120) && request.resource.data.name.size() > 0
+    && request.resource.data.state == 'open'
+    && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+   allow update: if flixAdmin() && stateOnly() && resource.data.state == 'declined'
+    && request.resource.data.state in ['open','closed'];
+   allow update: if stateOnly() && resource.data.state == 'open' && request.resource.data.state == 'declined';
+   allow update: if stateOnly() && request.resource.data.state == 'accepted'
+    && takesInvite(request.auth.uid, resource.data.channelId) && inviteCode(request.auth.uid) == code
+    && getAfter(/databases/$(database)/documents/flixCreatorRoles/$(request.auth.uid)).data.enabled == true
+    && getAfter(/databases/$(database)/documents/flixCreatorRoles/$(request.auth.uid)).data.channelId == resource.data.channelId
+    && getAfter(/databases/$(database)/documents/flixCreatorChannels/$(resource.data.channelId)).data.ownerUid == request.auth.uid
+    && getAfter(/databases/$(database)/documents/flixCreatorConsent/$(resource.data.channelId)).data.state == 'agreed'
+    && getAfter(/databases/$(database)/documents/flixCreatorConsent/$(resource.data.channelId)).data.uid == request.auth.uid;
+   allow delete: if flixAdmin();
+  }
+  match /flixCreatorClaims/{uid} {
+   allow create,update: if takesInvite(uid, request.resource.data.key)
+    && request.resource.data.keys().hasAll(['key','url','code','state','updatedAt'])
+    && request.resource.data.keys().hasOnly(['key','url','code','state','updatedAt'])
+    && request.resource.data.url == 'https://www.youtube.com/channel/' + request.resource.data.key
+    && request.resource.data.state == 'approved' && request.resource.data.updatedAt == request.time;
+  }
+  match /flixCreatorRoles/{uid} {
+   allow create,update: if takesInvite(uid, request.resource.data.channelId)
+    && request.resource.data.keys().hasOnly(['channelId','name','enabled','updatedAt'])
+    && request.resource.data.name == inviteBefore(uid).name
+    && request.resource.data.enabled == true && request.resource.data.updatedAt == request.time
+    && (resource == null || resource.data.channelId == request.resource.data.channelId);
+  }
+  match /flixCreatorChannels/{channelId} {
+   allow update: if takesInvite(request.auth.uid, channelId)
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerUid','updatedAt'])
+    && resource.data.ownerUid in ['', request.auth.uid] && request.resource.data.ownerUid == request.auth.uid
+    && request.resource.data.updatedAt == request.time;
+   // The operator disconnects an account from a channel only together with closing its creator space.
+   allow update: if flixAdmin()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerUid','updatedAt'])
+    && resource.data.ownerUid != '' && request.resource.data.ownerUid == '' && request.resource.data.updatedAt == request.time
+    && getAfter(/databases/$(database)/documents/flixCreatorRoles/$(resource.data.ownerUid)).data.enabled == false;
+  }
+  match /flixCreatorConsent/{channelId} {
+   allow create,update: if takesInvite(request.auth.uid, channelId)
+    && request.resource.data.keys().hasAll(['channelId','uid','name','state','termsVersion','agreedAt','updatedAt','processedAt'])
+    && request.resource.data.keys().hasOnly(['channelId','uid','name','state','termsVersion','agreedAt','updatedAt','processedAt'])
+    && request.resource.data.channelId == channelId && request.resource.data.uid == request.auth.uid
+    && request.resource.data.name == inviteBefore(request.auth.uid).name
+    && request.resource.data.state == 'agreed' && request.resource.data.termsVersion == 1
+    && request.resource.data.agreedAt == request.time && request.resource.data.updatedAt == request.time
+    && request.resource.data.processedAt == null
+    && (resource == null || resource.data.state == 'agreed');
+  }
+  // END FLIX CREATOR INVITES
   // BEGIN FLIX CREATOR TOOLS
   // One optional row per consenting browser, day and work (or channel). Single rows are never readable.
   match /flixYoutubeVisits/{id} {

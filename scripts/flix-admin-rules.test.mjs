@@ -83,6 +83,38 @@ test('a waiting applicant may apply again after a moment, never decide or touch 
  await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'flixCreatorChannels',channel),{name:'y',url:again.url,ownerUid:'',updatedAt:new Date()}));
  await assertSucceeds(setDoc(outreach(admin),ready));await assertFails(getDoc(outreach(maker)));
 });
+test('a mailed link opens one creator space once, for its own channel, and declining needs no account',async()=>{
+ const who=uid=>env.authenticatedContext(uid,{email_verified:true,firebase:{sign_in_provider:'google.com'}}).firestore(),admin=env.authenticatedContext('owner').firestore(),guest=env.unauthenticatedContext().firestore(),channel='UC'+'v'.repeat(22),foreign='UC'+'w'.repeat(22),now=serverTimestamp(),uuid=n=>'cccccccc-cccc-4ccc-8ccc-'+String(n).padStart(12,'0');
+ const invite=(db,code)=>doc(db,'flixCreatorInvites',code),open=(id,name='v 제작자')=>({channelId:id,name,state:'open',createdAt:now,updatedAt:now});
+ const seed=(id,state='sent',owner='')=>env.withSecurityRulesDisabled(async c=>{const db=c.firestore();await setDoc(doc(db,'flixCreatorChannels',id),{name:'v 제작자',url:'https://www.youtube.com/channel/'+id,ownerUid:owner,updatedAt:new Date()});await setDoc(doc(db,'flixCreatorOutreach',id),{name:'v',state,note:'x',updatedAt:new Date()})});
+ const accept=(db,uid,code,id,change={})=>{const b=writeBatch(db),skip=change.skip||[],put=(key,ref,value,merge)=>{if(!skip.includes(key))b.set(ref,{...value,...change[key]},merge?{merge:true}:{})};
+  put('invite',invite(db,code),{state:'accepted',updatedAt:now},true);put('claim',doc(db,'flixCreatorClaims',uid),{key:id,url:'https://www.youtube.com/channel/'+id,code,state:'approved',updatedAt:now});
+  put('role',doc(db,'flixCreatorRoles',uid),{channelId:id,name:'v 제작자',enabled:true,updatedAt:now});put('channel',doc(db,'flixCreatorChannels',id),{ownerUid:uid,updatedAt:now},true);
+  put('consent',doc(db,'flixCreatorConsent',id),{channelId:id,uid,name:'v 제작자',state:'agreed',termsVersion:1,agreedAt:now,updatedAt:now,processedAt:null});return b.commit()};
+ await seed(channel);await seed(foreign);const a=who('invite-a'),b=who('invite-b');
+ await assertFails(setDoc(invite(a,uuid(1)),open(channel)));await assertFails(setDoc(invite(admin,'short'),open(channel)));await assertFails(setDoc(invite(admin,uuid(1)),{...open(channel),state:'accepted'}));
+ for(const n of [1,2,3,4])await assertSucceeds(setDoc(invite(admin,uuid(n)),open(channel)));
+ await assertSucceeds(getDoc(invite(guest,uuid(1))));await assertFails(getDocs(query(collection(a,'flixCreatorInvites'),limit(30))));await assertSucceeds(getDocs(query(collection(admin,'flixCreatorInvites'),where('state','==','declined'),orderBy(documentId()),limit(30))));
+ // Nothing may be left out, added or aimed at someone else's channel.
+ for(const key of ['invite','claim','role','channel','consent'])await assertFails(accept(a,'invite-a',uuid(1),channel,{skip:[key]}),key);
+ await assertFails(accept(a,'invite-a',uuid(9),channel),'unknown code');await assertFails(accept(a,'invite-a',uuid(1),foreign),'another channel');await assertFails(accept(a,'invite-b',uuid(1),channel),'another account');
+ for(const change of [{role:{name:'다른 이름'}},{role:{extra:1}},{claim:{url:'https://www.youtube.com/channel/'+foreign}},{channel:{name:'바꿈'}},{channel:{ownerUid:'invite-b'}},{consent:{state:'withdrawn'}},{consent:{uid:'invite-b'}},{invite:{channelId:foreign}}])await assertFails(accept(a,'invite-a',uuid(1),channel,change),JSON.stringify(change));
+ await assertFails(accept(guest,'invite-a',uuid(1),channel));await assertFails(accept(env.authenticatedContext('invite-a',{email_verified:false,firebase:{sign_in_provider:'google.com'}}).firestore(),'invite-a',uuid(1),channel));await assertFails(accept(env.authenticatedContext('invite-a',{email_verified:true,firebase:{sign_in_provider:'anonymous'}}).firestore(),'invite-a',uuid(1),channel));
+ // A refusal the operator recorded stops every link of that channel.
+ await seed(channel,'declined');await assertFails(accept(a,'invite-a',uuid(1),channel));await seed(channel);
+ // Declining: one field, one direction, no account.
+ await assertFails(setDoc(invite(guest,uuid(1)),{state:'declined',name:'x',updatedAt:now},{merge:true}));await assertFails(setDoc(invite(guest,uuid(1)),{state:'closed',updatedAt:now},{merge:true}));await assertFails(setDoc(invite(guest,uuid(1)),{state:'accepted',updatedAt:now},{merge:true}));
+ await assertSucceeds(setDoc(invite(guest,uuid(1)),{state:'declined',updatedAt:now},{merge:true}));await assertFails(setDoc(invite(guest,uuid(1)),{state:'open',updatedAt:now},{merge:true}));
+ await assertSucceeds(setDoc(invite(guest,uuid(3)),{state:'declined',updatedAt:now},{merge:true}));await assertSucceeds(setDoc(invite(admin,uuid(3)),{state:'closed',updatedAt:now},{merge:true}));await assertFails(accept(a,'invite-a',uuid(3),channel),'closed');
+ // A changed mind still counts, once.
+ await assertSucceeds(accept(a,'invite-a',uuid(1),channel));await assertSucceeds(getDoc(doc(a,'flixCreatorConsent',channel)));await assertFails(setDoc(invite(guest,uuid(1)),{state:'declined',updatedAt:now},{merge:true}));
+ await assertFails(accept(b,'invite-b',uuid(1),channel),'used');await assertFails(accept(b,'invite-b',uuid(2),channel),'owned by another account');
+ await assertSucceeds(setDoc(invite(admin,uuid(5)),open(foreign)));await assertFails(accept(a,'invite-a',uuid(5),foreign),'one account, one channel');
+ // The operator disconnects the account together with its role; the real creator can then take a new link.
+ const ref=doc(admin,'flixCreatorChannels',channel),close=()=>{const w=writeBatch(admin);w.set(doc(admin,'flixCreatorRoles','invite-a'),{channelId:channel,name:'v 제작자',enabled:false,updatedAt:now});w.set(ref,{ownerUid:'',updatedAt:now},{merge:true});return w.commit()};
+ await assertFails(setDoc(ref,{ownerUid:'',updatedAt:now},{merge:true}));await assertFails(setDoc(doc(a,'flixCreatorChannels',channel),{ownerUid:'',updatedAt:now},{merge:true}));await assertSucceeds(close());
+ await assertFails(accept(a,'invite-a',uuid(1),channel),'the old link stays used');await assertSucceeds(accept(b,'invite-b',uuid(2),channel));
+});
 test('channel claims cannot self approve and channel work is not public',async()=>{const admin=env.authenticatedContext('owner').firestore(),user=env.authenticatedContext('claim-user',{email_verified:true,firebase:{sign_in_provider:'google.com'}}).firestore(),guest=env.unauthenticatedContext().firestore(),claim=db=>doc(db,'flixCreatorClaims','claim-user'),channel='UC'+'z'.repeat(22);const d={key:'@test',url:'https://www.youtube.com/@test',code:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',state:'pending',updatedAt:serverTimestamp()};await assertSucceeds(setDoc(claim(user),d));await assertFails(getDoc(claim(guest)));await assertFails(setDoc(claim(user),{...d,state:'approved'}));await assertFails(setDoc(doc(user,'flixCreatorRoles','claim-user'),{channelId:channel,name:'test',enabled:true,updatedAt:serverTimestamp()}));await assertSucceeds(setDoc(claim(admin),{state:'approved',updatedAt:serverTimestamp()},{merge:true}))});
 
 // The operator's list of creators adds no permission of its own: every query and record it sends must already be allowed.

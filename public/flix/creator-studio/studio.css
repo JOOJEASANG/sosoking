@@ -68,6 +68,24 @@ html[data-workspace=admin] #status:not(:empty){position:sticky;top:8px;z-index:5
 .roster-parts button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:6px 10px;font-size:14px}
 .roster-parts button[aria-pressed=true]{background:#2f3645;border-color:#8791a8;color:#fff}
 .roster-missing{color:#ffbcc8}
+.roster-news{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:0 0 12px;padding:10px 12px;border:1px solid #62ac92;border-radius:6px;background:#1c2f29}
+.roster-news[hidden]{display:none}
+.roster-news p{margin:0;min-width:0;font-size:14px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+.roster-news button{flex:none;min-height:44px;margin:0}
+/* The one-button answer behind the link of the first mail. */
+/* Only the two answers stand on that page; the same login is behind the first one. */
+html[data-answering] :is(.creator-rights-access,#login){display:none}
+#body .creator-invite{max-width:680px;padding:18px}
+.creator-invite h2{font-size:21px;line-height:1.4;word-break:keep-all}.creator-invite h2:focus{outline:none}
+.creator-invite h3{margin:16px 0 6px;font-size:16px}
+#body .creator-invite :is(p,li){font-size:14px;line-height:1.7;word-break:keep-all}
+.creator-invite ul{margin:8px 0 14px;padding-left:20px}
+.creator-invite .invite-works{padding:0;list-style:none}
+#body .invite-works a{display:flex;align-items:center;min-height:44px;color:#9fd9ff;overflow-wrap:anywhere}
+.creator-invite small{display:block;margin:0 0 12px;font-size:13px;line-height:1.6;color:#c0c6d2;word-break:keep-all}
+#body .creator-invite button{min-height:48px}
+#body .creator-invite .invite-decline{display:block;width:100%;margin:6px 0;border:1px solid #59606e;background:transparent;color:#e5e8f0;font-size:15px}
+.creator-invite .invite-message{color:#ffbcc8}.creator-invite .invite-message:empty{display:none}
 .roster-reply{grid-column:1/-1;margin:8px 0 0;padding:10px 12px;border-left:3px solid #7fd1a6;border-radius:4px;background:#1d2b27;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
 .roster-reply p{margin:0 0 4px;white-space:pre-line;color:#eef6f1}.roster-reply small{display:block;color:#b7c8c0}.roster-reply a{display:inline-flex;align-items:center;min-height:44px;margin:6px 0 0}
 .roster-find{display:flex;gap:6px;margin-bottom:10px}

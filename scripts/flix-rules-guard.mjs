@@ -25,6 +25,9 @@ export const beforeCast=rules=>hasCast(rules)?rules.replace(castKey,()=>"'answer
 const claimRetry="(resource == null || (resource.data.state in ['declined','pending'] && request.time >= resource.data.updatedAt + duration.value(30,'s')));\n   allow update: if flixAdmin() && resource.data.state == 'pending'\n";
 export const beforeClaimRetry=rules=>rules.replace(claimRetry,()=>claimRetry.replace("in ['declined','pending']","== 'declined'"));
 export function checkRules(proposed,live){const p=normalize(proposed),l=normalize(live);if(p===l)return 'unchanged';
+ // Answers through the mailed link: remove exactly this section, then verify the earlier baselines.
+ const invites=read('./flix-creator-invites.rules');
+ if(invites&&p.split(invites).length===2){checkRules(p.replace(invites,()=>''),l.replace(invites,()=>''));return 'apply';}
  // Applying again while waiting: undo exactly this change, then verify the earlier baselines.
  if(p.split(claimRetry).length===2){checkRules(beforeClaimRetry(p),beforeClaimRetry(l));return 'apply';}
  // Characters in work introductions: undo exactly this change, then verify the earlier baselines.

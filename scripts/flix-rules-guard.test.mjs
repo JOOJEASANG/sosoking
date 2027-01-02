@@ -66,3 +66,7 @@ test('characters in introductions change exact lines and one section and preserv
 test('applying again while waiting changes one exact condition and preserves unrelated live rules',()=>{const next=fs.readFileSync('firestore.rules','utf8'),old=beforeClaimRetry(next);assert.notEqual(next,old);assert.equal(beforeClaimRetry(old),old);assert.match(old,/resource\.data\.state == 'declined' && request\.time/);
  assert.equal(checkRules(next,old),'apply');assert.equal(checkRules(next,next),'unchanged');assert.equal(checkRules(next,beforeCast(old)),'apply');
  assert.throws(()=>checkRules(next,old+'\n// unknown edit'),/differ/);assert.throws(()=>checkRules(next.replace("['declined','pending']","['declined','pending','approved']"),old),/differ/)});
+
+test('answers through the mailed link add one exact section and preserve unrelated live rules',()=>{const next=fs.readFileSync('firestore.rules','utf8'),section=fs.readFileSync('scripts/flix-creator-invites.rules','utf8'),old=next.replace(section,()=>'');assert.equal(next.split(section).length,2);
+ assert.equal(checkRules(next,old),'apply');assert.equal(checkRules(next,next),'unchanged');assert.equal(checkRules(next,beforeClaimRetry(old)),'apply');
+ assert.throws(()=>checkRules(next,old+'\n// unknown edit'),/differ/);assert.throws(()=>checkRules(next.replace("inviteBefore(uid).state in ['open','declined']","inviteBefore(uid).state in ['open','declined','accepted']"),old),/differ/)});
