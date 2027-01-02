@@ -17,7 +17,7 @@ export async function acceptInvitation(db,uid,code,{channelId,name}){
  await batch.commit();
 }
 const failed=e=>e?.code==='permission-denied'?'이 링크로 처리하지 못했습니다. 이미 사용했거나 이 계정이 다른 채널에 연결되어 있을 수 있습니다. 받은 메일에 답장해 주시면 바로 도와드리겠습니다.':'처리하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.';
-export function mountInvitation(root,{db,code,invitation,works=[],user=null,login,live=()=>true,onAccepted}){
+export function mountInvitation(root,{db,code,invitation,works=[],user=null,otherChannel=false,login,live=()=>true,onAccepted}){
  const section=el('section',undefined,'channel-consent creator-invite'),message=el('p',undefined,'invite-message');message.setAttribute('role','alert');section.id='creatorInvite';root.append(section);
  const button=(text,cls,run)=>{const b=el('button',text,cls);b.type='button';b.onclick=run;return b};
  const press=async(run)=>{const all=[...section.querySelectorAll('button')];for(const b of all)b.disabled=true;message.textContent='';try{await run()}catch(e){if(live())message.textContent=failed(e)}finally{for(const b of all)b.disabled=false}};
@@ -33,7 +33,9 @@ export function mountInvitation(root,{db,code,invitation,works=[],user=null,logi
    if(works.length){const list=el('ul',undefined,'invite-works');for(const w of works.slice(0,5)){const row=el('li'),a=el('a',w.displayTitle||w.title);a.href='/?work='+encodeURIComponent(w.id);a.target='_blank';a.rel='noopener';row.append(a);list.append(row)}if(works.length>5)list.append(el('li','외 '+(works.length-5)+'개'));section.append(list)}
    const terms=el('ul');for(const term of consentTerms)terms.append(el('li',term));
    section.append(el('h3','동의하시면'),el('p','버튼을 누르시면 현재와 앞으로 공개할 작품을 소소킹에서 소개하는 데 동의합니다. 작품 등록, 시청 통계, 홍보 카드를 쓸 수 있는 무료 제작자 공간도 바로 열립니다.'),terms);
-   if(user){
+   // One account holds one channel, so this one could only refuse.
+   if(user&&otherChannel)section.append(el('p','로그인한 계정'+(user.email?'('+user.email+')':'')+'은 이미 다른 채널의 제작자 계정입니다. 이 채널에 동의하시려면 다른 Google 계정으로 로그인해 주세요.','invite-account'),button('다른 Google 계정으로 동의하기','consent-agree',login));
+   else if(user){
     section.append(el('p','로그인한 계정: '+(user.email||'Google 계정')+' · 앞으로 이 계정으로 제작자 공간을 씁니다.','invite-account'),button('동의하고 제작자 공간 열기','consent-agree',()=>press(async()=>{await acceptInvitation(db,user.uid,code,invitation);if(live())await onAccepted()})));
    }else section.append(button('Google 로그인하고 동의하기','consent-agree',login),el('small','로그인 창이 열리지 않으면 크롬이나 사파리에서 이 링크를 열어 주세요. 만 14세 이상만 동의할 수 있습니다.'));
    section.append(button('소개를 원하지 않아요','invite-decline',()=>{
