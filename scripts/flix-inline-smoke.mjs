@@ -33,7 +33,8 @@ async function check([width,height,touch,inline]){
   // The next episode follows without leaving the full screen.
   await page.locator('#full').click();const full=()=>page.evaluate(()=>!!document.fullscreenElement||document.querySelector('#cinema').classList.contains('cinema-fallback'));await page.waitForFunction(()=>document.fullscreenElement||document.querySelector('#cinema').classList.contains('cinema-fallback'));
   await page.evaluate(()=>{window.mockPlayer.play();window.mockPlayer.end()});await made(3);assert.ok(await full(),'full screen kept '+name);
-  await page.keyboard.press('Escape');if(await full())await page.locator('#full').click();
+  // Leaving takes a moment; pressing the button meanwhile would open the full screen again.
+  await page.keyboard.press('Escape');
   await page.waitForFunction(()=>!document.fullscreenElement&&!document.querySelector('#cinema').classList.contains('cinema-fallback'));await page.waitForTimeout(120);
   s=await state();assert.ok(s.inList&&s.order===3&&s.wrap.bottom>0&&s.wrap.top<height,'back beside the current row '+name);
   await rows.nth(4).click();await made(4);await page.waitForTimeout(80);s=await state();if(height>=800)visible('upright episode');else assert.ok(s.inList&&s.order===4);

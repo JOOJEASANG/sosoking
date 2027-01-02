@@ -76,7 +76,7 @@ test('invisible notices and closed comments are told apart, and an outage keeps 
 test('an answer puts the creator first in the list',()=>{
  const work=l=>({id:l,title:l,creator:l,sourceChannelId:channel(l),addedAt:'2026-12-0'+(l.charCodeAt(0)-96),episodes:[]}),manual=new Map(['a','b'].map(l=>[channel(l),record()]));
  const replies=new Map([[channel('a'),{ids:['reply-first1'],at:now}],['status',{missing:[channel('a'),channel('b')],failed:[]}]]),{rows}=creatorRows({items:['a','b','c'].map(work),manual,replies});
- assert.deepEqual(rows.map(r=>[r.name,r.step.label,r.noticeMissing]),[['a','답글 도착',false],['c','소개를 알릴 차례',false],['b','댓글 안내문이 지워짐',true]]);
+ assert.deepEqual(rows.map(r=>[r.name,r.step.label]),[['a','답글 도착'],['c','소개를 알릴 차례'],['b','소개를 알릴 차례']]);
  manual.set(channel('b'),{...record(),method:'email'});assert.equal(creatorRows({items:[work('b')],manual,replies}).rows[0].step.label,'답장 기다리는 중','an email is not a missing comment');
  manual.set(channel('a'),record('agreed'));assert.equal(creatorRows({items:[work('a')],manual,replies}).rows[0].reply,null);
 });

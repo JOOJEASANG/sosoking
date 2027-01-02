@@ -13,16 +13,18 @@ import {declineSubmission,lookupVideos,publishSubmission} from './flix-creator-w
 import {videoRow} from './flix-creator-works.mjs';
 import {removeCreatorPlan} from './flix-moderation.mjs';
 import {saveCatalog} from './flix-studio-requests.mjs';
-import {confirmMail,earlyInviteMail,inviteCode,inviteLine,inviteMail,joinNote,shownNote,APPLIED_NOTE,CONFIRM_NOTE,REMOVED_NOTE,claimAddress,removedFromList,boardGroups,boardGuides,boardTab,consentOf,creatorRows,matchesCreator,videoOwners} from './flix-creator-rows.mjs';
+import {INVITES} from './flix-creator-invite.mjs';
+import {confirmMail,earlyInviteMail,inviteCode,inviteLine,inviteMail,inviteUrl,joinNote,shownNote,APPLIED_NOTE,CONFIRM_NOTE,REMOVED_NOTE,claimAddress,removedFromList,boardGroups,boardGuides,boardTab,consentOf,creatorRows,matchesCreator,videoOwners} from './flix-creator-rows.mjs';
 
 const el=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(text,run,cls='')=>{const b=el('button',text,cls);b.type='button';b.onclick=run;return b};
-const paths={social:'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z M12 8.3a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4z M17 6.9v.2',confirm:'M3 5h18v14H3z M3.5 6l8.5 7 8.5-7',invite:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c0-4 4-6 8-6 M18 14v6 M15 17h6',ask:'M4 5h16v11H9l-5 4z M8 9h8 M8 12h5',answer:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',verify:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',review:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',record:'M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4',video:'M12 5v14 M5 12h14',work:'M4 5h16v14H4z M4 9h16',watch:'M8 5v14l11-7z',channel:'M3 6h18v12H3z M10 9.5l4.5 2.5-4.5 2.5z',drop:'M6 6l12 12 M18 6L6 18',remove:'M5 7h14 M10 4h4 M7 7l1 13h8l1-13 M10 11v5 M14 11v5',stop:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M6 6l12 12',open:'M9 5h10v10 M19 5L8 16 M5 9v10h10',reload:'M20 6v5h-5 M19 11a7.5 7.5 0 1 0 1 5'};
+const paths={social:'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z M12 8.3a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4z M17 6.9v.2',confirm:'M3 5h18v14H3z M3.5 6l8.5 7 8.5-7',invite:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c0-4 4-6 8-6 M18 14v6 M15 17h6',ask:'M4 5h16v11H9l-5 4z M8 9h8 M8 12h5',answer:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',verify:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',review:'M5 4h14v16H5z M8.5 12l2.5 2.5 4.5-5',record:'M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4',video:'M12 5v14 M5 12h14',work:'M4 5h16v14H4z M4 9h16',watch:'M8 5v14l11-7z',channel:'M3 6h18v12H3z M10 9.5l4.5 2.5-4.5 2.5z',drop:'M6 6l12 12 M18 6L6 18',remove:'M5 7h14 M10 4h4 M7 7l1 13h8l1-13 M10 11v5 M14 11v5',refuse:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M6 6l12 12',stop:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M6 6l12 12',open:'M9 5h10v10 M19 5L8 16 M5 9v10h10',reload:'M20 6v5h-5 M19 11a7.5 7.5 0 1 0 1 5'};
 function icon(name){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');
  for(const [key,value] of Object.entries({viewBox:'0 0 24 24','aria-hidden':'true',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round'}))svg.setAttribute(key,value);
  path.setAttribute('d',paths[name]);svg.append(path);return svg;
 }
+const NEWS_SEEN='sosoking.admin.agreedSeen';
 const millis=time=>time?.toMillis?.()||0;
 const day=ms=>ms?new Date(ms).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric'}):'';
 const when=ms=>new Date(ms).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'});
@@ -63,7 +65,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
  async function load(){
   board.replaceChildren(el('p','제작자 목록을 불러오는 중…','roster-guide'));
   try{
-   const [items,channels,manual,online,applications,claims,submissions,replies]=await Promise.all([readPublicCatalog({force:true}),all('flixCreatorChannels'),all('flixCreatorOutreach'),all('flixCreatorConsent'),all('flixSubmissions',where('kind','==','creator')),all('flixCreatorClaims',where('state','==','pending')),all(WORKS,where('state','==','pending')),
+   const [items,channels,manual,online,applications,claims,submissions,declines,replies]=await Promise.all([readPublicCatalog({force:true}),all('flixCreatorChannels'),all('flixCreatorOutreach'),all('flixCreatorConsent'),all('flixSubmissions',where('kind','==','creator')),all('flixCreatorClaims',where('state','==','pending')),all(WORKS,where('state','==','pending')),all(INVITES,where('state','==','declined')),
     // The list works without them; only the automatic answers are missing then.
     all('flixCreatorReplies').catch(()=>[])]);
    if(!active())return;
@@ -73,6 +75,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
    const [videos,texts]=await Promise.all([resolveApplicationVideos(pending.filter(a=>a.status==='pending'&&!known.has(a.videoId)).map(a=>a.videoId)),readReplyTexts(replies.flatMap(d=>d.data().ids||[]))]);
    if(!active())return;
    data={items,videos,applications:pending,channels:channels.map(d=>({...d.data(),id:d.id,at:millis(d.data().updatedAt)})),manual:new Map(manual.map(d=>[d.id,d.data()])),online:new Map(online.map(d=>[d.id,d.data()])),withdrawals:new Map(online.map(d=>[d.id,d])),replies:new Map(replies.map(d=>[d.id,d.data()])),texts,
+    declines:new Map(declines.map(d=>[d.data().channelId,{id:d.id,at:millis(d.data().updatedAt)}])),
     submissions:submissions.map(d=>({...d.data(),id:d.id,at:millis(d.data().createdAt),count:videoIds(d.data()).length})),
     claims:claims.map(d=>({...d.data(),id:d.id,at:millis(d.data().updatedAt),snap:d})),proofs:new Map(),resolved:new Map()};
    frame();render();void findNumbers(data);
@@ -102,11 +105,13 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   view.rows=el('div','','roster-rows');
   view.parts=el('nav','','roster-parts');view.parts.setAttribute('aria-label','내가 먼저 등록 구분');
   for(const [key,label] of [['todo','할 일'],['them','답장 기다리는 중'],['none','연락 안 함']]){const b=button('',()=>{part=key;shown=20;render()});b.dataset.part=key;b.append(el('span',label),el('b'));view.parts.append(b)}
-  board.replaceChildren(view.groups,view.guide,view.parts,view.find,view.rows);
+  view.news=el('div','','roster-news');view.news.hidden=true;
+  board.replaceChildren(view.news,view.groups,view.guide,view.parts,view.find,view.rows);
  }
  function render(){
   const {rows,finished}=creatorRows(data);
   for(const id of finished)void settle(id);
+  showNews(rows);
   if(scope&&!rows.some(row=>row.channelId===scope)){scope='';onUnscope(true)}
   if(!group)group=rows.some(row=>row.step.group==='applied')?'applied':'mine';
   onWaiting(rows.filter(row=>row.application).length);
@@ -132,6 +137,14 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   void fillContacts();
   if(focused){const row=[...view.rows.querySelectorAll('.roster-row')].find(x=>x.dataset.creator===focused);(row?.querySelector('[data-next]')||row?.querySelector('.roster-tools>*'))?.focus({preventScroll:true})}
  }
+ /** Spaces that opened by themselves are told once on this device, so an unexpected one is noticed. */
+ function showNews(rows){
+  const week=Date.now()-7*86400000;let seen=0;try{seen=Number(localStorage.getItem(NEWS_SEEN))||0}catch{}
+  const fresh=[...data.online.entries()].map(([id,c])=>({at:c.state==='agreed'?millis(c.agreedAt):0,row:rows.find(r=>r.channelId===id&&r.studio)})).filter(x=>x.row&&x.at>Math.max(seen,week));
+  view.news.hidden=!fresh.length||!!scope;if(view.news.hidden)return;
+  const ok=button('확인',()=>{try{localStorage.setItem(NEWS_SEEN,String(Math.max(...fresh.map(x=>x.at))))}catch{}view.news.hidden=true});
+  view.news.replaceChildren(el('p','새로 동의한 제작자 '+fresh.length+'명: '+fresh.map(x=>x.row.name).join(', ')+'. 제작자 공간이 열려 있습니다. 모르는 일이면 ‘기록’에서 끌 수 있습니다.'),ok);
+ }
  // Agreed and public, or refused: nobody has to close the application by hand.
  async function settle(id,status='reviewed'){
   data.applications.find(a=>a.id===id).status=status;
@@ -156,13 +169,11 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   head.append(el('h3',row.name||'채널 확인 필요'),state);
   const sent=!a&&row.consent==='waiting'&&row.record?.sentAt,since=[a?.kind==='submit'?submissionKinds[a.work]||'등록 신청':a?.kind==='studio'?(a.videos?'작품 등록 · 제작자 공간 신청':'제작자 공간 신청'):a?'작품 등록 신청':row.applied?'제작자가 신청':'',a?day(row.at):sent?day(millis(sent))+(row.record.method==='email'?' 이메일 보냄':socialSent(row.record)?' '+socialSent(row.record)+' 메시지 보냄':' 안내문 보냄'):''].filter(Boolean).join(' · ');
   if(since)info.append(el('span',since,'roster-since'));
-  if(row.noticeMissing)info.append(el('span','예전에 댓글로 남긴 안내문이 유튜브에 없습니다. 답글을 기다리지 말고 이메일로 다시 알리세요.','roster-missing'));
-  if(row.replyFailed)info.append(el('span','답글을 자동으로 확인할 수 없는 채널입니다. 직접 확인하세요.','roster-missing'));
   const works=row.works.length,title=a?.videoId?a.title||'영상 '+a.videoId:works?row.works[0].title+(works>1?' 외 '+(works-1)+'개':''):'',open=a?.kind==='submit'?'':a?.kind==='work'?a.live&&a.workId:works&&row.works[0].id;
   const text=a?.kind==='submit'?a.title+' · 영상 '+a.count+'개':a?.videoId?title+(a.videos?.length>1?' 외 '+(a.videos.length-1)+'개':'')+(a.live?' · 공개 중':''):works?'공개 중 '+works+'개 · '+title:a?a.url?decodeURI(a.url).replace('https://www.',''):'신청한 주소가 유튜브 채널과 맞지 않습니다':row.hidden.length?'숨긴 작품 '+row.hidden.length+'개':'공개 작품 없음';
   if(open){const link=el('a',text,'roster-public');link.href='/?work='+encodeURIComponent(open);link.target='_blank';link.rel='noopener';link.setAttribute('aria-label',text+' · 사이트에서 보기');link.append(icon('open'));info.append(link)}
   else info.append(el('span',text));
-  if(!['stopped','withdrawing'].includes(row.consent)&&(a?.kind!=='studio'||a.url)){const line=el('div','','roster-contacts');line.dataset.state='wait';line.textContent='연락처 찾는 중…';line.row=row;info.append(line)}
+  if(!row.declined&&!['stopped','withdrawing'].includes(row.consent)&&(a?.kind!=='studio'||a.url)){const line=el('div','','roster-contacts');line.dataset.state='wait';line.textContent='연락처 찾는 중…';line.row=row;info.append(line)}
   const tools=el('div','','roster-tools'),keys=[...toolKeys(row),...(!a&&row.step.group==='mine'?['remove']:[])];for(const key of keys)tools.append(tool(row,key));if(keys.length>5)tools.dataset.wide='';
   box.append(head,info,tools);
   if(row.reply)box.append(replyBox(row.reply));
@@ -189,7 +200,9 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
  }
  function toolKeys(row){
   const a=row.application;
+  if(row.declined&&!a)return ['refuse','channel','answer'];
   if(a?.kind==='submit')return ['review','channel'];
+  if(row.declined)return [a.videoId?'watch':'channel','drop'];
   const confirm=a?.invited||a?.proved||['stopped','withdrawing'].includes(row.consent)?[]:['confirm'];
   if(a?.videos)return ['verify',...confirm,'watch','video','drop'];
   if(a?.kind==='studio')return a.url?['verify',...confirm,'channel','drop']:['drop'];
@@ -203,7 +216,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
  /** The registration screen of this creator, with the applied video already picked. */
  const registerUrl=row=>'/admin/?channel='+encodeURIComponent(row.channelId)+(row.application?.videoId?'&pick='+row.application.videoId:'');
  function tool(row,key){
-  const a=row.application,label={ask:'이메일',social:'인스타',confirm:'확인 메일',invite:'공간 초대',answer:'답변 기록',verify:a?.invited?'승인':'번호 확인',review:'신청 확인',record:'기록',video:a||!row.works.length?'영상 등록':'영상 추가',work:'작품 열기',watch:'영상 보기',channel:'채널',drop:'제외',remove:'제거',stop:'공개 중단'}[key];
+  const a=row.application,label={ask:'이메일',social:'인스타',confirm:'확인 메일',invite:'공간 초대',answer:'답변 기록',verify:a?.invited?'승인':'번호 확인',review:'신청 확인',record:'기록',video:a||!row.works.length?'영상 등록':'영상 추가',work:'작품 열기',watch:'영상 보기',channel:'채널',drop:'제외',remove:'제거',stop:'공개 중단',refuse:row.works.length?'작품 내리기':'거절 기록'}[key];
   const address={video:row.registered&&registerUrl(row),work:'/admin/?work='+encodeURIComponent(row.hidden[0]?.id||''),watch:a?.videoId&&'https://www.youtube.com/watch?v='+a.videoId,channel:row.channelId?officialChannelLink(row.channelId):a?.url}[key];
   const item=address?el('a','','roster-tool'):button('',()=>run[key](row,item),'roster-tool');
   if(address){item.href=address;if(['watch','channel'].includes(key)){item.target='_blank';item.rel='noopener noreferrer'}}
@@ -218,6 +231,13 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   invite:(row,b)=>act(b,()=>openSpace(row)),
   confirm:(row,b)=>act(b,()=>openConfirm(row)),
   remove:(row,b)=>act(b,()=>removeCreator(row)),
+  refuse:(row,b)=>act(b,async()=>{
+   if(!confirm(row.works.length?'공개 중인 작품 '+row.works.length+'개를 숨기고 거절로 기록할까요? 작품 정보는 지우지 않습니다.':'거절로 기록할까요? 이 채널의 작품은 공개하지 않습니다.'))return;
+   await decide(row,'declined','전용 링크에서 거절함');
+   // Whoever refused does not wait for a creator space either.
+   for(const {application:x} of creatorRows(data).rows.filter(r=>r.channelId===row.channelId&&r.application?.kind==='studio')){if(!active())return;await setDoc(doc(db,'flixCreatorClaims',x.id),{state:'declined',updatedAt:serverTimestamp()},{merge:true});data.claims=data.claims.filter(c=>c.id!==x.id)}
+   if(!active())return;render();status(row.name+' · 거절로 기록했습니다.'+(row.works.length?' 작품을 모두 내렸습니다.':''));
+  }),
   answer:row=>openAnswer(row),record:row=>openAnswer(row),
   verify:(row,b)=>act(b,()=>openNumber(row)),
   review:(row,b)=>act(b,()=>openSubmission(row)),
@@ -258,6 +278,8 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
    if(!active())throw Error('로그인이 변경되었습니다.');
    if(fresh.exists()!==!!old||old&&!fresh.data().updatedAt.isEqual(old.updatedAt))throw Error('다른 화면에서 기록이 바뀌었습니다. 목록을 새로고침하세요.');
    const hide=stop?await channelHide(tx,db,row.channelId):null;hide?.write();
+   // The answer on the link is settled: refused for good, or open again because the creator said otherwise.
+   if(row.declined)tx.set(doc(db,INVITES,row.declined.id),{state:stop?'closed':'open',updatedAt:serverTimestamp()},{merge:true});
    tx.set(ref,{name:row.name.slice(0,120),state,method:state==='sent'?social?'other':'email':old?.method&&old.method!=='none'?old.method:'other',note:joinNote(old?.note,proof),promoPostedAt:old?.promoPostedAt||null,sentAt:state==='sent'?serverTimestamp():old?.sentAt||serverTimestamp(),updatedAt:serverTimestamp()});
    return hide;
   });
@@ -266,7 +288,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
    const owners=videoOwners(data.items);
    for(const x of data.applications)if(x.status==='pending'&&(owners.get(x.videoId)||data.videos.get(x.videoId))?.channelId===row.channelId)void settle(x.id,'declined');
   }
-  data.manual.set(row.channelId,(await getDocFromServer(ref)).data());
+  data.declines.delete(row.channelId);data.manual.set(row.channelId,(await getDocFromServer(ref)).data());
  }
 
  /** Deletes the works, keeps their originals from coming back and takes the creator off the list, all or nothing. */
@@ -310,7 +332,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
  function openAnswer(row){
   const agreed=row.consent==='agreed',stopped=['stopped','withdrawing'].includes(row.consent),memo=el('input'),label=el('label','답장 내용이나 메모 (선택)'),actions=el('div','','roster-answer-actions'),more=el('div','','studio-actions');
   memo.maxLength=350;memo.placeholder='나중에 증거가 됩니다';memo.autocomplete='off';label.append(memo);
-  const guide=el('p',agreed?'동의 완료로 기록되어 있습니다.':stopped?(row.works.length?'거절·철회로 기록되어 있지만 공개 중인 작품이 '+row.works.length+'개 남아 있습니다.':'거절·철회로 기록되어 있습니다. 작품은 공개하지 않습니다.')+(row.onlineStop?' 제작자가 온라인으로 철회했으므로, 다시 소개하려면 제작자가 온라인에서 다시 동의해야 합니다.':''):row.reply?'영상을 올린 채널이 직접 쓴 답글입니다. 내용을 읽고 누르세요. 답글 주소는 증거로 함께 저장됩니다.':'제작자가 보낸 이메일 답장이나 채널 이름으로 쓴 글을 직접 확인한 뒤 누르세요. 다른 사람이 보낸 답변은 동의가 아닙니다.');
+  const guide=el('p',row.declined?'제작자가 메일의 전용 링크에서 소개를 원하지 않는다고 답했습니다. 따로 다른 답을 받았을 때만 여기서 고치세요.':agreed?'동의 완료로 기록되어 있습니다.':stopped?(row.works.length?'거절·철회로 기록되어 있지만 공개 중인 작품이 '+row.works.length+'개 남아 있습니다.':'거절·철회로 기록되어 있습니다. 작품은 공개하지 않습니다.')+(row.onlineStop?' 제작자가 온라인으로 철회했으므로, 다시 소개하려면 제작자가 온라인에서 다시 동의해야 합니다.':''):row.reply?'영상을 올린 채널이 직접 쓴 답글입니다. 내용을 읽고 누르세요. 답글 주소는 증거로 함께 저장됩니다.':'제작자가 보낸 이메일 답장이나 채널 이름으로 쓴 글을 직접 확인한 뒤 누르세요. 다른 사람이 보낸 답변은 동의가 아닙니다.');
   const past=row.record?.note?el('p',day(millis(row.record.updatedAt))+' 기록\n'+shownNote(row.record.note),'roster-answer-past'):'';
   const {dialog,save,show}=openDialog(row.name+' · '+(agreed||stopped?'기록':'답변 기록'),guide,...(row.reply?[replyBox(row.reply)]:[]),...(past?[past]:[]),actions,label,more);
   const add=(text,state,done,{ask='',primary=false}={})=>{const b=button(text,async()=>{let saved=false;await save(async()=>{if(ask&&!confirm(ask))return false;await decide(row,state,memo.value);saved=true;return row.name+' · '+done});if(saved&&state==='agreed')await offerSpace(row.channelId)});if(primary)b.dataset.tone='primary';actions.append(b)};
@@ -319,7 +341,22 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   if(row.reply)add('아직 정해지지 않았어요 · 더 기다리기','waiting','답글을 확인했습니다. 새 답글이 오면 다시 보여드립니다.');
   if(row.consent==='none'&&!row.application)add('이메일을 보냈고 기다려요','sent','보낸 것으로 기록했습니다.');
   if(row.registered)more.append(button('자세한 기록',()=>{dialog.close();void openDetails(row,load).catch(e=>status(reason(e)))}));
+  if(row.studio)more.append(button('제작자 공간 끄기',()=>save(()=>closeSpace(row))));
   more.append(button('닫기',()=>dialog.close()));show();
+ }
+ /** For an account that turns out not to be the creator. The works and the consent stay as they are. */
+ async function closeSpace(row){
+  if(!confirm('‘'+row.name+'’ 제작자 공간을 끌까요?\n\n연결된 Google 계정으로는 더 이상 쓸 수 없고 공개 소개도 내립니다. 작품과 동의 기록은 그대로입니다. 진짜 제작자에게는 공간 초대를 다시 보낼 수 있습니다.'))return false;
+  const ref=doc(db,'flixCreatorChannels',row.channelId);
+  await runTransaction(db,async tx=>{
+   const channel=(await tx.get(ref)).data(),owner=channel?.ownerUid;if(!active())throw Error('로그인이 변경되었습니다.');if(!owner)throw Error('이미 꺼진 제작자 공간입니다. 목록을 새로고침하세요.');
+   const roleRef=doc(db,'flixCreatorRoles',owner),reviewRef=doc(db,'flixCreatorReviews',owner),[role,review]=await Promise.all([tx.get(roleRef),tx.get(reviewRef)]);
+   if(!role.exists())throw Error('연결된 계정을 확인하지 못했습니다.');
+   tx.set(roleRef,{...role.data(),enabled:false,updatedAt:serverTimestamp()});tx.set(ref,{...channel,ownerUid:'',updatedAt:serverTimestamp()});
+   if(review.data()?.approved){tx.delete(doc(db,'flixCreatorPublic',review.data().publicId));tx.set(reviewRef,{...review.data(),approved:false,reviewedAt:serverTimestamp()})}
+  });
+  const known=data.channels.find(c=>c.id===row.channelId);if(known)known.ownerUid='';
+  return row.name+' · 제작자 공간을 껐습니다.';
  }
  /** The records may have changed since they were shown. Whoever refused gets no notice. */
  async function readConsent(id){
@@ -348,18 +385,20 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   * Saved before the letter is shown: a link that was sent must always be recognised. The same creator keeps the same link.
   * Without an answer yet, the record only says that a letter is being prepared.
   */
- async function readInvite(row){
+ async function readInvite(row,wanted=crypto.randomUUID()){
   await askable(row.channelId);
   const ref=doc(db,'flixCreatorOutreach',row.channelId);await register(row);
   const code=await runTransaction(db,async tx=>{
-   const fresh=await tx.get(ref),old=fresh.exists()?fresh.data():null,consent=consentOf(old,data.online.get(row.channelId));
+   const [fresh,channel]=await Promise.all([tx.get(ref),tx.get(doc(db,'flixCreatorChannels',row.channelId))]),old=fresh.exists()?fresh.data():null,known=inviteCode(old),sent=known?await tx.get(doc(db,INVITES,known)):null,consent=consentOf(old,data.online.get(row.channelId));
    if(!active())throw Error('로그인이 변경되었습니다.');
    if(refusal(consent))throw Error(REFUSED);
-   const known=inviteCode(old);if(known)return known;
-   const made=crypto.randomUUID(),agreed=consent==='agreed',line=inviteLine(made);
+   const open=code=>tx.set(doc(db,INVITES,code),{channelId:row.channelId,name:channel.data().name||row.name.slice(0,120),state:'open',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+   // A link that opened a space or was closed is never used again; one from before the answer page starts to work with it.
+   if(known&&!sent.exists())open(known);if(known&&['open','declined'].includes(sent.data()?.state||'open'))return known;
+   const made=wanted,agreed=consent==='agreed',line=inviteLine(made),past=shownNote(old?.note);open(made);
    tx.set(ref,{name:row.name.slice(0,120),state:agreed?['agreed','agreedPromo'].includes(old?.state)?old.state:'agreed':old?.state||'ready',method:old?.method&&old.method!=='none'?old.method:agreed?'other':'none',
     // A creator taken off the list stays off it until a letter is really sent.
-    note:removedFromList(old)?joinNote(line,old.note):joinNote(old?old.note:row.confirming?CONFIRM_NOTE:'',line),promoPostedAt:old?.promoPostedAt||null,sentAt:old?.sentAt||(agreed?serverTimestamp():null),updatedAt:serverTimestamp()});
+    note:removedFromList(old)?joinNote(line,past):joinNote(old?past:row.confirming?CONFIRM_NOTE:'',line),promoPostedAt:old?.promoPostedAt||null,sentAt:old?.sentAt||(agreed?serverTimestamp():null),updatedAt:serverTimestamp()});
    return made;
   });
   data.manual.set(row.channelId,(await getDocFromServer(ref)).data());row.record=data.manual.get(row.channelId);row.consent=consentOf(row.record,data.online.get(row.channelId));return code;
@@ -373,7 +412,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   const [code,emails]=await Promise.all([readInvite(row),findPublicEmails(row.channelId)]);if(!active())return;
   const agreed=row.consent==='agreed',draft=(agreed?inviteMail:earlyInviteMail)(row.name,row.channelId,code),body=letter(draft.body),actions=el('div','','roster-answer-actions'),result=el('div','','roster-answer-actions'),note=el('p','','roster-guide');note.setAttribute('role','status');
   const copy=button(agreed?'내용 복사 · 받은 메일에 답장하기':'내용 복사',()=>copyText(body,note,agreed?'복사했습니다. 제작자가 보낸 메일에 답장으로 붙여넣으세요.':'복사했습니다. 메일에 붙여넣으세요.'));
-  const {dialog,save,show}=openDialog(row.name+' · 제작자 공간 초대',el('p',agreed?'이 메일을 보내면 제작자가 전용 링크로 로그인해 신청합니다. 번호 댓글은 필요 없고, 신청이 오면 승인만 누르면 됩니다.':'먼저 신청했던 제작자에게 보내는 초대입니다. 제작자가 전용 링크에서 버튼을 누르면 소개 동의와 제작자 공간 신청이 함께 들어오고, 승인만 누르면 됩니다.'),...(agreed||emails.length?[]:[el('p',NO_EMAIL)]),actions,
+  const {dialog,save,show}=openDialog(row.name+' · 제작자 공간 초대',el('p',agreed?'제작자가 메일의 전용 링크로 로그인해 버튼을 누르면 제작자 공간이 자동으로 열립니다. 더 하실 일은 없습니다.':'먼저 신청했던 제작자에게 보내는 초대입니다. 제작자가 전용 링크에서 동의하면 기록과 제작자 공간 승인이 자동으로 끝납니다. 거절하면 목록에 알려드립니다.'),...(agreed||emails.length?[]:[el('p',NO_EMAIL)]),actions,
    el('p',agreed?'전용 링크이니 그 제작자에게만 보내세요. 유튜브 댓글이나 공개된 곳에는 올리지 마세요.':'채널에 공개된 이메일로만 보내세요. 링크를 받은 사람이 제작자로 확인됩니다. 댓글이나 공개된 곳에는 올리지 마세요.','roster-missing'),body,note,result);
   actions.append(...mailLinks(emails,draft.subject,body));
   if(!agreed&&!emails.length)actions.append(outside('채널 정보에서 이메일 찾기',officialChannelLink(row.channelId)+'/about'));
@@ -381,7 +420,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   if(!agreed)result.append(sentButton(row,save));
   result.append(button('닫기',()=>dialog.close()));show();
  }
- const sentButton=(row,save)=>button('메일을 보냈어요',()=>save(async()=>{await decide(row,'sent');return row.name+' · 보낸 것으로 기록했습니다. 제작자가 링크로 신청하면 여기에 ‘승인할 차례’로 나타납니다.'}));
+ const sentButton=(row,save)=>button('메일을 보냈어요',()=>save(async()=>{await decide(row,'sent');return row.name+' · 보낸 것으로 기록했습니다. 제작자가 링크에서 답하면 목록이 자동으로 바뀝니다.'}));
  /** For an application without a number. The letter goes to the channel itself, so only its owner can press the button in it. */
  async function openConfirm(row){
   const claim=data.claims.find(c=>c.id===row.application.id),found=await findClaim(claim.snap);if(!active())return;
@@ -389,7 +428,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   const [code,emails]=await Promise.all([readInvite(target),findPublicEmails(found.channelId)]);if(!active())return;
   data.resolved.set(claim.id,found.channelId);
   const draft=confirmMail(found.name,found.channelId,code),body=letter(draft.body),actions=el('div','','roster-answer-actions'),result=el('div','','roster-answer-actions'),note=el('p','','roster-guide');note.setAttribute('role','status');
-  const {dialog,save,show}=openDialog(found.name+' · 확인 메일',el('p','확인번호를 남기기 어려운 제작자에게 보냅니다. 메일 속 전용 링크에서 버튼을 누르면 본인 확인이 끝나고, 승인만 누르면 됩니다.'),...(emails.length?[]:[el('p',NO_EMAIL)]),actions,
+  const {dialog,save,show}=openDialog(found.name+' · 확인 메일',el('p','확인번호를 남기기 어려운 제작자에게 보냅니다. 메일 속 전용 링크에서 버튼을 누르면 본인 확인과 승인이 자동으로 끝납니다.'),...(emails.length?[]:[el('p',NO_EMAIL)]),actions,
    el('p','채널에 공개된 이메일로만 보내세요. 신청한 사람이 따로 알려 준 주소로 보내면 본인 확인이 되지 않습니다.','roster-missing'),body,note,result);
   actions.append(...mailLinks(emails,draft.subject,body));
   if(!emails.length)actions.append(outside('채널 정보에서 이메일 찾기',officialChannelLink(found.channelId)+'/about'));
@@ -427,15 +466,19 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
  }
  async function openNotice(row,{found=false}={}){
   await askable(row.channelId);
-  const [draft,emails]=await Promise.all([readNotice(row),findPublicEmails(row.channelId)]);
+  // Opening the letter writes nothing. The link is saved the moment the letter leaves this screen, so a sent one is always recognised.
+  const known=inviteCode(row.record),past=known?(await getDocFromServer(doc(db,INVITES,known))).data()?.state||'open':'',code=['open','declined'].includes(past)?known:crypto.randomUUID();let kept=null;
+  const keep=()=>kept||=readInvite(row,code).then(saved=>{if(saved!==code)throw Error('링크가 바뀌었습니다. 창을 닫고 다시 여세요.')}).catch(e=>{kept=null;throw e});
+  const [draft,emails]=await Promise.all([readNotice(row,inviteUrl(row.channelId,code)),findPublicEmails(row.channelId)]);
   if(!active())return;
   const body=letter(draft.body),actions=el('div','','roster-answer-actions'),result=el('div','','roster-answer-actions'),note=el('p','','roster-guide');note.setAttribute('role','status');
-  const copy=button('내용 복사',()=>copyText(body,note,'복사했습니다. 메일에 붙여넣으세요.'));
-  const {dialog,save,show}=openDialog(row.name+' · 이메일로 알리기',...(emails.length?[]:[el('p','공개된 이메일을 찾지 못했습니다. 채널 정보의 ‘이메일 주소 보기’에도 없으면 ‘이메일이 없어요’를 누르세요.')]),...(draft.early?[el('p','저장해 둔 안내문에 ‘소개하고 있습니다’가 있습니다. 아직 공개하지 않은 제작자이니 고쳐서 보내세요.','roster-missing')]:[]),actions,el('p','같은 내용을 유튜브 댓글로 올리지 마세요. 스팸으로 처리되어 채널이 삭제될 수 있습니다.','roster-missing'),body,note,result);
+  const leave=()=>void keep().catch(e=>{note.textContent='링크를 저장하지 못했습니다. 아직 보내지 마세요. '+reason(e)}),copy=button('내용 복사',()=>{leave();return copyText(body,note,'복사했습니다. 메일에 붙여넣으세요.')});
+  const {dialog,save,show}=openDialog(row.name+' · 이메일로 알리기',el('p','메일의 전용 링크에서 제작자가 바로 답합니다. 동의하면 제작자 공간까지 자동으로 열리고, 거절하면 ‘거절·철회’에 알려드립니다. 채널에 공개된 이메일로만 보내세요.'),...(emails.length?[]:[el('p','공개된 이메일을 찾지 못했습니다. 채널 정보의 ‘이메일 주소 보기’에도 없으면 ‘이메일이 없어요’를 누르세요.')]),...(draft.early?[el('p','저장해 둔 안내문에 ‘소개하고 있습니다’가 있습니다. 아직 공개하지 않은 제작자이니 고쳐서 보내세요.','roster-missing')]:[]),actions,el('p','같은 내용을 유튜브 댓글로 올리지 마세요. 스팸으로 처리되어 채널이 삭제될 수 있습니다.','roster-missing'),body,note,result);
   actions.append(...mailLinks(emails,draft.subject,body));
   if(!emails.length)actions.append(outside('채널 정보에서 이메일 찾기',officialChannelLink(row.channelId)+'/about'));
+  for(const a of actions.querySelectorAll('a'))if(!a.href.includes('youtube.com'))a.addEventListener('click',leave);
   actions.append(copy);
-  const sent=button('메일을 보냈어요',()=>save(async()=>{await decide(row,'sent');if(found)reveal(row);return row.name+' · 보낸 것으로 기록했습니다. 답장이 오면 ‘답변 기록’을 누르세요.'}));
+  const sent=button('메일을 보냈어요',()=>save(async()=>{await keep();await decide(row,'sent');if(found)reveal(row);return row.name+' · 보낸 것으로 기록했습니다. 링크에서 답하면 자동으로 바뀝니다. 메일로 답장이 오면 ‘답변 기록’을 누르세요.'}));
   result.append(sent);
   if(!row.application&&row.consent!=='closed')result.append(button('이메일이 없어요 · 연락 안 함',()=>save(async()=>{await decide(row,'closed','공개 이메일 없음');return row.name+' · 연락하지 않는 제작자로 옮겼습니다. 작품은 그대로 공개됩니다.'})));
   result.append(button('닫기',()=>dialog.close()));show();

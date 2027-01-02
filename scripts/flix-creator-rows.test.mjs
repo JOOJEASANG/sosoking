@@ -16,7 +16,7 @@ test('operator first: register, email the creator, record the answer, done',()=>
  for(const state of ['agreed','agreedPromo'])assert.deepEqual(brief(only({channels,items,manual:records(state)})),['done','','none']);
  assert.deepEqual(brief(only({channels,items,manual:records('closed')})),['mine','','none']);
  // The old comment is gone, so the answer can only come by email.
- const missing=new Map([['status',{missing:[channel('a')]}]]),row=only({channels,items,manual:records('sent'),replies:missing});assert.deepEqual(brief(row),['mine','ask','me']);assert.equal(row.step.label,'댓글 안내문이 지워짐');
+ const missing=new Map([['status',{missing:[channel('a')]}]]),row=only({channels,items,manual:records('sent'),replies:missing});assert.deepEqual(brief(row),['mine','ask','me']);assert.deepEqual([row.step.label,row.consent],['소개를 알릴 차례','none']);assert.equal(only({channels,items,manual:records('waiting'),replies:missing}).step.label,'답장 기다리는 중','whoever answered once is not reset');
 });
 test('creator first: look at the video, register it, done',()=>{
  const application={id:'app',videoId:'newvideo001',status:'pending',at:5},videos=new Map([['newvideo001',{channelId:channel('b'),name:'b 제작자',title:'새 영상'}]]);
@@ -85,7 +85,7 @@ test('a letter that only confirms an application is not one more creator to cont
 });
 test('a message on a social service is not mistaken for a comment that disappeared',()=>{
  const missing=new Map([['status',{missing:[channel('a')],failed:[channel('a')]}]]),record=extra=>new Map([[channel('a'),{state:'sent',method:'other',note:'인스타그램 메시지 보냄',...extra}]]),row=manual=>only({channels:[registered('a')],items:[work('one','a')],manual,replies:missing});
- assert.deepEqual([row(record()).noticeMissing,row(record()).replyFailed,row(record()).step.label],[false,false,'답장 기다리는 중']);assert.equal(row(record({note:''})).noticeMissing,true);
+ assert.equal(row(record()).step.label,'답장 기다리는 중');assert.equal(row(record({note:''})).consent,'none');
 });
 test('an address that is not the applied channel is neither opened nor approved, and never breaks the list',()=>{
  const claim={id:'member',key:'@a',url:'https://www.youtube.com/@a',code:'x',at:1};assert.equal(claimAddress(claim),claim.url);
@@ -145,4 +145,19 @@ test('a creator asked before any registration: notice, answer, then the videos',
  const channels=[{id:'UC'+'z'.repeat(22),name:'새 제작자',url:'',ownerUid:'',at:1}],id=channels[0].id,at=state=>only({channels,...(state?{manual:new Map([[id,{state,note:''}]])}:{})}).step;
  assert.deepEqual([at().group,at().next],['mine','ask']);assert.equal(at('ready').next,'ask');
  assert.equal(at('sent').turn,'them');assert.deepEqual([at('agreed').group,at('agreed').next],['mine','video']);assert.equal(at('declined').group,'stopped');
+});
+
+test('a refusal through the mailed link waits for the operator, until a later agreement is recorded',()=>{
+ const time=ms=>({toMillis:()=>ms}),no=new Map([[channel('a'),{id:'x',at:100}]]),channels=[registered('a')],works=[work('a 작품','a')],row=(state,at,items=works)=>only({items,channels,declines:no,manual:state?new Map([[channel('a'),{state,note:'기록',updatedAt:time(at)}]]):new Map()});
+ assert.deepEqual(brief(row('sent',50)),['stopped','refuse','me']);assert.match(row('sent',50).step.label,/작품 내릴 차례/);assert.match(row('',0,[]).step.label,/기록할 차례/);assert.deepEqual(brief(row('agreed',50)),['stopped','refuse','me']);
+ assert.equal(row('agreed',200).declined,null);assert.equal(row('declined',200).declined,null);assert.equal(boardTab('declines'),'stopped');
+});
+
+test('a refusal through the confirmation mail stays visible beside the pending application',()=>{
+ const code='0a1b2c3d-0000-4000-8000-000000000000',claim={id:'member',key:'@a',url:'https://www.youtube.com/@a',code:'1a1b2c3d-0000-4000-8000-000000000000',at:1},declines=new Map([[channel('a'),{id:code,at:100}]]);
+ for(const state of ['ready','sent']){
+  const data={channels:[registered('a')],claims:[claim],manual:new Map([[channel('a'),{state,note:joinNote(CONFIRM_NOTE,inviteLine(code))}]])};
+  assert.equal(creatorRows(data).rows.length,1,'nothing but the application while no answer came');
+  assert.deepEqual(creatorRows({...data,declines}).rows.map(brief).sort(),[['applied','drop','me'],['stopped','refuse','me']]);
+ }
 });

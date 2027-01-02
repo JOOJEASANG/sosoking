@@ -152,6 +152,8 @@ function priorCommentDraft(name,work='',channelId='',options={}){
  '감사합니다. 소소킹 운영자 드림'
  ].join('\n')};
 }
+/** The private link that answers, and opens the creator space, with one button. */
+const inviteReply=url=>['아래 전용 링크에서 버튼 하나로 답하실 수 있습니다. 동의하시면 무료 제작자 공간도 바로 열립니다. 거절은 로그인 없이 됩니다.',url,'이 링크는 제작자님만 사용해 주세요. 이 메일에 답장해 주셔도 됩니다. (소소킹 운영자: sosoday1976@gmail.com)'];
 const emailReply='이 메일에 답장해 주시면 됩니다. (소소킹 운영자: sosoday1976@gmail.com)';
 /** An email to one creator. It is never meant for comments: the same long text with links is spam there. */
 export function outreachDraft(name,work='',channelId='',options={}){
@@ -165,10 +167,10 @@ export function outreachDraft(name,work='',channelId='',options={}){
  '• 유튜브 공식 플레이어와 원본 링크로만 소개하며, 영상 복제나 재업로드는 하지 않습니다.',
  '• 원본 권리는 기존 권리자에게 그대로 있으며, 제작자님께 비용이나 관리 의무는 없습니다.',
  '',
- emailReply,
+ ...(options.inviteUrl?inviteReply(options.inviteUrl):[emailReply]),
  '1) 동의: 현재 및 향후 공개 작품의 소개에 동의합니다.',
  '2) 거부: 소개를 원하지 않습니다. (확인하는 대로 공개를 중단하겠습니다)',
- ...(online?['작품 소개 동의하기·거부 및 철회 (YouTube 계정·채널 인증): '+creatorConsentUrl(channelId)]:[]),
+ ...(online&&!options.inviteUrl?['작품 소개 동의하기·거부 및 철회 (YouTube 계정·채널 인증): '+creatorConsentUrl(channelId)]:[]),
  '',
  '답변은 자유이며, 미회신은 동의로 간주하지 않습니다. 동의하신 뒤에도 언제든 철회하실 수 있습니다.',
  '공개 해제 요청 (로그인 없이 가능): https://sosoking.co.kr/rights/'+(/^UC[A-Za-z0-9_-]{22}$/.test(channelId)?'?channel='+channelId:''),
@@ -206,6 +208,7 @@ export function recommendedOutreachTemplate(template,options={}){
 }
 export function validateOutreachTemplate(value){const subject=String(value?.subject||'').trim(),body=String(value?.body||'').trim();if(!subject||subject.length>300||/[\r\n]/.test(subject)||!body||body.length>6000)throw Error('제목 한 줄 300자, 본문 6,000자 이내로 입력하세요.');for(const match of (subject+'\n'+body).matchAll(/\{\{([^{}]+)\}\}/g))if(!['creator','work','studioUrl','consentUrl'].includes(match[1]))throw Error('지원하지 않는 자동 입력 항목: '+match[1]);if(!body.includes('{{studioUrl}}'))throw Error('본문에 제작자 공간 주소 {{studioUrl}}를 유지하세요.');return {subject,body};}
 export function renderOutreachTemplate(template,name,work='',channelId='',options={}){const d=recommendedOutreachTemplate(template,options),base=defaultOutreachTemplate(options);if(d.subject===base.subject&&d.body===base.body)return outreachDraft(name,work,channelId,options);const n=String(name||'제작자').trim().slice(0,120),w=String(work||'').trim().slice(0,200),values={creator:n.replace(/[\r\n]+/g,' '),work:w?'제작자님의 작품 「'+w.replace(/[\r\n]+/g,' ')+'」':'제작자님의 작품',studioUrl:creatorPreviewUrl(channelId),consentUrl:creatorConsentUrl(channelId)};const fill=s=>s.replace(/\{\{(creator|work|studioUrl|consentUrl)\}\}/g,(_,k)=>values[k]);const body=fill(d.body);
+ if(options.inviteUrl)return {subject:fill(d.subject),body:body+'\n\n'+inviteReply(options.inviteUrl).join('\n')};
  const contact=options.quickConsentAvailable===false?emailReply:'작품 소개 동의하기·거부 및 철회 (YouTube 계정·채널 인증): '+values.consentUrl;
  const included=options.quickConsentAvailable===false?[emailReply,replyInstructions,priorReplyInstructions].some(x=>body.includes(x)):body.includes(values.consentUrl);
  return {subject:fill(d.subject),body:included?body:body+'\n\n'+contact};
