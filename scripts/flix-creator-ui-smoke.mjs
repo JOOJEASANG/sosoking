@@ -389,7 +389,8 @@ try{
   await row('a 제작자').locator('.roster-contact').filter({hasText:'인스타그램 @maker.ai'}).click();await dialog.filter({hasText:'인스타로 보내기'}).waitFor();await dialog.getByRole('button',{name:'닫기',exact:true}).click();await dialog.waitFor({state:'detached'});
   await page.locator('.roster-groups [data-group=mine]').click();await row('m 제작자').locator('.roster-contact').first().click();await dialog.filter({hasText:'이메일로 알리기'}).waitFor();await dialog.getByRole('button',{name:'닫기',exact:true}).click();await dialog.waitFor({state:'detached'});
   await page.locator('.roster-groups [data-group=stopped]').click();assert.equal(await page.locator('.roster-contacts').count(),0,'whoever refused is not offered for contact');await page.close();
-  if(width===390){const none=await openCreators(records,{width,path:'?tab=mine',youtube:{...youtube,playlistItems:[]}});await none.getByText('유튜브 설명에 이메일·인스타 주소가 없습니다').waitFor();await none.close()}
+  if(width===390){const none=await openCreators({...records,flixCreatorClaims:{}},{width,path:'?tab=mine',youtube:{...youtube,playlistItems:[]}});await none.getByText('유튜브 설명에 이메일·인스타 주소가 없습니다').waitFor();
+   const lists=[];none.on('request',r=>{if(r.url().includes('/playlistItems?'))lists.push(r.url())});await none.reload();await none.getByText('유튜브 설명에 이메일·인스타 주소가 없습니다').waitFor();await none.waitForLoadState('networkidle');assert.equal(new Set(lists).size,lists.length,'each creator is looked up once');await none.close()}
  }
  // One message on a social service, sent by hand: the text is copied, the profile opens, only the service is recorded.
  for(const width of [320,390,1280]){

@@ -59,15 +59,15 @@ const publicEmails=text=>[...new Set((text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]
 const descriptions=items=>(items||[]).map(x=>String(x?.snippet?.description||''));
 /**
  * The addresses creators published for contact, in the channel description and under the newest videos. Read when asked for, never
- * saved. YouTube keeps the links of the channel page to itself. A channel that could not be read is left out, so a failure never
- * looks like a creator without an address.
+ * saved. YouTube keeps the links of the channel page to itself. Without any address, a channel that could
+ * not be read completely is left out, so a failure never looks like a creator without an address.
  */
 export async function findContacts(channelIds,{fetcher=(...a)=>fetch(...a)}={}){
  const wanted=[...new Set(channelIds)].filter(id=>/^UC[A-Za-z0-9_-]{22}$/.test(id||'')).slice(0,50),found=new Map(),key=wanted.length?await publicKey(fetcher):'';if(!key)return found;
  const about=await readItems('channels',{part:'snippet',id:wanted.join(','),maxResults:'50',fields:'items(id,snippet(description))'},key,fetcher),queue=[...wanted];
  const next=async()=>{for(let id;id=queue.shift();){
-  const videos=await readItems('playlistItems',{part:'snippet',playlistId:'UU'+id.slice(2),maxResults:'10',fields:'items(snippet(description))'},key,fetcher);if(!about&&!videos)continue;
-  const text=[...descriptions(about?.filter(x=>x.id===id)),...descriptions(videos)].join('\n');found.set(id,{emails:publicEmails(text),links:socialLinks(text).slice(0,4)});
+  const videos=await readItems('playlistItems',{part:'snippet',playlistId:'UU'+id.slice(2),maxResults:'10',fields:'items(snippet(description))'},key,fetcher),text=[...descriptions(about?.filter(x=>x.id===id)),...descriptions(videos)].join('\n'),emails=publicEmails(text),links=socialLinks(text).slice(0,4);
+  if(about&&videos||emails.length||links.length)found.set(id,{emails,links});
  }};
  await Promise.all(Array.from({length:5},next));return found;
 }

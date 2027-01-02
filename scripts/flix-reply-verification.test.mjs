@@ -45,6 +45,9 @@ test('contacts of many creators cost one channel request, and a failure is not a
   if(u.includes('/channels?'))return json({items:[{id,snippet:{description:'a@example.com'}},{id:other,snippet:{description:'인스타 @other.ai'}}]});return json({items:[{snippet:{description:u.includes('UUb')?'b@example.com':''}}]})};
  const found=await findContacts([id,other,id,'bad'],{fetcher});assert.deepEqual([found.get(id).emails,found.get(id).links,found.get(other).emails,found.get(other).links.map(l=>l.name)],[['a@example.com'],[],['b@example.com'],['other.ai']]);
  assert.equal(calls.filter(c=>c.includes('/channels?')).length,1);assert.equal(calls.filter(c=>c.includes('/playlistItems?')).length,2);assert.equal((await findContacts([id],{fetcher:api([],[],false)})).size,0);
+ // Half an answer without an address says nothing; an address that was found is shown either way.
+ const half=(lost,description)=>async url=>{const u=String(url);return u==='/youtube-config.json'?json({publicApiKey:'public'}):json({items:[{id,snippet:{description}}]},!u.includes(lost))};
+ for(const lost of ['/channels?','/playlistItems?']){assert.equal((await findContacts([id],{fetcher:half(lost,'')})).size,0);assert.deepEqual((await findContacts([id],{fetcher:half(lost,'a@example.com')})).get(id).emails,['a@example.com'])}
 });
 test('published contact addresses are read once each and never the operator’s own',async()=>{
  const calls=[],text='문의: Studio.A@example.com / studio.a@example.com, sosoday1976@gmail.com 그리고 b@mail.example.co.kr.';

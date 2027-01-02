@@ -49,7 +49,7 @@ export function forgetHidden({count,items}){
 
 export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',scope='',onTab=()=>{},onWaiting=()=>{},onUnscope=()=>{},readNotice,openDetails,findClaim,approveClaim,withdraw}){
  const board=el('section','','roster');board.setAttribute('aria-label','제작자 목록');root.append(board);
- const contacts=new Map();let data=null,group=boardTab(tab),part='todo',word='',shown=20,busy=false;
+ const contacts=new Map(),asked=new Map();let data=null,group=boardTab(tab),part='todo',word='',shown=20,busy=false;
 
  // Rules allow at most 30 records per request.
  async function all(name,...filters){
@@ -173,8 +173,10 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
  async function fillContacts(last=false){
   const lines=[...view.rows.querySelectorAll('.roster-contacts[data-state=wait]')],draw=final=>{for(const line of lines){const id=contactId(line.row),found=contacts.get(id);if(found)showContacts(line,found);else if(final&&(id||last))line.replaceChildren()}};
   draw(false);
-  const missing=[...new Set(lines.map(line=>contactId(line.row)))].filter(id=>id&&!contacts.has(id));
-  if(missing.length)for(const [id,found] of await findContacts(missing).catch(()=>[]))contacts.set(id,found);
+  // The list is drawn more than once while loading; a lookup that is under way is shared. A failed one is tried again next time.
+  const wanted=[...new Set(lines.map(line=>contactId(line.row)))].filter(id=>id&&!contacts.has(id)),missing=wanted.filter(id=>!asked.has(id));
+  if(missing.length){const work=findContacts(missing).then(all=>{for(const [id,found] of all)contacts.set(id,found)}).catch(()=>{}).finally(()=>{for(const id of missing)asked.delete(id)});for(const id of missing)asked.set(id,work)}
+  await Promise.all(wanted.map(id=>asked.get(id)));
   if(active())draw(true);
  }
  /** Every address opens the letter that fits this creator now, so what was sent is recorded as usual. */
