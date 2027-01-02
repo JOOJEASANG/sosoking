@@ -232,5 +232,16 @@ await page.locator('#mainNav [data-tab=browse]').click();await page.locator('#li
  await page.goto(playerUrl.href);
  await page.getByText('공유된 원본 회차는 현재 공개 목록에 없습니다.').waitFor();
  assert.equal(await page.locator('.shared-link button').count(),0);
+  // A one-video short film is shown without an episode number or an episode list; a series keeps both.
+  const shown=JSON.parse(fs.readFileSync('dist-public/catalog.json','utf8')).filter(w=>!w.hidden),filmWork=shown.find(w=>w.id==='today-love'),seriesWork=shown.find(w=>w.id==='seocho-24');assert.equal(filmWork.episodes.length,1);
+  const single=await browser.newPage();try{await single.addInitScript(()=>localStorage.setItem('sosoking.flix.policyConsent','2026-11-30-v1'));await single.route('https://**',route=>route.abort());
+   await single.route('**/cloud-catalog.js',route=>route.fulfill({contentType:'text/javascript',body:'export async function readPublicCatalog(){return '+JSON.stringify(shown)+'}export async function readRecommendations(){return null}'}));
+   for(const width of [320,1280]){await single.setViewportSize({width,height:840});
+    await single.goto(base+'/?work='+filmWork.id);await single.waitForFunction(()=>document.getElementById('watchTitle').textContent);
+    for(const id of ['watchTitle','cinemaTitle'])assert.equal(await single.locator('#'+id).textContent(),filmWork.title);
+    assert.ok(await single.locator('#episodeListPanel').isHidden());assert.ok(await single.locator('#relatedPanel').isVisible());assert.ok(await single.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await single.goto(base+'/?work='+seriesWork.id);await single.waitForFunction(()=>/1화/.test(document.getElementById('watchTitle').textContent));assert.ok(await single.locator('#episodeListPanel').isVisible());
+   }
+  }finally{await single.close()}
   console.log('Viewer responsive geometry: twelve viewport sizes, seven tabs, watch, spoiler, reverse, social and SEO detail passed');
  console.log('Mobile viewer smoke passed (mock player; no live video claim)')}finally{await browser.close();server.close()}

@@ -1,5 +1,5 @@
 import {getStory} from './creator-stories.js';
-import {secondaryGenreLabels,genreDisplayText} from './classification.js';
+import {secondaryGenreLabels,genreDisplayText,isSingleFilm} from './classification.js';
 import {episodeLabel} from './curation-core.js';
 const plain=s=>String(s||'').replace(/\s+/g,' ').trim();
 const title=w=>plain(w?.displayTitle)||plain(w?.title);
@@ -15,7 +15,7 @@ export function workFacts(w){
 export function workTags(w){return [...new Set([...secondaryGenreLabels(w),w.language,w.season?'시즌 '+w.season:'',w.status].map(plain).filter(Boolean))].slice(0,14)}
 export function workOverview(w){
  const f=workFacts(w),base='《'+title(w)+'》 · '+plain(w.creator)+'의 AI 영상 · '+genreDisplayText(w);
- return [base, f.count?'등록 영상 '+f.count+'개':'',w.status,f.total?'전체 '+runtimeLabel(f.total):'',plain(w.language)].filter(Boolean).join(' · ');
+ return [base, f.count&&!isSingleFilm(w)?'등록 영상 '+f.count+'개':'',w.status,f.total?'전체 '+runtimeLabel(f.total):'',plain(w.language)].filter(Boolean).join(' · ');
 }
 export function workDescription(w){return getStory(w)?.hook||confirmedSynopsis(w)?.text||workOverview(w)}
 export function episodeOverview(w,e){
@@ -23,5 +23,5 @@ export function episodeOverview(w,e){
 }
 
 export function detailIntroduction(w){
- return getStory(w)?.hook||confirmedSynopsis(w)?.text||'아래 회차 목록에서 보고 싶은 영상을 선택하세요.';
+ return getStory(w)?.hook||confirmedSynopsis(w)?.text||(isSingleFilm(w)?'소소킹에서 바로 시청할 수 있습니다.':'아래 회차 목록에서 보고 싶은 영상을 선택하세요.');
 }

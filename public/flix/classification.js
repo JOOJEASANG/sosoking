@@ -1,4 +1,4 @@
-import {UNCLASSIFIED,genreTags,workTypeValue} from './curation-core.js';
+import {UNCLASSIFIED,episodeSpan,genreTags,workTypeValue} from './curation-core.js';
 
 // Map exact labels only. Titles, descriptions and the source catalog stay untouched.
 export const MAX_SELECTED_CLASSES=3;
@@ -181,6 +181,8 @@ export function workFormType(w){
  if(w.type==='기타')return '기타';
  return w.episodes?.length>1||w.status==='연재 중'||w.tracking?.enabled===true||Number(w.season)>0?'시리즈':'단편';
 }
+// One video that is the whole work: there is no episode to number. A video that bundles episodes keeps its range.
+export const isSingleFilm=w=>workFormType(w)==='단편'&&w.episodes?.length===1&&!episodeSpan(w.episodes[0].title);
 export function formSettingsRows(works,settings=managedSettings){
  const configured=(settings||[]).filter(r=>r.group==='format'),keys=new Set(configured.map(r=>key(r.label)));
  return [...configured,...distinctLabels([...FORM_CHOICES,...works.map(workFormType)]).filter(t=>!keys.has(key(t))).map(label=>({label,name:label==='단편'?'단편영화':label,state:'active',group:'format'}))];

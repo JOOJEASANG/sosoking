@@ -5,7 +5,7 @@ import {validateCatalog} from './flix-catalog-validation.mjs';
 import {channelSuspension} from '../public/flix/creator-studio/channel-consent.js';
 import {cachePublicValue,CATALOG_CACHE,RECOMMENDATIONS_CACHE} from '../public/flix/data-cache.js';
 import {gmailDraft,mailDraft,officialChannelLink} from './flix-creator-outreach.mjs';
-import {accountNumber,findOwnerNumber,findPublicEmails,findSocialLinks,resolveApplicationVideos,resolveClaimChannel,resolveCreatorLink,readReplyTexts} from './flix-reply-verification.mjs';
+import {accountNumber,findContacts,findOwnerNumber,findPublicEmails,findSocialLinks,resolveApplicationVideos,resolveClaimChannel,resolveCreatorLink,readReplyTexts} from './flix-reply-verification.mjs';
 import {replyUrl} from './flix-creator-replies-core.mjs';
 import {praiseLine,sentToday,socialAccount,socialDraft,socialLine,socialSent,SOCIAL_DAILY} from './flix-social-message.mjs';
 import {WORKS,reviewNotes,checkVideos,orderVideos,submissionForms,submissionKinds,videoIds} from './flix-creator-works-core.mjs';
@@ -49,7 +49,7 @@ export function forgetHidden({count,items}){
 
 export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',scope='',onTab=()=>{},onWaiting=()=>{},onUnscope=()=>{},readNotice,openDetails,findClaim,approveClaim,withdraw}){
  const board=el('section','','roster');board.setAttribute('aria-label','제작자 목록');root.append(board);
- let data=null,group=boardTab(tab),part='todo',word='',shown=20,busy=false;
+ const contacts=new Map(),asked=new Map();let data=null,group=boardTab(tab),part='todo',word='',shown=20,busy=false;
 
  // Rules allow at most 30 records per request.
  async function all(name,...filters){
@@ -85,6 +85,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
    try{const {channelId}=await resolveClaimChannel(c),proof=(from.resolved.set(c.id,channelId),await findOwnerNumber(channelId,{code:c.code,uid:c.id,since:c.at}));if(proof)from.proofs.set(c.id,proof)}catch{}
   }));
   if(active()&&data===from&&(from.proofs.size||[...from.resolved.values()].some(id=>from.manual.has(id))))render();
+  if(active()&&data===from)void fillContacts(true);
  }
 
  const view={};
@@ -128,6 +129,7 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   if(!found.length)view.rows.append(el('p',word?'찾는 제작자가 없습니다.':{applied:'처리할 신청이 없습니다.',mine:'동의를 받을 제작자가 없습니다.',done:'아직 완료한 제작자가 없습니다.',stopped:'거절하거나 철회한 제작자가 없습니다.'}[group],'roster-guide'));
   if(found.length>shown)view.rows.append(button('더 보기 · '+(found.length-shown)+'명',()=>{shown+=20;render()}));
   if(scope){const back=button('전체 제작자 보기',()=>{scope='';onUnscope(false);render()});view.rows.append(back)}
+  void fillContacts();
   if(focused){const row=[...view.rows.querySelectorAll('.roster-row')].find(x=>x.dataset.creator===focused);(row?.querySelector('[data-next]')||row?.querySelector('.roster-tools>*'))?.focus({preventScroll:true})}
  }
  // Agreed and public, or refused: nobody has to close the application by hand.
@@ -160,10 +162,30 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   const text=a?.kind==='submit'?a.title+' · 영상 '+a.count+'개':a?.videoId?title+(a.videos?.length>1?' 외 '+(a.videos.length-1)+'개':'')+(a.live?' · 공개 중':''):works?'공개 중 '+works+'개 · '+title:a?a.url?decodeURI(a.url).replace('https://www.',''):'신청한 주소가 유튜브 채널과 맞지 않습니다':row.hidden.length?'숨긴 작품 '+row.hidden.length+'개':'공개 작품 없음';
   if(open){const link=el('a',text,'roster-public');link.href='/?work='+encodeURIComponent(open);link.target='_blank';link.rel='noopener';link.setAttribute('aria-label',text+' · 사이트에서 보기');link.append(icon('open'));info.append(link)}
   else info.append(el('span',text));
+  if(!['stopped','withdrawing'].includes(row.consent)&&(a?.kind!=='studio'||a.url)){const line=el('div','','roster-contacts');line.dataset.state='wait';line.textContent='연락처 찾는 중…';line.row=row;info.append(line)}
   const tools=el('div','','roster-tools'),keys=[...toolKeys(row),...(!a&&row.step.group==='mine'?['remove']:[])];for(const key of keys)tools.append(tool(row,key));if(keys.length>5)tools.dataset.wide='';
   box.append(head,info,tools);
   if(row.reply)box.append(replyBox(row.reply));
   return box;
+ }
+ const contactId=row=>row.channelId||data.resolved.get(row.application?.id)||'';
+ /** Looked up for the creators on screen only and kept until the page is closed. Filled in place, so no button moves under a finger. */
+ async function fillContacts(last=false){
+  const lines=[...view.rows.querySelectorAll('.roster-contacts[data-state=wait]')],draw=final=>{for(const line of lines){const id=contactId(line.row),found=contacts.get(id);if(found)showContacts(line,found);else if(final&&(id||last))line.replaceChildren()}};
+  draw(false);
+  // The list is drawn more than once while loading; a lookup that is under way is shared. A failed one is tried again next time.
+  const wanted=[...new Set(lines.map(line=>contactId(line.row)))].filter(id=>id&&!contacts.has(id)),missing=wanted.filter(id=>!asked.has(id));
+  if(missing.length){const work=findContacts(missing).then(all=>{for(const [id,found] of all)contacts.set(id,found)}).catch(()=>{}).finally(()=>{for(const id of missing)asked.delete(id)});for(const id of missing)asked.set(id,work)}
+  await Promise.all(wanted.map(id=>asked.get(id)));
+  if(active())draw(true);
+ }
+ /** Every address opens the letter that fits this creator now, so what was sent is recorded as usual. */
+ function showContacts(line,{emails,links}){
+  const row=line.row,a=row.application,open=!a&&['none','waiting','closed'].includes(row.consent),letter=a?.kind==='studio'&&!a.invited&&!a.proved?openConfirm:!a&&!row.studio&&(row.consent==='agreed'||row.step.next==='invite')?openSpace:open?openNotice:null;
+  const chip=(name,text,label,run,href)=>{const b=run?button('',()=>act(b,()=>run(row))):el('a');b.className='roster-contact';if(!run){b.href=href;b.target='_blank';b.rel='noopener noreferrer'}b.append(icon(name),el('span',text));b.setAttribute('aria-label',label+' · '+row.name);return b};
+  line.dataset.state='done';
+  line.replaceChildren(...emails.map(email=>chip('confirm',email,email+' 메일 쓰기',letter,gmailDraft(email,'',''))),...links.map(l=>chip('social',l.label+' @'+l.name,l.label+' @'+l.name+(open?' 메시지 준비':' 프로필 보기'),open&&openSocial,l.url)),
+   ...(emails.length||links.length?[]:[el('span','유튜브 설명에 이메일·인스타 주소가 없습니다')]));
  }
  function toolKeys(row){
   const a=row.application;

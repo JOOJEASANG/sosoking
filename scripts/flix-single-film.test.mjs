@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {addCompilation,looksLikeSingleFilm,singleFilmWork,UNCLASSIFIED} from '../public/flix/curation-core.js';
-import {workFormType,formOptions,genreDisplayText,releaseFilmType} from '../public/flix/classification.js';
+import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
+import {isSingleFilm,workFormType,formOptions,genreDisplayText,releaseFilmType} from '../public/flix/classification.js';
 import {validateCatalog} from './flix-catalog-validation.mjs';
+import {generateSeo} from './flix-seo.mjs';
+import {workOverview,detailIntroduction} from '../public/flix/work-information.js';
 
 const video=(title,extra={})=>({videoId:'Film_000-01',title,creator:'제작자',channelId:'UC'+'f'.repeat(22),duration:'PT12M30S',publishedAt:'2026-12-20T00:00:00Z',verifiedPublic:true,typeHint:'review',...extra});
 
@@ -26,4 +29,15 @@ test('a short film refiled as a series accepts seasons and binge videos and keep
  assert.equal(addCompilation([series],series.id,video('마지막 등대 1~5화 몰아보기',{videoId:'Binge_00-01',duration:'PT40M'}),{manual:true})[0].compilations.length,1);
  assert.equal(releaseFilmType(film),film,'a film that stays a film is untouched');
  const plain=releaseFilmType({...singleFilmWork(video('마지막 등대')),workForm:'시리즈'});assert.equal(plain.type,UNCLASSIFIED);validateCatalog([plain]);
+});
+test('a one-video short film carries no episode number; series and multi-part films keep theirs',()=>{
+ const film=singleFilmWork(video('마지막 등대'),{genre:'애니메이션'}),second={...film.episodes[0],number:2,videoId:'Film_000-02'};
+ const series={...film,id:'series',type:'드라마',workForm:'시리즈',status:'연재 중',episodes:[{...film.episodes[0],videoId:'Film_000-03'}]},parts={...film,id:'parts',episodes:[{...film.episodes[0],videoId:'Film_000-04'},{...second}]};
+ assert.deepEqual([film,series,parts,{...film,episodes:[{...film.episodes[0],title:'등대 1~5화'}]}].map(isSingleFilm),[true,false,false,false]);
+ assert.ok(!/등록 영상/.test(workOverview(film))&&!/회차/.test(detailIntroduction(film)));assert.match(detailIntroduction(series),/회차/);
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'flix-film-'));try{fs.writeFileSync(path.join(dir,'index.html'),'<head></head><body><footer></footer></body>');generateSeo(dir,[film,series]);
+  const read=(...p)=>fs.readFileSync(path.join(dir,...p,'index.html'),'utf8'),body=id=>read('works',id).split('id="seoWorkContent"')[1].split('다른 작품 둘러보기')[0];
+  assert.doesNotMatch(body(film.id),/1회|1화|회차|1개/);assert.match(body('series'),/1회 · /);assert.match(body('series'),/공개 영상 및 회차/);
+  const rows=read('latest').match(/<li data-discovery-card.*?<\/li>/g);assert.equal(rows.filter(r=>/1회/.test(r)).length,1);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });

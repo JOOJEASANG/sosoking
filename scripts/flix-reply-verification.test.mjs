@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {accountNumber,verificationNumber,ownerComment,findOwnerNumber,findPublicEmails,findSocialLinks,resolveClaimChannel,resolveApplicationVideos,resolveCreatorLink} from './flix-reply-verification.mjs';
+import {accountNumber,verificationNumber,ownerComment,findOwnerNumber,findContacts,findPublicEmails,findSocialLinks,resolveClaimChannel,resolveApplicationVideos,resolveCreatorLink} from './flix-reply-verification.mjs';
 const id='UC'+'a'.repeat(22),json=(data,ok=true)=>({ok,json:async()=>data});
 const api=(items,calls=[],ok=true)=>async url=>{calls.push(String(url));return String(url)==='/youtube-config.json'?json({publicApiKey:'public'}):json({items},ok)};
 const uid='creator-account',number=await accountNumber(uid);
@@ -40,9 +40,18 @@ test('published social accounts are found next to the email and never include po
  assert.deepEqual((await findSocialLinks(id,{fetcher:api([{snippet:{description:'X https://x.com/maker 그리고 instagram.com/maker.ai?igsh=1'}}])})).map(a=>a.url),['https://www.instagram.com/maker.ai/','https://x.com/maker']);
  assert.deepEqual(await findSocialLinks(id,{fetcher:api([],[],false)}),[]);
 });
+test('contacts of many creators cost one channel request, and a failure is not a missing address',async()=>{
+ const other='UC'+'b'.repeat(22),calls=[],fetcher=async url=>{const u=String(url);calls.push(u);if(u==='/youtube-config.json')return json({publicApiKey:'public'});
+  if(u.includes('/channels?'))return json({items:[{id,snippet:{description:'a@example.com'}},{id:other,snippet:{description:'인스타 @other.ai'}}]});return json({items:[{snippet:{description:u.includes('UUb')?'b@example.com':''}}]})};
+ const found=await findContacts([id,other,id,'bad'],{fetcher});assert.deepEqual([found.get(id).emails,found.get(id).links,found.get(other).emails,found.get(other).links.map(l=>l.name)],[['a@example.com'],[],['b@example.com'],['other.ai']]);
+ assert.equal(calls.filter(c=>c.includes('/channels?')).length,1);assert.equal(calls.filter(c=>c.includes('/playlistItems?')).length,2);assert.equal((await findContacts([id],{fetcher:api([],[],false)})).size,0);
+ // Half an answer without an address says nothing; an address that was found is shown either way.
+ const half=(lost,description)=>async url=>{const u=String(url);return u==='/youtube-config.json'?json({publicApiKey:'public'}):json({items:[{id,snippet:{description}}]},!u.includes(lost))};
+ for(const lost of ['/channels?','/playlistItems?']){assert.equal((await findContacts([id],{fetcher:half(lost,'')})).size,0);assert.deepEqual((await findContacts([id],{fetcher:half(lost,'a@example.com')})).get(id).emails,['a@example.com'])}
+});
 test('published contact addresses are read once each and never the operator’s own',async()=>{
  const calls=[],text='문의: Studio.A@example.com / studio.a@example.com, sosoday1976@gmail.com 그리고 b@mail.example.co.kr.';
- assert.deepEqual(await findPublicEmails(id,{fetcher:api([{snippet:{description:text}}],calls)}),['studio.a@example.com','b@mail.example.co.kr']);
+ assert.deepEqual(await findPublicEmails(id,{fetcher:api([{id,snippet:{description:text}}],calls)}),['studio.a@example.com','b@mail.example.co.kr']);
  assert.equal(calls.length,3);assert.equal(new URL(calls[2]).searchParams.get('playlistId'),'UU'+'a'.repeat(22));
  assert.deepEqual(await findPublicEmails(id,{fetcher:api([],[],false)}),[]);assert.deepEqual(await findPublicEmails('bad',{fetcher:api([{snippet:{description:text}}])}),[]);
 });
