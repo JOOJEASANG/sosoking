@@ -60,7 +60,7 @@ try{
  assert.ok(await page.locator('#quickEditWork').isHidden(),'unverified admin flag cannot expose editor');
  await page.evaluate(()=>window.mockMemberChange({name:'테스트 Google 프로필'}));
  // A visitor without an account is led to the login instead of a dead button.
- assert.ok(await page.locator('#ratingLoad').evaluate(b=>!b.disabled&&b.textContent.includes('평가')||b.textContent==='평점 보기'));
+ assert.ok(await page.locator('#ratingLoad').evaluate(b=>!b.disabled&&b.textContent.includes('평가')||b.textContent==='닫기'));
  // Exercise the exact rating card layout independent of live Firestore ratings.
  await page.evaluate(()=>{document.querySelector('#workRating').hidden=false;document.querySelector('#ratingForm').hidden=false;document.querySelector('#ratingValue').textContent='5.0 / 5 · 1명';document.querySelector('#ratingStatus').textContent='평점을 저장했습니다.'});
  // Five rows of five stars: a tap fills the stars up to that score, and the arrow keys work too.

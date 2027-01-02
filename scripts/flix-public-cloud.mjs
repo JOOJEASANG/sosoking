@@ -25,6 +25,12 @@ export function readRecommendations({force=false}={}) {
   }});
 }
 
+// The public totals of one work: no account, one small read. Null while nobody has rated it.
+export function readWorkRating(id){
+ if(!PUBLIC_PROJECT)return Promise.reject(Error('공개 평점 연결 없음'));
+ return fetchDocument(PUBLIC_PROJECT,id,{collection:'flixWorkRatings'});
+}
+
 // Approved photos never change under the same id, so each is read once per visit.
 const castPhotos=new Map();
 export function readCastPhotos(id){

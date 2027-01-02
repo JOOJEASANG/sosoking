@@ -1,6 +1,6 @@
 // What viewers thought of the creator's works: the public totals only, never a single vote.
 import {doc,getDocFromServer} from 'firebase/firestore';
-import {ratingAverage,ratingParts,ratingTotals} from '../public/flix/experience-core.js';
+import {ratingAverage,ratingParts,ratingTotals,RATING_PUBLIC_MIN} from '../public/flix/experience-core.js';
 import {node} from '../public/flix/creator-studio/promotion.js';
 const name=w=>w.displayTitle||w.title;
 /** Rated works first, the most rated on top. A work that could not be read is not shown as unrated. */
@@ -15,7 +15,7 @@ export async function mountRatings(parent,works,{db,preview=false,live=()=>true}
  const rows=await workRatings(works,preview?async()=>sample():async id=>(await getDocFromServer(doc(db,'flixWorkRatings',id))).data());
  if(!live())return;
  const rated=rows.filter(r=>r.totals?.count),unrated=rows.filter(r=>r.totals&&!r.totals.count),failed=rows.filter(r=>!r.totals);
- note.textContent=(preview?'예시 데이터 · ':'')+(rated.length?'로그인한 시청자가 준 평균 점수입니다. 누가 몇 점을 주었는지는 볼 수 없습니다.':failed.length?'':'아직 평점을 받은 작품이 없습니다. 시청자가 평가하면 여기에 표시됩니다.');note.hidden=!note.textContent;
+ note.textContent=(preview?'예시 데이터 · ':'')+(rated.length?'로그인한 시청자가 준 평균 점수입니다. 누가 몇 점을 주었는지는 볼 수 없습니다. 시청자에게는 '+RATING_PUBLIC_MIN+'명이 참여한 작품부터 점수가 보입니다.':failed.length?'':'아직 평점을 받은 작품이 없습니다. 시청자가 평가하면 여기에 표시됩니다.');note.hidden=!note.textContent;
  for(const {work,totals} of rated){
   const card=node('article'),score=node('p',undefined,'rating-score');score.append(node('strong','★ '+ratingAverage(totals).toFixed(1)),' / 5 · '+totals.count.toLocaleString('ko-KR')+'명 참여');card.append(node('h3',name(work)),score);
   for(const [key,label] of Object.entries(ratingParts)){
