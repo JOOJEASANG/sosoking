@@ -202,10 +202,11 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   const a=row.application;
   if(row.declined&&!a)return ['refuse','channel','answer'];
   if(a?.kind==='submit')return ['review','channel'];
+  if(row.declined)return [a.videoId?'watch':'channel','drop'];
   const confirm=a?.invited||a?.proved||['stopped','withdrawing'].includes(row.consent)?[]:['confirm'];
   if(a?.videos)return ['verify',...confirm,'watch','video','drop'];
   if(a?.kind==='studio')return a.url?['verify',...confirm,'channel','drop']:['drop'];
-  if(a&&(row.consent==='stopped'||row.declined))return ['watch','answer','drop'];
+  if(a&&row.consent==='stopped')return ['watch','answer','drop'];
   if(a&&row.consent!=='withdrawing')return ['video','watch','answer','drop'];
   if(row.consent==='withdrawing')return ['stop','channel','record'];
   if(row.consent==='stopped')return ['channel','record'];
@@ -232,7 +233,10 @@ export async function mountCreatorBoard(root,{db,uid='',active,status,tab='',sco
   remove:(row,b)=>act(b,()=>removeCreator(row)),
   refuse:(row,b)=>act(b,async()=>{
    if(!confirm(row.works.length?'공개 중인 작품 '+row.works.length+'개를 숨기고 거절로 기록할까요? 작품 정보는 지우지 않습니다.':'거절로 기록할까요? 이 채널의 작품은 공개하지 않습니다.'))return;
-   await decide(row,'declined','전용 링크에서 거절함');if(!active())return;render();status(row.name+' · 거절로 기록했습니다.'+(row.works.length?' 작품을 모두 내렸습니다.':''));
+   await decide(row,'declined','전용 링크에서 거절함');
+   // Whoever refused does not wait for a creator space either.
+   for(const {application:x} of creatorRows(data).rows.filter(r=>r.channelId===row.channelId&&r.application?.kind==='studio')){if(!active())return;await setDoc(doc(db,'flixCreatorClaims',x.id),{state:'declined',updatedAt:serverTimestamp()},{merge:true});data.claims=data.claims.filter(c=>c.id!==x.id)}
+   if(!active())return;render();status(row.name+' · 거절로 기록했습니다.'+(row.works.length?' 작품을 모두 내렸습니다.':''));
   }),
   answer:row=>openAnswer(row),record:row=>openAnswer(row),
   verify:(row,b)=>act(b,()=>openNumber(row)),

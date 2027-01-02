@@ -152,3 +152,12 @@ test('a refusal through the mailed link waits for the operator, until a later ag
  assert.deepEqual(brief(row('sent',50)),['stopped','refuse','me']);assert.match(row('sent',50).step.label,/작품 내릴 차례/);assert.match(row('',0,[]).step.label,/기록할 차례/);assert.deepEqual(brief(row('agreed',50)),['stopped','refuse','me']);
  assert.equal(row('agreed',200).declined,null);assert.equal(row('declined',200).declined,null);assert.equal(boardTab('declines'),'stopped');
 });
+
+test('a refusal through the confirmation mail stays visible beside the pending application',()=>{
+ const code='0a1b2c3d-0000-4000-8000-000000000000',claim={id:'member',key:'@a',url:'https://www.youtube.com/@a',code:'1a1b2c3d-0000-4000-8000-000000000000',at:1},declines=new Map([[channel('a'),{id:code,at:100}]]);
+ for(const state of ['ready','sent']){
+  const data={channels:[registered('a')],claims:[claim],manual:new Map([[channel('a'),{state,note:joinNote(CONFIRM_NOTE,inviteLine(code))}]])};
+  assert.equal(creatorRows(data).rows.length,1,'nothing but the application while no answer came');
+  assert.deepEqual(creatorRows({...data,declines}).rows.map(brief).sort(),[['applied','drop','me'],['stopped','refuse','me']]);
+ }
+});

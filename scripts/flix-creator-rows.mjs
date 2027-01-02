@@ -81,10 +81,12 @@ export function creatorStep(row){
  const a=row.application,step=(group,label,next='',turn=next?'me':'none')=>({group,label,next,turn});
  if(row.declined&&!a)return step('stopped',row.works.length?'거절함 · 작품 내릴 차례':'거절함 · 기록할 차례','refuse');
  if(a?.kind==='submit')return step('applied','등록 신청 확인할 차례','review');
+ // The refusal itself is the creator's own row; an application beside it only needs to go.
+ if(row.declined&&a)return step('applied','거절한 제작자의 신청','drop');
  if(a?.kind==='studio'&&!a.url)return step('applied','주소를 확인할 수 없음','drop');
  if(a?.kind==='studio'&&a.invited)return step('applied','초대한 제작자 · 승인할 차례','verify');
  if(a?.kind==='studio')return a.proved?step('applied','번호 확인됨 · 승인할 차례','verify'):a.mailed?step('applied','확인 메일의 답을 기다리는 중','verify','them'):step('applied','제작자가 번호를 남기길 기다리는 중','verify','them');
- if(a&&(row.consent==='stopped'||row.declined))return step('applied','거절한 제작자의 신청','drop');
+ if(a&&row.consent==='stopped')return step('applied','거절한 제작자의 신청','drop');
  if(a&&row.consent!=='withdrawing')return step('applied','영상 확인하고 등록할 차례','video');
  if(row.consent==='withdrawing')return step('stopped','공개 중단할 차례','stop');
  if(row.consent==='stopped')return row.works.length?step('stopped','공개 작품 숨길 차례','record'):step('stopped','거절·철회');
@@ -152,7 +154,7 @@ export function creatorRows({items=[],channels=[],manual=new Map(),online=new Ma
  }
  // A verified creator's own registration needs one look, whatever else is going on with the channel.
  for(const s of submissions){const base=rows.get(s.channelId);waiting.push({...base||blank({channelId:s.channelId}),key:'submit:'+s.id,at:s.at||0,application:{kind:'submit',id:s.id,title:s.title,work:s.kind,count:s.count}})}
- const list=[...waiting,...[...rows.values()].filter(row=>!covered.has(row.key)&&!onlyConfirming(row)&&!(row.removed&&!row.studio&&!row.works.length&&!row.hidden.length&&!['stopped','withdrawing'].includes(row.consent)))].map(row=>({...row,step:creatorStep(row)}));
+ const list=[...waiting,...[...rows.values()].filter(row=>!covered.has(row.key)&&(row.declined||!onlyConfirming(row))&&!(row.removed&&!row.declined&&!row.studio&&!row.works.length&&!row.hidden.length&&!['stopped','withdrawing'].includes(row.consent)))].map(row=>({...row,step:creatorStep(row)}));
  // An answer comes first, then what waits for the operator, then the newest.
  const order=row=>row.reply?-1:['me','them','none'].indexOf(row.step.turn);
  return {rows:list.sort((a,b)=>order(a)-order(b)||b.at-a.at),finished};
