@@ -55,21 +55,24 @@ export async function findOwnerNumber(channelId,{code,uid,since},{fetcher=(...a)
  const line=String(about?.[0]?.snippet?.description||'').split(/\r?\n/).find(x=>has(x,own))?.trim();
  return line?{place:'description',text:line.slice(0,300),agreed:/동의합니다/.test(line),url:'https://www.youtube.com/channel/'+channelId+'/about'}:null;
 }
-/** What the creator wrote in the channel description and under the newest videos. Read when asked for, never saved. */
-async function readDescriptions(channelId,fetcher){
- if(!/^UC[A-Za-z0-9_-]{22}$/.test(channelId||''))return '';
- const key=await publicKey(fetcher);if(!key)return '';
- const lists=await Promise.all([readItems('channels',{part:'snippet',id:channelId,fields:'items(snippet(description))'},key,fetcher),
-  readItems('playlistItems',{part:'snippet',playlistId:'UU'+channelId.slice(2),maxResults:'10',fields:'items(snippet(description))'},key,fetcher)]);
- return lists.flatMap(l=>l||[]).map(x=>String(x?.snippet?.description||'')).join('\n');
+const publicEmails=text=>[...new Set((text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g)||[]).map(x=>x.toLowerCase()))].filter(x=>x!=='sosoday1976@gmail.com').slice(0,3);
+const descriptions=items=>(items||[]).map(x=>String(x?.snippet?.description||''));
+/**
+ * The addresses creators published for contact, in the channel description and under the newest videos. Read when asked for, never
+ * saved. YouTube keeps the links of the channel page to itself. A channel that could not be read is left out, so a failure never
+ * looks like a creator without an address.
+ */
+export async function findContacts(channelIds,{fetcher=(...a)=>fetch(...a)}={}){
+ const wanted=[...new Set(channelIds)].filter(id=>/^UC[A-Za-z0-9_-]{22}$/.test(id||'')).slice(0,50),found=new Map(),key=wanted.length?await publicKey(fetcher):'';if(!key)return found;
+ const about=await readItems('channels',{part:'snippet',id:wanted.join(','),maxResults:'50',fields:'items(id,snippet(description))'},key,fetcher),queue=[...wanted];
+ const next=async()=>{for(let id;id=queue.shift();){
+  const videos=await readItems('playlistItems',{part:'snippet',playlistId:'UU'+id.slice(2),maxResults:'10',fields:'items(snippet(description))'},key,fetcher);if(!about&&!videos)continue;
+  const text=[...descriptions(about?.filter(x=>x.id===id)),...descriptions(videos)].join('\n');found.set(id,{emails:publicEmails(text),links:socialLinks(text).slice(0,4)});
+ }};
+ await Promise.all(Array.from({length:5},next));return found;
 }
-/** Addresses the creator published for contact. */
-export async function findPublicEmails(channelId,{fetcher=(...a)=>fetch(...a)}={}){
- const text=await readDescriptions(channelId,fetcher);
- return [...new Set((text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g)||[]).map(x=>x.toLowerCase()))].filter(x=>x!=='sosoday1976@gmail.com').slice(0,3);
-}
-/** Social accounts the creator published. YouTube keeps the links of the channel page to itself, so those are pasted by hand. */
-export async function findSocialLinks(channelId,{fetcher=(...a)=>fetch(...a)}={}){return socialLinks(await readDescriptions(channelId,fetcher)).slice(0,4)}
+export const findPublicEmails=async(id,options)=>(await findContacts([id],options)).get(id)?.emails||[];
+export const findSocialLinks=async(id,options)=>(await findContacts([id],options)).get(id)?.links||[];
 /** The words of the found replies, read from YouTube each time and never saved. */
 export async function readReplyTexts(ids,{fetcher=(...a)=>fetch(...a)}={}){
  const wanted=[...new Set(ids)].filter(id=>/^[A-Za-z0-9_.-]{10,120}$/.test(id)),found=new Map(),key=wanted.length?await publicKey(fetcher):'';

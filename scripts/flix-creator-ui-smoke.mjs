@@ -380,6 +380,17 @@ try{
   const text='소소킹 확인 '+await accountNumber('member')+' · 현재와 앞으로 공개할 작품을 소소킹에서 소개하는 데 동의합니다',about=await openCreators(sampleRecords(),{width,path:'?tab=applied',youtube:{...none,channels:[{id,snippet:{title:'s 제작자',description:'AI 영화\n'+text}}]}}),found=about.locator('.roster-row').filter({hasText:'@studio'});
   await found.getByText('번호 확인됨 · 승인할 차례').waitFor();await found.locator('[data-next]').click();assert.match(await about.locator('.roster-answer').textContent(),/채널 설명에 적은 확인번호/);assert.ok(await about.locator('.roster-answer input[type=checkbox]').isChecked());await about.close();
  }
+ // Published addresses are on the list itself and open the letter that fits the creator.
+ for(const width of [320,390,1280]){
+  const records=sampleRecords(),described={...youtube,playlistItems:[{snippet:{description:'문의 studio.long-address@example.com 인스타 https://www.instagram.com/maker.ai'}}]},page=await openCreators(records,{width,path:'?tab=applied',youtube:described}),row=name=>page.locator('.roster-row').filter({hasText:name}),dialog=page.locator('.roster-answer');
+  await page.getByText('번호 확인됨 · 승인할 차례').waitFor();const mail=row('a 제작자').locator('.roster-contact').filter({hasText:'studio.long-address@example.com'});await mail.waitFor();await page.waitForFunction(()=>!document.querySelector('.roster-contacts[data-state=wait]'));
+  for(const box of await page.locator('.roster-contact').all())assert.ok((await box.boundingBox()).height>=44);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'addresses fit at '+width);if(shots)await page.screenshot({path:shots+'/contacts-'+width+'.png',fullPage:true});
+  await mail.click();await dialog.filter({hasText:'제작자 공간 초대'}).waitFor();await dialog.getByRole('button',{name:'닫기',exact:true}).click();await dialog.waitFor({state:'detached'});
+  await row('a 제작자').locator('.roster-contact').filter({hasText:'인스타그램 @maker.ai'}).click();await dialog.filter({hasText:'인스타로 보내기'}).waitFor();await dialog.getByRole('button',{name:'닫기',exact:true}).click();await dialog.waitFor({state:'detached'});
+  await page.locator('.roster-groups [data-group=mine]').click();await row('m 제작자').locator('.roster-contact').first().click();await dialog.filter({hasText:'이메일로 알리기'}).waitFor();await dialog.getByRole('button',{name:'닫기',exact:true}).click();await dialog.waitFor({state:'detached'});
+  await page.locator('.roster-groups [data-group=stopped]').click();assert.equal(await page.locator('.roster-contacts').count(),0,'whoever refused is not offered for contact');await page.close();
+  if(width===390){const none=await openCreators(records,{width,path:'?tab=mine',youtube:{...youtube,playlistItems:[]}});await none.getByText('유튜브 설명에 이메일·인스타 주소가 없습니다').waitFor();await none.close()}
+ }
  // One message on a social service, sent by hand: the text is copied, the profile opens, only the service is recorded.
  for(const width of [320,390,1280]){
   const id=channelOf('m'),records=sampleRecords(),today={ts:Date.now()};for(const l of ['h','i'])Object.assign(records.flixCreatorOutreach,{[channelOf(l)]:{name:l,state:'declined',method:'other',note:'인스타그램 메시지 보냄',sentAt:today,updatedAt:today,promoPostedAt:null}});

@@ -90,6 +90,10 @@ html[data-workspace=admin] #status:not(:empty){position:sticky;top:8px;z-index:5
 #body .roster-row a.roster-public:hover{text-decoration:underline}
 .roster-public svg{width:15px;height:15px;flex:none}
 .roster-tools{grid-column:2;grid-row:1/3;display:grid;grid-auto-flow:column;grid-auto-columns:76px;gap:6px}
+/* Published addresses; the line keeps its height while they are looked up. */
+.roster-contacts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;min-height:44px;color:#aab1bf;font-size:13px}.roster-contacts:empty{display:none}
+#body .roster-contacts .roster-contact{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;min-height:44px;margin:0;padding:6px 11px;border:1px solid #414754;border-radius:9px;background:#1b1f29;color:#dfe5f0;font-size:13px;font-weight:600;line-height:1.35;text-align:left;overflow-wrap:anywhere}
+.roster-contact svg{width:17px;height:17px;flex:none}
 /* Six tools stay readable in two even lines until one line has the room. */
 @media(max-width:1000px){.roster-tools[data-wide]{grid-auto-flow:row;grid-template-columns:repeat(3,76px)}}
 #body .roster-tools .roster-tool{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:52px;margin:0;padding:5px 2px;font-size:12px;line-height:1.3;font-weight:650;text-align:center;white-space:nowrap}
