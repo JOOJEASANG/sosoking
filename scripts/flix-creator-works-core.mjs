@@ -1,5 +1,5 @@
 // Creators register their own videos; nothing is public until the operator approves it.
-import {candidateEpisodes,displayedEpisodeNumber,episodeEnd,manualSeriesWarning,manualVideoWarnings,metadataFields,looksLikeBinge,originalIds,singleFilmWork,sourceEpisode} from '../public/flix/curation-core.js';
+import {candidateEpisodes,displayedEpisodeNumber,episodeEnd,followupMatch,isNumberedEpisodeCandidate,manualSeriesWarning,manualVideoWarnings,metadataFields,looksLikeBinge,numberFromTitles,originalIds,seriesKey,singleFilmWork,sourceEpisode} from '../public/flix/curation-core.js';
 import {classificationFields,distinctLabels,MAX_SELECTED_CLASSES} from '../public/flix/classification.js';
 import {validateCatalog} from './flix-catalog-validation.mjs';
 import {parseYouTubeLinks} from './flix-link-lookup.mjs';
@@ -48,6 +48,19 @@ export const suggestedTitle=rows=>String(sourceEpisode(rows[0]?.title)?.title||r
 /** Works that can take another episode. A finished work or a film is changed by the operator. */
 export const openSeries=items=>items.filter(w=>!w.hidden&&w.status==='연재 중'&&w.type!=='영화'&&w.finalEpisode===undefined);
 
+/** A later number next to the name of the work. A longer name of another work in the title, such as a spin-off, decides against it. */
+function continues(c,work,items){
+ if(!isNumberedEpisodeCandidate(c))return false;
+ const episode=sourceEpisode(c.title);if(followupMatch(work,episode,items))return true;
+ const key=text=>seriesKey(String(text||'')),title=key(c.title),names=w=>[w.title,w.displayTitle,w.seriesTitle,...(w.seriesAliases||[])].map(key).filter(k=>k.length>=3&&title.includes(k)),best=w=>Math.max(0,...names(w).map(k=>k.length)),own=best(work);
+ return own>0&&episode.number>episodeEnd(numberFromTitles(work).episodes.at(-1))&&!items.some(o=>o.id!==work.id&&o.sourceChannelId===work.sourceChannelId&&best(o)>=own);
+}
+/** The channel's videos that can be registered now, newest first. Those that continue the chosen work come first and are marked. */
+export function uploadChoices(rows,{channelId,items=[],work=null,waiting=new Set()}={}){
+ const {ready}=checkVideos(rows.map(c=>c.videoId),{items:rows},{channelId,items,workId:work?.id||''});
+ return ready.filter(c=>!waiting.has(c.videoId)).map(c=>({video:c,next:!!work&&continues(c,work,items)}))
+  .sort((a,b)=>b.next-a.next||String(b.video.publishedAt).localeCompare(String(a.video.publishedAt)));
+}
 export function submissionFields(input){
  const title=String(input.title||'').replace(/\s+/g,' ').trim(),description=String(input.description||'').trim(),genres=distinctLabels(input.genres||[]);
  if(!title||title.length>100)throw Error('작품 이름을 1자에서 100자로 써 주세요.');

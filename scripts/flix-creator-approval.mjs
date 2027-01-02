@@ -16,6 +16,7 @@ import {mountCreatorBoard,channelHide,forgetHidden} from './flix-creator-board.m
 import {claimAddress} from './flix-creator-rows.mjs';
 import {leaveStudio,mountLeave} from './flix-creator-leave.mjs';
 import {mountWorkRegister} from './flix-creator-works.mjs';
+import {mountRatings} from './flix-creator-ratings.mjs';
 import {readQuickConsentConfig,mountQuickConsent} from '../public/flix/creator-studio/quick-consent.js';
 import {readChannelDescription} from '../public/flix/creator-studio/channel-description.js';
 import {sendTicket,profileInputs,requestPanel,adminRequest,editorialPanel} from './flix-studio-requests.mjs';
@@ -83,7 +84,7 @@ async function creatorDashboard(user,version,tab='stats'){
  const {at,rows}=creatorWorkMetrics(works,stats);
  panel.append(el('p',preview?'예시 통계 · 실제 수치가 아닙니다.':at?'최근 집계: '+new Date(at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'최근 원본 통계가 없거나 만료되었습니다.'));
  const list=el('div');list.className='creator-stat-rows';for(const row of rows){const card=el('article');card.append(el('h3',row.title),el('p','조회수 '+(row.views===null?'확인 중':row.views.toLocaleString('ko-KR')+'회')+' · '+row.viewCoverage+'/'+row.originals+'개 원본 확인'),el('p','좋아요 '+(row.likes===null?'확인 중':row.likes.toLocaleString('ko-KR')+'개')+' · '+row.likeCoverage+'/'+row.originals+'개 원본 확인'));list.append(card)}if(!rows.length)list.append(el('p','공개 작품이 없습니다.'));panel.append(list);
- const week=el('div');panel.before(week);
+ const week=el('div'),ratings=el('div');panel.before(week,ratings);void mountRatings(ratings,works,{db,preview,live:()=>version===epoch});
  try{
   const report=preview?{range:'예시 주간 · 월~일',rows:[{id:works[0].id,current:{seconds:50400,count:84,days:[75,90,105,110,95,210,155].map(n=>n*60)},previous:{seconds:36000,count:70},poll:{story:22,character:13,mood:9,next:6},youtube:32}],channelVisits:11}:
    (await getDocFromServer(doc(db,'flixStudioReports',channel))).data();

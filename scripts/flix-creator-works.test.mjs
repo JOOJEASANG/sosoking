@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {applySubmission,checkVideos,freeSlot,openSeries,orderVideos,reviewNotes,submissionFields,submissionLinks,suggestedTitle,SUBMISSION_VIDEOS} from './flix-creator-works-core.mjs';
+import {applySubmission,checkVideos,freeSlot,openSeries,orderVideos,reviewNotes,submissionFields,submissionLinks,suggestedTitle,uploadChoices,SUBMISSION_VIDEOS} from './flix-creator-works-core.mjs';import {workRatings} from './flix-creator-ratings.mjs';
 import {adminPublicationWorks} from './flix-approval-plan.mjs';
 import {episodeUpdateEligible} from '../public/flix/curation-core.js';
 import {classifications,workFormType} from '../public/flix/classification.js';
@@ -62,4 +62,17 @@ test('the application is its own row while the finished creator stays in the lis
  const {rows}=creatorRows({items:[work()],channels:[{id:own,name:'가 제작자',ownerUid:'me'}],online:new Map([[own,{state:'agreed'}]]),submissions:[{id:'me_5_1',channelId:own,kind:'new',title:'새 작품',count:2,at:9}]});
  assert.deepEqual(rows.map(r=>[r.key,r.step.group,r.step.next,r.step.turn]),[['submit:me_5_1','applied','review','me'],[own,'done','','none']]);
  const at=n=>({toMillis:()=>n});assert.deepEqual(creatorNews({works:[{state:'approved',kind:'new',title:'새 작품',updatedAt:at(5)},{state:'pending',kind:'new',title:'x',updatedAt:at(6)}]}),[{at:5,text:'새 작품 등록 · 공개됨 · 새 작품',tab:'works'}]);
+});
+test('own uploads to choose leave out what is registered, waiting or refused, and mark what continues the work',()=>{
+ const rows=[ep(1),ep(2,{publishedAt:'2026-12-05T00:00:00Z'}),ep(3,{publishedAt:'2026-12-08T00:00:00Z'}),video('film','바다의 끝',{publishedAt:'2026-12-20T00:00:00Z'}),video('teaser','달빛 여관 4화 예고편',{typeHint:'trailer'}),video('else','남의 영상 2화',{channelId:other})],pick=(w,waiting=[])=>uploadChoices(rows,{channelId:own,items:[work()],work:w,waiting:new Set(waiting)}).map(c=>[c.video.title,c.next]);
+ assert.deepEqual(pick(null).map(c=>c[0]),['바다의 끝','달빛 여관 3화','달빛 여관 2화']);assert.ok(pick(null).every(c=>!c[1]));
+ assert.deepEqual(pick(work()).filter(c=>c[1]).map(c=>c[0]).sort(),['달빛 여관 2화','달빛 여관 3화']);assert.equal(pick(work()).at(-1)[0],'바다의 끝');
+ const named=(title,items)=>uploadChoices([video('n',title)],{channelId:own,items,work:items[0]})[0].next,spin=work({id:'spin',title:'달빛 여관 외전',episodes:[{number:1,title:'외전 1화',videoId:'spin1000000',start:0}]});
+ assert.deepEqual([named('문이 열리면 아무도 못 나간다 | 달빛 여관 EP.4 | AI 드라마',[work()]),named('무서운 밤 | 달빛 여관 1화',[work()]),named('새 손님 | 달빛 여관 외전 4화 | AI',[work(),spin]),named('딴 이야기 | 별빛 4화',[work()])],[true,false,false,false]);
+ assert.ok(!pick(work(),['ep200000000']).some(c=>c[0]==='달빛 여관 2화'));
+});
+test('ratings for the creator put the most rated work first and never call a failure unrated',async()=>{
+ const data={a:undefined,b:{count:2,art:8,craft:6,fun:10,story:7,visual:9},c:{count:5,total:20}},rows=await workRatings(['a','b','c','d'].map(id=>({id})),async id=>{if(id==='d')throw Error('offline');return data[id]});
+ assert.deepEqual(rows.slice(0,2).map(r=>[r.work.id,r.totals.count,r.totals.story]),[['c',5,20],['b',2,7]]);
+ assert.deepEqual(Object.fromEntries(rows.slice(2).map(r=>[r.work.id,r.totals&&r.totals.count])),{a:0,d:null});
 });

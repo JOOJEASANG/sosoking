@@ -10,10 +10,16 @@ import {WORKS,applySubmission,freeSlot,submissionFields} from './flix-creator-wo
 import {dayOf} from './flix-stats-core.mjs';
 
 /** The restricted public key of the site; one request answers up to fifty videos. */
-export async function lookupVideos(ids){
+async function youtubeKey(){
  const config=await fetch('/youtube-config.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
  if(!config?.publicApiKey?.trim())throw Error('유튜브 확인 설정을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
- return lookupLinks(ids.join(' '),{key:config.publicApiKey});
+ return config.publicApiKey;
+}
+export const lookupVideos=async ids=>lookupLinks(ids.join(' '),{key:await youtubeKey()});
+/** Fifty uploads of the creator's channel at a time, newest first. Registered ones are not looked up again. */
+export async function channelUploads(channelId,{page='',registered=[]}={}){
+ const found=await lookupLinks('https://www.youtube.com/channel/'+channelId+(page?'?sosokingPage='+encodeURIComponent(page):''),{key:await youtubeKey(),skipVideoIds:registered});
+ return {items:found.items,next:found.nextPageToken||'',blocked:found.rejected.filter(r=>r.reason==='외부 재생 제한').length};
 }
 export async function ownSubmissions(db,uid){
  // The ids run oldest first, so a cap would hide the newest applications and today's used slots.
