@@ -345,6 +345,21 @@ html:not([data-workspace]) .hero .creator-rights-access .studio-nav-glyph{color:
 .register-genres input:checked+span{border-color:#e3647b;background:#482632;color:#ffd1da}
 .register-genres input:disabled+span{opacity:.45}
 .register-genres input:focus-visible+span{outline:2px solid #ff9aad;outline-offset:2px}
+/* Own uploads to tick; the whole row is the target. */
+.register-uploads{margin:0 0 12px}
+.register-uploads>p{margin:0 0 8px;color:#c0c6d2;font-size:14px;line-height:1.6;word-break:keep-all}
+.register-uploads ul{margin:0;padding:0;list-style:none}
+#body .register-uploads label{display:flex;gap:10px;align-items:center;min-height:70px;margin:0;padding:8px 6px;border-bottom:1px solid #ffffff14;cursor:pointer}
+#body .register-uploads label:has(input:checked){background:#2b2029}
+.register-uploads input{flex:none;width:22px;height:22px;margin:0;accent-color:#d8425f}
+.register-uploads img{display:block;flex:none;width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:4px;background:#20242e}
+.register-uploads span{display:grid;gap:3px;min-width:0}
+.register-uploads strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:#eef1f7;font-size:14px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.register-uploads small{font-size:13px}
+.register-typed{margin:10px 0 0}
+.register-typed summary{display:flex;align-items:center;min-height:44px;color:#c0c6d2;font-size:14px;cursor:pointer}
+.register-typed label{display:grid;gap:6px;margin:0 0 14px;font-size:14px}
+.creator-ratings .rating-score{margin:0 0 8px}.creator-ratings .rating-score strong{color:#ffd36b;font-size:18px}
 .register-videos,.register-problems,.register-notes{margin:0 0 14px;padding:0;list-style:none}
 .register-video{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #ffffff14}
 .register-video a{display:flex;flex:1;gap:10px;align-items:center;min-width:0;min-height:54px;color:#eef1f7;font-size:14px;line-height:1.5;text-decoration:none;overflow-wrap:anywhere}
